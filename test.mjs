@@ -1,0 +1,50 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import {readFileSync} from 'node:fs'
+const server=createServer((req,res)=>{
+ if(req.url!=='/'){res.writeHead(404);res.end();return}
+ res.setHeader('Content-Type','text/html; charset=utf-8')
+ res.end(readFileSync('Sandala.html'))
+})
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+const page=await browser.newPage({viewport:{width:1280,height:720}})
+page.setDefaultTimeout(12000)
+const errors=[]
+page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
+page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
+await page.goto(process.env.URL||'http://127.0.0.1:'+server.address().port,{waitUntil:'networkidle'})
+const shot=name=>page.screenshot({path:name+'.jpg',quality:79})
+await shot('menu')
+await page.setViewportSize({width:390,height:844})
+await shot('phone')
+await page.setViewportSize({width:1280,height:720})
+const click=a=>page.locator('[data-a="'+a+'"]:visible').first().click()
+await click('shop');await click('gear-1');await click('close')
+await click('garage');await click('upgrade');await click('dealer');await click('bike-1')
+await page.reload({waitUntil:'networkidle'})
+console.log(await page.evaluate(()=>localStorage.sandala))
+assert.equal(await page.locator('#money').textContent(),'53')
+await click('play')
+await page.waitForTimeout(2600)
+await shot('ride')
+await page.keyboard.down('w');await page.waitForTimeout(1600);await page.keyboard.up('w')
+assert.ok(Number(await page.locator('#km').textContent())>0)
+await click('map');await click('go-3');await click('interact');await click('accept')
+await page.waitForTimeout(400);console.log(await page.locator('#task').textContent())
+await click('map');await click('go-7');await click('interact');await click('start')
+await page.waitForTimeout(600);await shot('race')
+await click('map');await click('go-1')
+await page.keyboard.down('w')
+await page.waitForFunction(()=>+document.querySelector('#km').textContent>25)
+await page.keyboard.down('Space')
+await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('المستشفى'),null,{timeout:35000})
+await page.keyboard.up('Space');await page.keyboard.up('w')
+await page.waitForTimeout(1800);await shot('rescue')
+await page.waitForFunction(()=>document.querySelector('#action').textContent.includes('المستشفى'),null,{timeout:30000})
+assert.ok(Number(await page.locator('#money').textContent())>53)
+console.log('Rescue and earnings verified')
+assert.equal(errors.length,0)
+}finally{server.close();await browser.close()}

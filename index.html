@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>صندلة موتورز | Sandala Motors</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E🏍️%3C/text%3E%3C/svg%3E">
+<body>
+<section id="home">
+<main>
+<h1>صندلة<span>موتورز</span></h1>
+<div class="en">SANDALA MOTORS</div>
+<button class="play" data-a="play"><i data-i="Play"></i> ابدأ اللعب <i data-i="ChevronsLeft"></i></button>
+<div class="pair"><button data-a="garage"><i data-i="Warehouse"></i>الكراج</button><button data-a="shop"><i data-i="ShoppingBag"></i>المتجر</button></div>
+<button class="help" data-a="help"><i data-i="Gamepad2"></i>طريقة اللعب</button>
+</main>
+<footer><span><i data-i="MapPin"></i>مدينة صندلة</span><small dir="ltr">V 1.0</small></footer>
+</section>
+<header><div class="user"><div class="avatar"><svg viewBox="0 0 48 48" width="39" fill="white"><path d="M5 29C2 15 11 4 24 4c10 0 17 6 19 14H20l8 10 15 1-2 10-18 4-5-9z"/><path fill="#ff8025" d="M25 20h18l1 7-15-2z"/><circle cx="15" cy="21" r="3" fill="#222"/></svg></div><div>المتسابق <bdi>01</bdi><small id="level"></small></div></div>
+<nav><button data-a="full" aria-label="ملء الشاشة"><i data-i="Maximize"></i></button><button data-a="settings" aria-label="الإعدادات"><i data-i="Settings"></i></button><button data-a="map" class="game" aria-label="الخريطة"><i data-i="Map"></i></button><span class="balance"><em>ϟ</em><b id="money"></b></span></nav></header>
+<section id="hud" class="game">
+<button id="mini" data-a="map"><canvas width="180" height="180" id="radar"></canvas></button>
+<div id="speed"><strong id="km">0</strong> كم/س<div><i data-i="Zap"></i><progress max="100" value="100" id="fuel"></progress></div><bdi id="model"></bdi></div>
+<button id="action" data-a="interact"></button><div id="task"></div>
+<div id="touch"><div><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div><div><button data-k="Space">رفع</button><button data-k="ShiftLeft">⚡</button><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div></div>
+</section>
+<dialog><div class="top"><h2></h2><button data-a="close" aria-label="إغلاق"><i data-i="X"></i></button></div><article></article></dialog>
+<output hidden></output>
+<script type="module" src="./main.js"></script></body></html>
