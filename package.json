@@ -1,10 +1,24 @@
 {
   "name": "sandalamotors",
-  "version": "1.0.0",
+  "version": "6.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
     "test": "node test.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:storage": "node tools/test_storage.mjs",
+    "test:simulation": "node --test tools/test_competition.mjs tools/test_dynamics.mjs tools/test_handling.mjs tools/test_storage.mjs tools/test_fleet.mjs tools/test_pursuit.mjs tools/test_grip.mjs tools/test_lens.mjs tools/test_strategy.mjs tools/test_roadtest.mjs tools/test_tour.mjs",
+    "test:tour": "node tools/test_tour_ui.mjs && node tools/test_roadtest_ui.mjs && node tools/test_finish.mjs && node tools/test_budget.mjs",
+    "test:season": "node tools/test_fleet_ui.mjs && node tools/test_new_events.mjs && node tools/test_atmosphere.mjs",
+    "test:ride": "node tools/test_engine_audio.mjs && node tools/test_pose.mjs",
+    "test:touch": "node tools/test_mobile_buttons.mjs",
+    "test:events": "node tools/test_race_ui.mjs && node tools/test_modes.mjs",
+    "test:rooms": "node --test tools/test_rooms.mjs && node tools/test_friends.mjs",
+    "start": "node server.mjs",
+    "test:offline": "node tools/test_offline.mjs",
+    "test:district": "node --test tools/test_wayfinding.mjs && node tools/test_earth.mjs && node tools/test_habitat.mjs && node tools/test_explorer.mjs",
+    "bench:district": "node tools/test_district_perf.mjs",
     "dev": "vite",
     "build": "vite build"
   },
@@ -19,5 +33,11 @@
     "playwright": "^1.66.1",
     "three": "^0.188.0",
     "vite": "^8.4.5"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "typescript": "^5.9.3"
   }
 }

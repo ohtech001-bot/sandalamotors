@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "types": ["vite/client"]
+  },
+  "include": [
+    "career.js", "circuits.js", "competition.js", "controls.js",
+    "dynamics.js", "equipment.js", "storage.js", "paddock.js",
+    "graphics.js", "raceCamera.js", "venue.js", "pwa.js",
+    "roadTest.js", "roadcraft.js", "visibility.js", "leathers.js",
+    "earth.js","habitat.js","geo.js","wayfinding.js","expedition.js","atlas.js","wayside.js",
+    "localize.js", "raceHud.js", "settings.js", "friends.js", "tools/browser.d.ts"
+  ]
+}

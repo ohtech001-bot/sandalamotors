@@ -1,26 +1,154 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>صندلة موتورز | Sandala Motors</title>
+<title>صندلة | Sandala Moto Open World</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E🏍️%3C/text%3E%3C/svg%3E">
-<body>
-<section id="home">
-<main>
-<h1>صندلة<span>موتورز</span></h1>
-<div class="en">SANDALA MOTORS</div>
-<button class="play" data-a="play"><i data-i="Play"></i> ابدأ اللعب <i data-i="ChevronsLeft"></i></button>
-<div class="pair"><button data-a="garage"><i data-i="Warehouse"></i>الكراج</button><button data-a="shop"><i data-i="ShoppingBag"></i>المتجر</button></div>
-<button class="help" data-a="help"><i data-i="Gamepad2"></i>طريقة اللعب</button>
-</main>
-<footer><span><i data-i="MapPin"></i>مدينة صندلة</span><small dir="ltr">V 1.0</small></footer>
+<body class="loading">
+<button data-a="skip" id="skip" hidden>تخطّي</button>
+<div id="overlook" hidden><b></b><bdi dir="ltr"></bdi><small></small></div>
+<section id="tour" hidden aria-label="جولة في صندلة">
+ <div role="group" aria-label="المشهد">
+  <button data-a="scene-0">القرية</button>
+  <button data-a="scene-1">المسجد</button>
+  <button data-a="scene-2">الحقول</button>
+ </div>
+ <div role="group" aria-label="الغطاء النباتي حسب تاريخ الرصد">
+  <button data-a="month-0">١٥ مارس ٢٠٢٥</button>
+  <button data-a="month-1">٢٤ مايو ٢٠٢٥</button>
+ </div>
 </section>
-<header><div class="user"><div class="avatar"><svg viewBox="0 0 48 48" width="39" fill="white"><path d="M5 29C2 15 11 4 24 4c10 0 17 6 19 14H20l8 10 15 1-2 10-18 4-5-9z"/><path fill="#ff8025" d="M25 20h18l1 7-15-2z"/><circle cx="15" cy="21" r="3" fill="#222"/></svg></div><div>المتسابق <bdi>01</bdi><small id="level"></small></div></div>
-<nav><button data-a="full" aria-label="ملء الشاشة"><i data-i="Maximize"></i></button><button data-a="settings" aria-label="الإعدادات"><i data-i="Settings"></i></button><button data-a="map" class="game" aria-label="الخريطة"><i data-i="Map"></i></button><span class="balance"><em>ϟ</em><b id="money"></b></span></nav></header>
+<a id="osm" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" dir="ltr">© OpenStreetMap contributors</a>
+<section id="home" aria-label="القائمة الرئيسية">
+<img id="cover" src="./assets/sandala-sunset.png" alt="" fetchpriority="high" draggable="false">
+<main>
+<h1 aria-label="Sandala Moto Open World">
+ <svg class="wordmark" viewBox="0 0 668 185" aria-hidden="true">
+  <defs>
+   <path id="letter-s" d="M82 0H16L0 16V44L12 55H53V68H0V90H65L81 74V45L69 34H28V22H82Z"/>
+   <path id="letter-a" fill-rule="evenodd" d="M0 90L26 0H71L96 90H66L62 73H32L27 90ZM37 53H57L49 20H46Z"/>
+   <path id="letter-o" fill-rule="evenodd" d="M16 0H72L86 14V74L70 90H14L0 76V16ZM29 24V66H57V24Z"/>
+  </defs>
+  <g transform="translate(39 3) skewX(-13)" fill-rule="evenodd">
+   <g fill="#fff" transform="scale(.995 1)">
+    <use href="#letter-s"/>
+    <use href="#letter-a" x="83"/>
+    <path d="M185 90V0H216L244 48V0H271V90H241L212 42V90Z"/>
+    <path d="M278 0H348L364 16V74L348 90H278ZM307 24V66H335V24Z"/>
+    <use href="#letter-a" x="365"/>
+    <path d="M467 0H496V66H535L528 90H467Z"/>
+    <use href="#letter-a" x="534"/>
+   </g>
+  </g>
+  <text x="316" y="169" transform="skewX(-7)" text-anchor="middle" direction="ltr" textLength="590" lengthAdjust="spacingAndGlyphs" fill="currentColor" style="font:italic 900 78px 'Barlow Condensed',Arial">MOTO OPEN WORLD</text>
+ </svg>
+ <span class="motto">قريتك. عالمك. مغامرتك.</span>
+</h1>
+<div class="launch" role="group" aria-label="خيارات اللعب">
+ <button class="play" data-a="explore">
+  <svg class="race-flag" viewBox="0 0 32 32" aria-hidden="true" fill="currentColor">
+    <path d="M3 3h2.7v26H3zM8 4h6v5H8zm12 0h6v5h-6zM14 9h6v5h-6zm12 0h5v5h-5zM8 14h6v5H8zm12 0h6v5h-6z"/>
+  </svg>
+  <span class="playLabel">استكشف صندلة</span><span id="loader" role="status">جارٍ التحميل…</span>
+  <i data-i="ChevronsLeft"></i>
+ </button>
+ <button data-a="play"><i data-i="Gamepad2"></i>المغامرة الكلاسيكية<i data-i="ChevronLeft"></i></button>
+ <button data-a="events"><i data-i="Trophy"></i>السباقات والبطولات<i data-i="ChevronLeft"></i></button>
+ <button data-a="garage"><i data-i="Warehouse"></i>الكراج<i data-i="ChevronLeft"></i></button>
+ <button data-a="dealer"><i data-i="Motorbike"></i>صالة الدراجات<i data-i="ChevronLeft"></i></button>
+ <button data-a="shop"><i data-i="ShoppingBag"></i>متجر المعدات<i data-i="ChevronLeft"></i></button>
+</div>
+</main>
+<footer>
+ <div class="menu-guide">
+  <button data-a="help"><i data-i="Gamepad2"></i>طريقة اللعب</button>
+  <span><kbd>↑</kbd><kbd>↓</kbd>تنقّل</span>
+  <span><kbd>Enter</kbd>اختيار</span>
+ </div>
+ <div class="region"><i data-i="MapPin"></i>صندلة، مرج ابن عامر<small dir="ltr">V 6.0</small></div>
+</footer>
+</section>
+<section id="series" hidden></section>
+<header>
+ <div class="user">
+   <div class="avatar"><svg viewBox="0 0 48 48" aria-hidden="true">
+     <path fill="#edf2f6" d="M4 22A20 20 0 0 1 23 5c10 0 17 5 20 14L26 17l-9 6 9 11 15 2-2 6-19 1-13-8z"/>
+     <path fill="#ff812e" d="M22 23l5-3 16 2-1 11-14-2z"/>
+     <path fill="#131921" d="M7 21l11-4-8 7zm2 5 9-4-6 7zM27 8l9 4-1 3z"/>
+     <circle cx="18" cy="25" r="3" fill="#131921"/>
+   </svg></div>
+   <div class="rank">المتسابق <bdi>01</bdi><div><small id="level"></small><progress id="levelProgress" max="2000" aria-label="التقدم إلى المستوى التالي"></progress></div></div>
+ </div>
+ <nav aria-label="أدوات اللعبة">
+  <button data-a="full" aria-label="ملء الشاشة" title="ملء الشاشة"><i data-i="Maximize"></i></button>
+  <button data-a="settings" aria-label="الإعدادات" title="الإعدادات"><i data-i="Settings"></i></button>
+  <button data-a="audio" aria-label="كتم الصوت" title="كتم الصوت"><i data-i="Volume2"></i><i data-i="VolumeX"></i></button>
+  <button data-a="camera" class="game" aria-label="زاوية الكاميرا"><i data-i="Camera"></i></button>
+  <button data-a="map" class="game" aria-label="الخريطة"><i data-i="Map"></i></button>
+  <span class="balance"><em>ϟ</em><b id="money"></b></span>
+ </nav>
+</header>
 <section id="hud" class="game">
-<button id="mini" data-a="map"><canvas width="180" height="180" id="radar"></canvas></button>
-<div id="speed"><strong id="km">0</strong> كم/س<div><i data-i="Zap"></i><progress max="100" value="100" id="fuel"></progress></div><bdi id="model"></bdi></div>
+<button id="skytime" data-a="map" aria-label="الوقت والطقس" dir="ltr"></button>
+<button id="safeRoad" data-a="recover" aria-label="العودة للطريق"><i data-i="RotateCcw"></i><span>R</span></button>
+<button id="mini" data-a="map" aria-label="خريطة صندلة"><canvas width="180" height="180" id="radar"></canvas></button>
+<div id="speed" dir="ltr"><bdi id="model"></bdi></div>
+<div id="road"></div><div id="streak"></div>
 <button id="action" data-a="interact"></button><div id="task"></div>
-<div id="touch"><div><button data-k="KeyA">◀</button><button data-k="KeyD">▶</button></div><div><button data-k="Space">رفع</button><button data-k="ShiftLeft">⚡</button><button data-k="KeyS">▼</button><button data-k="KeyW">▲</button></div></div>
+<div id="touch" class="ride-pads" dir="ltr"></div>
+</section>
+<section id="inside" hidden aria-label="داخل المبنى">
+<div class="bar"><button data-a="leave"><i data-i="ArrowRight"></i>خروج</button><span id="place"></span><span class="balance"><em>ϟ</em><b id="cash"></b></span></div>
+<section id="display">
+<div id="filters">
+<select aria-label="الشركة" id="brand" name="brand" dir="ltr"></select><select aria-label="الفئة" id="category" name="category"></select>
+<button data-a="walk"><i data-i="Footprints"></i>تجوّل</button>
+</div>
+<div id="stageTools" role="group" aria-label="تحكّم بالمعاينة">
+ <button data-a="spin" aria-pressed="false" aria-label="تدوير الدراجة 360 درجة" title="دورة كاملة"><i data-i="Rotate3d"></i><bdi>360°</bdi></button>
+ <button data-a="nearer" aria-label="تقريب" title="تقريب"><i data-i="Plus"></i></button>
+ <button data-a="farther" aria-label="إبعاد" title="إبعاد"><i data-i="Minus"></i></button>
+ <button data-a="resetview" aria-label="استعادة زاوية العرض" title="استعادة زاوية العرض"><i data-i="Scan"></i></button>
+ <button data-a="rev" aria-label="استمع إلى صوت المحرك" title="صوت المحرك"><i data-i="Volume2"></i><span>صوت المحرك</span></button>
+</div>
+<div id="counter">
+ <div id="modelChoice">
+  <div class="cycle">
+   <button data-a="previous" aria-label="الدراجة السابقة"><i data-i="ChevronRight"></i></button>
+   <span id="position"></span>
+   <button data-a="next" aria-label="الدراجة التالية"><i data-i="ChevronLeft"></i></button>
+  </div>
+  <div class="modelInfo">
+   <label class="modelPicker"><bdi id="bikeName" aria-live="polite"></bdi><i data-i="ChevronDown"></i><select id="models" aria-label="اختيار طراز الدراجة" name="model" dir="ltr"></select></label>
+   <div id="specs"></div>
+  </div>
+ </div>
+ <div id="paints">
+  <div class="paintTitle"><span>طلاء الهيكل</span><bdi id="shade" aria-live="polite"></bdi></div>
+  <div class="samples" role="group" aria-label="لون الدراجة">
+   <div id="chips"></div>
+   <label class="mix" title="اختر لونًا مخصصًا"><i data-i="Pipette"></i><input type="color" id="mix" name="paint" aria-label="لون مخصص"></label>
+  </div>
+ </div>
+ <div id="order">
+   <div id="ownership" aria-live="polite"></div>
+   <button class="primary" data-a="purchase"></button>
+ </div>
+</div>
+</section>
+<section id="invoice" role="group" aria-label="تأكيد الشراء" hidden>
+ <div class="orderBike"><i id="samplePaint"></i><bdi id="chosenBike"></bdi></div>
+ <div id="remaining"></div>
+ <div class="paymentButtons"><button data-a="cancelpay">رجوع</button><button class="primary" data-a="pay"><i data-i="Banknote"></i><span></span></button></div>
+</section>
+<section id="checkout" aria-label="تسليم الدراجة" hidden>
+ <button data-a="finishpay">تخطّي المشهد</button>
+ <div class="handover" aria-live="polite"><bdi id="receiptModel"></bdi><span id="counting"></span></div>
+</section>
+<section id="walk" hidden>
+<button data-a="inspect" class="primary">فحص الدراجة</button>
+<div dir="ltr"></div>
+</section>
+<section id="care"><h2>قسم الطوارئ</h2><span id="diagnosis"></span><progress value="0" max="4" id="health"></progress><button data-a="discharge" class="primary">العودة إلى المدينة</button></section>
 </section>
 <dialog><div class="top"><h2></h2><button data-a="close" aria-label="إغلاق"><i data-i="X"></i></button></div><article></article></dialog>
-<output hidden></output>
+<output hidden aria-live="polite"></output>
 <script type="module" src="./main.js"></script></body></html>

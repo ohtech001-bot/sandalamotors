@@ -1,0 +1,22 @@
+{
+  "version": "1.0.0",
+  "lat": 32.52312,
+  "lon": 35.32377,
+  "width": 4000,
+  "length": 4000,
+  "chunkSize": 200,
+  "step": 25,
+  "smoothMetres": 36,
+  "horizonRadius": 10000,
+  "horizonStep": 125,
+  "playable": [-1250,-1940,720,640],
+  "villageRelation": 21236810,
+  "defaultWidths": {
+    "trunk": 9.6, "primary": 9, "tertiary": 8.4, "residential": 6.8,
+    "living_street": 5, "service": 4.2, "track": 4.1, "unclassified": 5.8,
+    "path": 1.5, "footway": 1.65
+  },
+  "defaultHeights": {"school":7.2,"greenhouse":4,"roof":3.5,"house":6.6,"yes":6.6},
+  "exclusions": [],
+  "spawnWay": "w123803821"
+}

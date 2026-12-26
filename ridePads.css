@@ -1,0 +1,174 @@
+#walk [data-k] span{display:block;pointer-events:none}
+#walk [data-k] svg{width:25px;height:25px;display:block}
+
+/* Shared physical left / right controls. Leave the road between thumbs
+   clear of hit targets so a swipe there still orbits the chase camera. */
+@media (pointer:coarse),(max-width:900px){
+ #hud,.race-hud{
+   --side-l:max(2.7vw,calc(env(safe-area-inset-left) + 7px));
+   --side-r:max(2.7vw,calc(env(safe-area-inset-right) + 7px));
+   --foot:max(4.6dvh,calc(env(safe-area-inset-bottom) + 9px));
+   --key:clamp(56px,min(17dvh,12.5vw),85px);
+   --gap:clamp(6px,1vw,11px);
+   --stack:var(--key);
+   --above:calc(var(--foot) + var(--stack) + 12px)
+ }
+ #touch,#series .race-keys{
+   display:flex;align-items:end;justify-content:space-between;gap:0;
+   position:absolute;left:var(--side-l);right:var(--side-r);bottom:var(--foot);
+   direction:ltr;pointer-events:none;user-select:none;-webkit-touch-callout:none
+ }
+ #touch .pad-bank,.race-keys .pad-bank{
+   position:relative;display:flex;align-items:end;gap:var(--gap)
+ }
+ /* The hit area stays in place while the face depresses. */
+ :is(#touch,#series.live .race-keys) button.pad,#inside #walk button[data-k]{
+   --rim:#abc5e291;--light:#445366f2;--dark:#101b29f7;--ink:#f6faff;
+   --accent:#ff9243;--radius:24%;
+   pointer-events:auto;position:relative;padding:0;border:0;isolation:isolate;
+   background:transparent;box-shadow:none;backdrop-filter:none;
+   color:var(--ink);width:var(--key);height:var(--key);min-height:0;
+   border-radius:var(--radius);flex-direction:column;gap:1px;flex:none;
+   touch-action:none;-webkit-tap-highlight-color:transparent;
+   transition:none;transform:none;line-height:1;overflow:visible
+ }
+ .pad::before,#walk [data-k]::before{
+   content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+   border-radius:inherit;border:1.5px solid var(--rim);
+   background:linear-gradient(165deg,var(--light),var(--dark) 73%);
+   box-shadow:0 3px 0 #030c1ade,0 6px 12px #02060b4a,
+     inset 0 1px 1px #fff3,inset 0 -4px 0 #04091345;
+   transition:transform 80ms ease-out,box-shadow 80ms ease-out
+ }
+ :is(#touch,#series.live .race-keys) .pad svg,#inside #walk [data-k] svg{
+   display:block;width:calc(var(--key)*.48);height:calc(var(--key)*.48);
+   pointer-events:none;filter:drop-shadow(0 2px 1px #020b1866)
+ }
+ .pad span{
+   font:900 clamp(12px,calc(var(--key)*.2),17px)/1.25 Cairo,Arial;
+   text-shadow:0 1px 2px #090b18a6;pointer-events:none;white-space:nowrap
+ }
+ .pad:is(.turn,.aux)::after{
+   content:"";position:absolute;bottom:9%;width:26%;height:3px;border-radius:4px;
+   background:var(--accent);pointer-events:none
+ }
+ :is(#touch,#series.live .race-keys) button.turn{
+   width:calc(var(--key)*1.17);height:calc(var(--key)*.94);
+   --radius:45% 18% 18% 45% / 52% 20% 20% 52%
+ }
+ :is(#touch,#series.live .race-keys) button.right{
+   --radius:18% 45% 45% 18% / 20% 52% 52% 20%
+ }
+ .pad.right svg{transform:rotate(180deg)}
+ .pad.turn svg{margin-bottom:5%}
+ :is(#touch,#series.live .race-keys) button.gas{
+   --light:#ffbc68;--dark:#ff641c;--ink:#21150a;--rim:#ffd5a2;
+   width:calc(var(--key)*1.13);--radius:24% 39% 24% 24% / 24% 44% 24% 24%
+ }
+ :is(#touch,#series.live .race-keys) .gas svg{filter:none}
+ .pad.gas span{text-shadow:none}
+ :is(#touch,#series.live .race-keys) button.brake{
+   --rim:#ff9388;--light:#582d36f5;--dark:#291924f7;
+   width:calc(var(--key)*1.05);height:calc(var(--key)*.94)
+ }
+ .pad.brake svg{color:#ff9286}
+ :is(#touch,#series.live .race-keys) button.aux{
+   --radius:50%;--rim:#ffb172ba;--ink:#ffe6cc;
+   width:calc(var(--key)*.86);height:calc(var(--key)*.86);
+   margin:0 calc(var(--gap)*.5) calc(var(--key)*.04)
+ }
+ :is(#touch,#series.live .race-keys) button.aux svg{width:44%;height:44%}
+ .pad.aux span{font-size:clamp(11px,calc(var(--key)*.16),14px);margin-bottom:5%}
+ .pad.aux::after{display:none}
+ :is(#touch,#series.live .race-keys) button.nitro{
+   --ink:#73f5ff;--rim:#5ceaffdd;--light:#09566af5;--dark:#061d34f7;
+   --accent:#0cc7ef
+ }
+ .pad.nitro span{font:italic 900 clamp(14px,calc(var(--key)*.23),18px)/1 'Barlow Condensed',Arial}
+ :is(#touch,#series.live .race-keys) button.pad.on,#inside #walk button[data-k].on{
+   --ink:#fff;--rim:#ffdaac;--light:#fa9c3d;--dark:#c54310;--accent:#ff832e
+ }
+ :is(#touch,#series.live .race-keys) button.brake.on{
+   --rim:#ffd5ce;--light:#ff7566;--dark:#b9172b;--accent:#ff665b
+ }
+ .pad.brake.on svg{color:white}
+ :is(#touch,#series.live .race-keys) button.nitro.on{
+   --rim:#ddffff;--light:#24c8e8;--dark:#035cb7;--accent:#2ce6ff
+ }
+ :is(#touch,#series.live .race-keys) button.gas.on{
+   --rim:#fff8db;--light:#ffe9ad;--dark:#ff9421;--ink:#1c1612
+ }
+ .pad.on::before,#walk [data-k].on::before{
+   transform:translateY(2px) scale(.96);
+   box-shadow:inset 0 3px 5px #3b100734,0 0 0 2px var(--accent),0 0 16px var(--accent)
+ }
+ .pad.on::after{background:white}
+ :is(#touch,#series.live .race-keys) .pad:focus-visible,#inside #walk button[data-k]:focus-visible{
+   outline:3px solid #fff;outline-offset:4px
+ }
+ #hud #speed,.race-hud .race-speed{bottom:var(--above);right:var(--side-r)}
+ .race-hud .race-radar{bottom:var(--above);left:var(--side-l)}
+ #hud #action,#hud #task{bottom:var(--above);left:var(--side-l);border-radius:11px}
+ #hud #action:not(:empty)~#task{bottom:calc(var(--above) + 54px)}
+ #hud #action:not(:empty){min-height:44px;line-height:1.32;background:linear-gradient(140deg,#352517f2,#071425fa);color:#ffbd73}
+ #inside #walk{--key:clamp(50px,14.6vw,63px);bottom:max(4dvh,calc(env(safe-area-inset-bottom) + 9px))}
+ #walk [data-a=inspect]{margin-bottom:10px}
+ /* Matching utility buttons, separate from the driving pads. */
+ body.riding header{
+   top:max(3.2dvh,env(safe-area-inset-top));left:max(2.7vw,env(safe-area-inset-left));
+   direction:ltr;justify-content:flex-start
+ }
+ body.riding nav,.race-buttons{gap:6px}
+ body.riding nav button,#series.live .race-buttons button,.exploring #safeRoad,.exploring #skytime{
+   height:44px;min-height:44px;min-width:44px;width:44px;padding:0;border-radius:13px;
+   background:linear-gradient(145deg,#2a3749ed,#091321ed);
+   border:1px solid #b8d1ef77;box-shadow:inset 0 1px #fff2,0 2px 4px #0108124d
+ }
+ body.riding nav button svg,#series.live .race-buttons button svg{width:22px;height:22px}
+ .exploring #safeRoad,.exploring #skytime{top:calc(max(3.2dvh,env(safe-area-inset-top)) + 50px);left:max(2.7vw,env(safe-area-inset-left))}
+ .exploring #skytime{width:94px}
+ .exploring #safeRoad{left:calc(max(2.7vw,env(safe-area-inset-left)) + 100px)}
+ .exploring #safeRoad span{display:none}
+ .exploring #safeRoad svg{width:21px;height:21px}
+ body.riding nav button:active,.exploring #skytime:active,.exploring #safeRoad:active,
+ #series.live .race-buttons button:active{border-color:#ffb169;color:#ffb169}
+ body.riding nav .balance{height:44px;border-radius:13px;padding-inline:10px}
+ #hud #mini{top:max(3.2dvh,env(safe-area-inset-top));right:var(--side-r)}
+}
+@media(max-width:540px){
+ #hud,.race-hud{
+   --key:clamp(52px,18vw,78px);--gap:clamp(5px,1.8vw,9px);
+   --aux:clamp(47px,14vw,61px);--stack:calc(var(--key) + var(--gap) + var(--aux));
+   --foot:max(3dvh,calc(env(safe-area-inset-bottom) + 10px))
+ }
+ .exploring #hud{--stack:var(--key)}
+ :is(#touch,#series.live .race-keys) button.aux{
+   position:absolute;bottom:calc(100% + var(--gap));margin:0;
+   width:var(--aux);height:var(--aux)
+ }
+ .pad.lift{right:1%}
+ .pad.nitro{left:1%}
+ .race-hud .race-radar{width:min(29vw,110px)}
+ #hud .instruments,.race-hud .instruments{width:min(40vw,195px)}
+ #hud #action,#hud #task{max-width:47%;padding:7px 10px}
+ body.riding nav{display:grid;grid-template-columns:repeat(3,44px);pointer-events:none}
+ body.riding nav button{pointer-events:auto}
+ body.exploring nav{grid-template-rows:44px 44px auto}
+ body.riding nav .balance{grid-row:2;grid-column:1/4;justify-self:start;width:max-content}
+ body.exploring nav .balance{grid-row:3}
+ body.riding nav .balance{height:34px;min-height:34px;gap:6px;font-size:15px}
+ #hud #mini{border-width:2px}
+ #hud #mini #radar{width:min(29vw,124px)}
+}
+@media(max-width:540px) and (orientation:landscape){
+ #hud,.race-hud{--key:clamp(47px,13vw,56px);--gap:4px;--stack:var(--key)}
+ :is(#touch,#series.live .race-keys) button.aux{
+   position:static;width:44px;height:44px
+ }
+}
+@media(max-width:350px) and (orientation:landscape){
+ :is(#touch,#series.live .race-keys) button.pad:not(.aux){width:44px}
+}
+@media(prefers-reduced-motion:reduce){
+ .pad::before,#walk [data-k]::before{transition:none}
+}

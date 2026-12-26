@@ -1,0 +1,194 @@
+/* The inspection bay stays visible while the mechanic's controls scroll. */
+dialog[data-panel=garage] {
+  --pit-ink:#0c121b;
+  --pit-line:#ffffff20;
+  --pit-muted:#b1c0d2;
+  --pit-hot:#ff8b40;
+  width:min(1430px,96vw);
+  height:min(900px,94dvh);
+  max-width:100%;
+  max-height:100dvh;
+  padding:0;
+  background:var(--pit-ink);
+  border:1px solid #505a66;
+  border-radius:10px;
+  overflow:hidden;
+  box-shadow:0 30px 80px #02040b8f;
+}
+dialog[data-panel=garage][open] {display:grid;grid-template-rows:auto minmax(0,1fr)}
+dialog[data-panel=garage] .top {
+  position:relative;
+  inset:auto;
+  background:linear-gradient(103deg,#141e2a,var(--pit-ink) 55%);
+  border-bottom:1px solid var(--pit-line);
+  padding:7px 18px;
+}
+dialog[data-panel=garage] .top h2 {display:flex;align-items:center;gap:13px;margin:0;font-size:21px;font-weight:900}
+dialog[data-panel=garage] .top h2:before {
+  content:"";display:block;width:20px;height:22px;transform:skewX(-19deg);
+  background:repeating-linear-gradient(90deg,var(--orange) 0 4px,transparent 4px 8px);
+}
+dialog[data-panel=garage] .top button {min-height:44px;width:44px;background:transparent;border-radius:4px}
+dialog[data-panel=garage] article {min-height:0;min-width:0}
+.pit-funds {display:flex;align-items:center;gap:8px;margin-inline-start:auto;padding-inline:8px}
+.pit-funds svg {color:#ffc658;width:21px}
+.pit-funds b {font:italic 900 25px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+.pit {direction:ltr;height:100%;display:grid;grid-template-columns:minmax(0,1fr) clamp(365px,34vw,488px);isolation:isolate}
+.pit button,.pit select {
+  padding:0 12px;
+  min-height:44px;
+  margin:0;
+  color:#f4f7ff;
+  border-radius:4px;
+  backdrop-filter:none;
+  background:transparent;
+  border:1px solid var(--pit-line);
+  gap:9px;
+  font:inherit;
+  line-height:1.45;
+  transition:background-color .14s,color .14s,border-color .14s;
+}
+.pit :is(button,select):enabled:hover {background:#273548;border-color:#7791ab}
+.pit :focus-visible {outline:2px solid #ffb980;outline-offset:-2px}
+.pit select {min-width:0;color-scheme:dark;background-color:#151f2c;font:bold 15px Arial,sans-serif;text-overflow:ellipsis}
+.pit svg {width:20px;height:20px;flex:none}
+.pit-stage {position:relative;isolation:isolate;min-height:0;overflow:hidden;background:#161c25}
+.pit-stage:before {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,#040813e3,transparent 30%,transparent 76%,#030816cb),
+    radial-gradient(ellipse at center,transparent 46%,#04091745);
+}
+.pit-stage canvas {width:100%;height:100%;max-height:none;display:block;touch-action:none;cursor:grab}
+.pit-stage canvas:active {cursor:grabbing}
+.pit-banner {
+  position:absolute;top:5%;left:5%;right:5%;pointer-events:none;text-shadow:0 3px 14px #0307138c;line-height:1;
+  text-transform:uppercase;
+}
+.pit-banner span {display:flex;align-items:center;gap:8px;color:#ffad72;font-size:15px;letter-spacing:.035em}
+.pit-detail .pit-banner {display:none}
+.pit-banner b {display:block;margin-top:8px;font:italic 900 clamp(40px,4.8vw,73px)/.96 'Barlow Condensed',sans-serif;text-wrap:balance}
+.pit-tools {display:flex;align-items:center;position:absolute;bottom:4%;left:5%;right:5%;gap:5px;pointer-events:none}
+.pit-tools button {width:44px;pointer-events:auto;background:#101926cf;border-color:#ffffff4d}
+.pit-tools span {margin-right:auto;display:flex;align-items:center;gap:9px;font-size:14px;text-shadow:0 1px 3px #000}
+.pit-tools span svg {color:var(--pit-hot)}
+.pit-panel {
+  display:flex;flex-direction:column;gap:16px;
+  padding:clamp(14px,1.7vw,26px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
+  scrollbar-color:#465565 var(--pit-ink);border-left:1px solid #ffffff1c;
+  font-size:15px;
+}
+.pit-panel>* {flex:none}
+.pit-fleet,.pit-fleet span,.pit-links,.pit-colors>div,.pit-tabs,.pit-parts button,.pit-stats>div {display:flex;align-items:center}
+.pit-fleet {gap:14px}
+.pit-fleet span {gap:8px;white-space:nowrap}
+.pit-fleet b {color:var(--pit-hot);font:bold 16px Arial,sans-serif}
+.pit-tabs {gap:2px;border-bottom:1px solid var(--pit-line)}
+.pit-tabs button {
+  flex:1;flex-direction:column;gap:5px;
+  min-height:60px;font-size:14px;padding:0 2px 5px;border:none;border-bottom:3px solid transparent;border-radius:0;
+  color:var(--pit-muted)
+}
+.pit-tabs button[aria-pressed=true] {color:var(--pit-hot);border-color:var(--pit-hot)}
+.pit-content {flex:1;display:flex;flex-direction:column;gap:16px}
+.pit-content>* {flex:none}
+.pit-links {gap:8px}
+.pit-links button {padding:0 6px;gap:7px;white-space:nowrap;font-size:14px}
+.pit-links button svg {width:18px;color:var(--pit-hot)}
+.pit-parts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pit-parts button {
+  border-radius:3px;min-height:52px;
+  display:grid;grid-template-columns:18px 1fr auto;gap:5px;
+  padding:6px 9px;justify-items:start;font-size:14px
+}
+.pit-parts button svg {width:18px;height:18px}
+.pit-parts button[aria-pressed=true] {
+  background:linear-gradient(96deg,#ff7a2010,#ff833022);
+  box-shadow:inset 0 -1px #fe8b43;color:#ffab73
+}
+.pit-parts b {grid-row:1;grid-column:3;font:bold 12px Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pit-pips {grid-column:1/-1;display:flex;gap:4px;transform:skewX(-18deg);width:100%}
+.pit-pips i {flex:1;height:6px;background:#303b4a}
+.pit-pips .built {background:var(--pit-hot)}
+.pit-pips .preview {border:1px solid var(--pit-hot);background:#ff883751}
+.pit-trial {display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pit-muted);font-size:13px}
+.pit-trial>div {display:flex;gap:3px}
+.pit-trial button {min-height:42px;min-width:50px;padding-inline:9px}
+.pit-trial button[aria-pressed=true] {background:#123038;border-color:#57d4e6;color:#abf4ff}
+.pit-stats {font-size:14px}
+.pit-stats>div {min-height:32px}
+.pit-result {background:linear-gradient(90deg,#326e801e,#1443542e);border-bottom:1px solid #4a8d991f}
+.pit-result span {font-size:13px}
+.pit-result span:first-child {padding-inline-start:6px}
+.pit-result span[dir=ltr] {white-space:nowrap}
+.pit-stats .pit-missing {display:block;line-height:1.45;margin-top:4px}
+.pit-stats>div>*:first-child {flex:1}
+.pit-stats>div>*:not(:first-child){min-width:25%;text-align:center}
+.pit-stats b {font:bold 15px Arial,sans-serif;font-variant-numeric:tabular-nums}
+.pit-legend {color:var(--pit-muted);font-size:13px;border-bottom:1px solid var(--pit-line);margin-bottom:4px}
+.pit-stats small {display:inline;color:var(--pit-muted);opacity:1;letter-spacing:0}
+.pit-up {color:#64e7bb}
+.pit-down {color:#ffac83}
+.pit button.pit-primary {
+  min-height:53px;background:#ff8536;color:#17110e;font-weight:900;font-size:17px;border:0;
+  clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);border-radius:0;margin-top:auto
+}
+.pit button.pit-primary:enabled:hover {background:#ffab70}
+.pit button.pit-primary:focus-visible {outline-color:#112238;outline-offset:-6px}
+.pit button.pit-primary:disabled {cursor:default;color:#c1cedd;background:#273340}
+.pit-colors>div:first-child {justify-content:space-between;margin-bottom:9px}
+.pit-colors>div:first-child button {width:auto;font-size:13px;min-height:40px}
+.pit-colors button[aria-pressed=true],.pit-colors b {color:var(--pit-hot);border-color:var(--pit-hot)}
+.pit-chips {gap:5px;flex-wrap:wrap}
+.pit-chips button,.pit-chips input {
+  width:44px;height:44px;cursor:pointer;position:relative;border:1px solid transparent;
+  padding:3px;background:transparent;
+}
+.pit-chips input {border:1px dashed #bac7d9;border-radius:5px}
+.pit-chips button:before {
+  content:"";width:100%;height:100%;border-radius:3px;
+  background:linear-gradient(128deg,#f6f8ff5e,transparent 45%,#03081547),var(--finish);border:1px solid #ffffff54;
+  box-sizing:border-box;
+}
+.pit-compare {display:grid;gap:8px}
+@media (max-height:796px),(max-width:900px) {
+  .pit-panel {gap:11px;padding:14px}
+  .pit-content {gap:10px}
+  .pit-tabs button {min-height:52px}
+  .pit-parts button {min-height:45px}
+  .pit button.pit-primary {min-height:46px}
+  .pit-stats>div {min-height:27px}
+}
+@media (max-width:820px),(max-height:610px) {
+  dialog[data-panel=garage] {width:100vw;height:100dvh;border:0;border-radius:0}
+  dialog[data-panel=garage] .top {padding:4px 14px;padding-top:max(4px,env(safe-area-inset-top))}
+  .pit-panel {padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
+@media (max-width:710px) and (orientation:portrait),(max-width:820px) and (min-height:790px) {
+  .pit {grid-template-columns:100%;grid-template-rows:clamp(200px,32dvh,405px) minmax(0,1fr)}
+  .pit-stage canvas {position:absolute;top:0;z-index:-1}
+  .pit-banner {top:5%}
+  .pit-banner b {font-size:clamp(28px,8vw,44px);margin-top:4px}
+  .pit-banner span {font-size:12px}
+  .pit-panel {padding:10px 14px max(10px,env(safe-area-inset-bottom));gap:8px;border:0}
+  .pit-tools span {font-size:12px}
+  .pit-tools {bottom:3%}
+  .pit-links button {font-size:13px}
+  .pit-tabs button {min-height:48px;gap:3px}
+}
+@media (orientation:landscape) and (max-height:610px) {
+  .pit {grid-template-columns:minmax(0,1fr) clamp(300px,43vw,415px)}
+  .pit-panel {padding:9px max(10px,env(safe-area-inset-right)) 13px 10px;gap:6px}
+  .pit-banner b {font-size:30px;margin-top:4px}
+  .pit-banner span {font-size:12px}
+  .pit-tools {bottom:2%;left:max(4%,env(safe-area-inset-left))}
+  .pit-tools span {font-size:0}
+  .pit-links button {font-size:13px}
+}
+@media (max-width:350px),(max-width:750px) and (orientation:landscape){
+  .pit-parts button {padding-inline:5px;font-size:12px}
+  .pit-trial {font-size:12px}
+  .pit-trial button {min-width:44px;padding-inline:6px}
+  .pit-stats {font-size:13px}
+  .pit-result span,.pit-legend {font-size:12px}
+}
+@media (prefers-reduced-motion:reduce) { .pit button,.pit select{transition:none} }

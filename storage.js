@@ -1,0 +1,109 @@
+import { bikes, gear } from './data.js'
+import { maxLevel, upgradeRates } from './equipment.js'
+
+export const saveVersion = 4
+const primary = 'sandala'
+const mirror = 'sandala.backup'
+const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+const integer = (value, max) => Number.isInteger(value) && value >= 0 && value <= max
+const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
+const ranges = {
+  cash:[0,Number.MAX_SAFE_INTEGER], meters:[0,Number.MAX_SAFE_INTEGER], best:[0,86400],
+  graphics:[0,3], fov:[50,85], camera:[0,3], sensitivity:[.5,1.5],
+  shake:[0,1], volume:[0,1], lastVolume:[0,1], engineVolume:[0,1], effectsVolume:[0,1]
+}
+const flags = ['adaptive','simulation','autoGas','tilt','haptics','reduceMotion','assist']
+/** @type {Record<string, (string | number)[]>} */
+const choices = {
+  lang:['ar','en'], season:['spring','late'], quality:[.6,.65,.8,1,1.25,1.5,1.65]
+}
+
+function parse(raw) {
+  if (!raw) return null
+  try {
+    const value = JSON.parse(raw)
+    if (record(value) && (value.version > saveVersion || Array.isArray(value.owned) ||
+      Number.isFinite(value.cash) || record(value.career))) return value
+  } catch { /* A corrupted primary is recovered from the mirror. */ }
+  return null
+}
+
+function collection(source, base, length) {
+  const valid = Array.isArray(source) ? source.filter(id => integer(id,length-1)) : []
+  return [...new Set([...base,...valid])]
+}
+
+// Original releases wrote the unversioned record directly, with engine levels
+// keyed by the permanent bike index. V4 keeps those IDs and adds parallel maps
+// for other parts. Never shallow-merge an arbitrary stored object into game state.
+function migrate(source, defaults) {
+  const save = {...defaults,version:saveVersion}
+  for (const [key,[min,max]] of Object.entries(ranges)) {
+    const value = source[key]
+    if (Number.isFinite(value) && value >= min && value <= max &&
+      (!['cash','camera','graphics'].includes(key) || Number.isInteger(value))) save[key] = value
+  }
+  for (const key of flags) if (typeof source[key] === 'boolean') save[key] = source[key]
+  for (const [key,values] of Object.entries(choices)) if (values.includes(source[key])) save[key] = source[key]
+  if (source.graphics === undefined && choices.quality.includes(source.quality)) {
+    save.graphics = source.quality <= .65 ? 0 : source.quality <= 1 ? 1 : source.quality <= 1.25 ? 2 : 3
+  }
+
+  save.owned = collection(source.owned, defaults.owned || [0], bikes.length)
+  save.items = collection(source.items, defaults.items || [0,4], gear.length)
+  save.id = save.owned.includes(source.id) ? source.id : save.owned[0]
+  save.helmet = save.items.includes(source.helmet) && source.helmet<4 ? source.helmet : 0
+  save.suit = save.items.includes(source.suit) && source.suit>=4 ? source.suit : 4
+  for (const key of ['colors','wheels',...Object.keys(upgradeRates)]) {
+    const values = source[key]
+    const valid = key==='colors' || key==='wheels' ? color : n => integer(n,maxLevel)
+    save[key] = {}
+    for (const id of save.owned) if (valid(values?.[id])) save[key][id] = values[id]
+  }
+  // Career knows its current set of tracks, trophy IDs and achievement keys.
+  save.career = record(source.career) ? source.career : structuredClone(defaults.career || {})
+  const district=source.district
+  if(record(district)){
+    const valid=(value,items)=>items.includes(value)?value:items[0]
+    save.district={season:valid(district.season,['spring','winter','autumn','summer']),
+      weather:valid(district.weather,['clear','cloudy','fog','rain']),
+      clock:valid(district.clock,['9','live','6','13','17.7','22']),
+      completed:district.completed===true,
+      visits:Array.isArray(district.visits)?[...new Set(district.visits.filter(s=>typeof s==='string'&&/^[\w:-]{1,38}$/.test(s)))].slice(0,128):[]}
+  }
+  return save
+}
+
+export function readSave(defaults) {
+  let data
+  try {
+    data = parse(localStorage.getItem(primary)) || parse(localStorage.getItem(mirror))
+  } catch { /* Browsers may block localStorage in private contexts. */ }
+  return migrate(data || {}, defaults)
+}
+
+export function writeSave(save) {
+  try {
+    const current = localStorage.getItem(primary)
+    const previous = parse(current)
+    // An older cached app must never downgrade a newer release's data.
+    const existing = previous || parse(localStorage.getItem(mirror))
+    if (existing?.version > saveVersion || save.version > saveVersion) return false
+    const next = JSON.stringify({...save,version:saveVersion})
+    if (current !== next) {
+      if (current && !previous) localStorage.setItem('sandala.recovery', current)
+      else if (previous && !(previous.version >= saveVersion) && !localStorage.getItem('sandala.legacy')) {
+        localStorage.setItem('sandala.legacy', current)
+      }
+      localStorage.setItem(primary,next)
+    }
+    // Mirror the last successful write. A quota failure here must not turn
+    // a successful primary write into a failed purchase or lost progress.
+    try {
+      if (localStorage.getItem(mirror) !== next) localStorage.setItem(mirror,next)
+    } catch { /* Primary is already durable. */ }
+    return true
+  } catch {
+    return false
+  }
+}

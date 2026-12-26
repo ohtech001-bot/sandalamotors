@@ -1,0 +1,72 @@
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import assert from 'node:assert/strict'
+
+const server=await createServer({configFile:false,cacheDir:'.local-tools/tuning-vite',
+  server:{host:'127.0.0.1',port:4249,hmr:false,watch:null}})
+await server.listen()
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try{
+  const errors=[]
+  const page=await browser.newPage({viewport:{width:1280,height:720},isMobile:true,hasTouch:true})
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))})
+  page.setDefaultTimeout(30000)
+  await page.addInitScript(()=>{
+    if(!localStorage.sandala)localStorage.sandala=JSON.stringify({
+      owned:[0,138,139],id:0,simulation:true,cash:180,quality:1.25,graphics:2
+    })
+  })
+  await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
+  const find=q=>page.locator(q)
+  const tap=a=>find('.pit [data-a="'+a+'"]').tap()
+  const surface=value=>find('.pit-trial [data-v="'+value+'"]').tap()
+  const metric=async name=>(await find('[data-metric="'+name+'"] b').allTextContents()).map(Number)
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.sandala))
+  const view=async(width,height,name)=>{
+    await page.setViewportSize({width,height})
+    await page.waitForTimeout(240)
+    const fits=await find('.pit-panel').evaluate(el=>[el,...el.querySelectorAll('button,.pit-stats,.pit-trial,.pit-result')].every(n=>n.scrollWidth<=n.clientWidth+1))
+    await page.screenshot({path:'tools/tuning-'+name+'.jpg',quality:91})
+    assert.ok(fits,'overflow at '+name)
+  }
+  await find('body:not(.loading) [data-a=garage]:visible').first().tap()
+  await find('.pit-trial').waitFor()
+  const initial=await read()
+  const [stock,faster]=await metric('sprint')
+  assert.ok(stock>faster)
+  const [dry]=await metric('stop')
+  await view(1280,720,'garage')
+  await tap('brakes')
+  await surface('wet')
+  const [wet,reduced]=await metric('stop')
+  assert.ok(dry<wet&&wet>reduced)
+  await view(390,844,'portrait')
+  await surface('sand')
+  const [sand,forecast]=await metric('stop')
+  assert.ok(wet<sand&&sand>forecast)
+  assert.deepEqual(await read(),initial)
+  await tap('upgrade')
+  assert.equal((await read()).cash,110)
+  assert.equal((await metric('stop'))[0],forecast)
+  assert.ok(await find('.pit [data-a=upgrade]').isDisabled())
+  await tap('suspension')
+  const [before,after]=await metric('dive')
+  assert.ok(before>after)
+  await view(320,568,'small')
+  await tap('upgrade')
+  assert.equal((await metric('dive'))[0],after)
+  await tap('compare')
+  await page.selectOption('[data-pick=compare]','139')
+  assert.equal((await metric('dive'))[0],after)
+  assert.ok((await metric('stop'))[1]<forecast)
+  await view(844,390,'wide')
+  await view(1280,720,'compare')
+  await page.reload({waitUntil:'networkidle'})
+  const state=await read()
+  assert.equal(state.brakes[0],1)
+  assert.equal(state.suspension[0],1)
+  assert.equal(state.cash,30)
+  assert.deepEqual(errors,[])
+  console.log('Garage test surface, comparison, before/after upgrades, funds, persistence and 4 viewport sizes passed')
+}finally{await browser.close();await server.close()}

@@ -1,0 +1,190 @@
+/* Keep the control deck below the subject, even in portrait orientation. */
+#inside.dealer{
+ --deck:clamp(115px,17dvh,160px);
+ --edge:clamp(14px,3.2vw,78px);
+ --bar:clamp(12px,2.7dvh,35px);
+ --glass:#10141be8;
+ background:linear-gradient(180deg,#07080ae6,transparent 19%,transparent 60%,#07090e88 calc(100% - var(--deck)),#07090efc);
+ cursor:grab;
+}
+#inside.dealer:active{cursor:grabbing}
+#inside.dealer :is(button,select,.balance){
+ background-color:var(--glass);border:1px solid #f1eee32b;
+ border-radius:6px;backdrop-filter:blur(10px);
+ transition-property:background-color,border-color,color,transform,filter;
+ font-size:15px;min-height:44px;padding:0 16px;
+}
+#inside.dealer :is(button,select):hover:not(:disabled){border-color:#fcd49c;background-color:#2e3744}
+#inside.dealer :is(select:focus-visible, label:focus-within){outline:2px solid #ffe7bb;outline-offset:4px}
+#inside.dealer button.primary{
+ background:#ff912f;color:#16100d;min-height:50px;font-size:17px;
+ border:1px solid #ffb57e;white-space:nowrap;font-weight:900;
+}
+#inside.dealer button.primary:hover{background-color:#ff9e49}
+#inside.dealer .bar{inset:var(--bar) var(--edge) auto}
+#inside.dealer .balance{min-width:108px;font-size:18px;font-variant-numeric:tabular-nums}
+#inside.dealer .bar,.dealer #filters,.dealer button,.dealer input,.dealer select{cursor:pointer}
+.dealer .bar{pointer-events:none}
+.dealer .bar button{pointer-events:auto}
+#filters,#stageTools,#modelChoice,.cycle,.paintTitle,.samples,#chips,#order,.modelPicker,.orderBike,.paymentButtons{display:flex;align-items:center}
+#filters{position:absolute;top:var(--bar);left:50%;transform:translateX(-50%);gap:7px}
+#filters select{max-width:23vw}
+#brand{font-family:Arial;font-weight:700}
+#inside #worksToggle{
+ flex:none;
+ color:#ffe4b7;border:1px solid #ffac5966;font:italic 900 20px/1 'Barlow Condensed',Arial;
+ pointer-events:auto;letter-spacing:.025em;gap:7px;padding-inline:13px;
+}
+#inside #worksToggle b{font-weight:900;color:#ff9c41}
+#inside #worksToggle[aria-pressed=true]{background:#ff9e49;border-color:#ffbe77;color:#11161c}
+#inside #worksToggle[aria-pressed=true] b{color:inherit}
+#dyno{
+ position:absolute;right:var(--edge);top:42%;transform:translateY(-50%);pointer-events:none;
+ margin:0;padding:14px 18px;border-inline-start:3px solid #ff902f;min-width:150px;
+ background:linear-gradient(115deg,#161e28ec,#080c13d1);border-radius:6px;
+ display:grid;gap:12px;font-size:13px;font-weight:700;line-height:1.45;color:#d8e2ef;
+}
+#dyno dd{
+ margin:0;color:#fff;font:italic 900 30px/1.06 'Barlow Condensed',Arial;
+ text-align:right;font-variant-numeric:tabular-nums;
+}
+#dyno[dir=ltr] dd{text-align:left}
+#inside #dyno small{display:inline;font-size:.54em;color:#ffc48a}
+#stageTools{
+ position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--deck) + 1.3dvh);
+ pointer-events:auto;border-radius:9px;border:1px solid #fff3;overflow:hidden;box-shadow:0 4px 22px #07091042;
+}
+#inside #stageTools button{background:#141921da;border:none;border-radius:0;gap:8px;padding:0 14px;font-size:14px;white-space:nowrap}
+#inside #stageTools button+button{border-inline-start:1px solid #fff2}
+#inside #stageTools button[aria-pressed=true]{color:#ffb972;background:#402b1f}
+#stageTools svg{width:19px;height:19px}
+#counter,#invoice{
+ position:absolute;bottom:0;right:0;left:0;min-height:var(--deck);
+ background:linear-gradient(to top,#090d13f7,#0c1017a8);border-top:1px solid #e8f4ff38;
+ display:grid;grid-template-columns:minmax(0,1.33fr) minmax(296px,1fr) minmax(166px,.65fr);
+ padding:12px var(--edge) max(14px,env(safe-area-inset-bottom));gap:3vw;align-items:center;
+ pointer-events:auto;cursor:default;
+}
+#modelChoice{gap:2vw;min-width:0}
+.cycle{gap:3px;position:relative;padding-top:13px}
+#inside .cycle button{padding:0;min-width:40px;background:#ffffff0b}
+#position{position:absolute;top:-13px;left:50%;transform:translateX(-50%);font:700 12px/20px Arial;direction:ltr;white-space:nowrap;color:#cdd3dc}
+.modelInfo{min-width:0}
+.modelPicker{position:relative;gap:9px;line-height:1.1;width:fit-content;max-width:100%;cursor:pointer}
+#bikeName,.orderBike bdi,.handover bdi{font:italic 900 clamp(28px,3.05vw,60px)/1.06 'Barlow Condensed',Arial;direction:ltr;overflow-wrap:anywhere}
+.modelPicker svg{flex:none;width:18px;color:#ffb271}
+#inside #models{opacity:0;position:absolute;inset:0;width:100%;height:100%;min-height:40px;color-scheme:dark;cursor:pointer}
+#specs{font-size:14px;color:#d5d7dc;margin-top:6px;line-height:1.5}
+#paints{width:min(100%,420px);justify-self:center}
+.paintTitle{justify-content:space-between;color:#d9dce3;font-size:14px;margin:0 4px 7px;line-height:1.5}
+#shade{color:#fff;font-weight:900}
+#chips{display:contents}
+.samples{direction:rtl;justify-content:space-between}
+#inside.dealer .samples button,.mix{
+ position:relative;display:grid;grid-template-columns:100%;place-items:center;isolation:isolate;
+ width:12.5%;padding:0;min-height:44px;border:0;background:transparent;backdrop-filter:none;
+}
+#inside.dealer .samples button:hover:not(:disabled){background:transparent;border:none}
+.samples button:before,.mix:before{content:'';display:block;width:min(78%,36px);aspect-ratio:1;border-radius:50%;background:
+ linear-gradient(152deg,#fff9 4%,#ffffff2e 36%,transparent 38%,#0004 86%,#fff3),var(--paint);
+ box-shadow:inset 0 0 1px 1px #ffffff54,0 3px 8px #0009}
+.samples button:is([aria-pressed=true],:hover):before,.mix.custom:before{outline:2px solid white;outline-offset:3px}
+.mix{cursor:pointer}
+.mix:before{background:conic-gradient(#f56868,#e7a547,#d9e951,#3eb793,#5995ff,#ce6abf,#f56868)}
+.mix svg{position:absolute;pointer-events:none;width:19px;filter:drop-shadow(0 1px 2px black)}
+.mix.custom:before{background:var(--custom)}
+#inside #mix{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#order{flex-direction:column;gap:6px;font-size:15px;line-height:1.5}
+#order button{width:100%;max-width:310px}
+#invoice{grid-template-columns:1fr auto auto;min-height:max(var(--deck),104px);background:#0a0f16ef;font-size:17px}
+.orderBike,.paymentButtons{gap:12px}
+#samplePaint{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid #fff9;box-shadow:inset 0 4px 7px #fff5}
+#inside.paying{cursor:default;background:linear-gradient(#03070b90,transparent 18%,transparent 82%,#03070bbf)}
+#inside.paying .bar{display:none}
+#checkout{position:absolute;inset:0}
+#checkout button{position:absolute;top:var(--bar);left:var(--edge)}
+.handover{position:absolute;right:var(--edge);bottom:var(--bar);display:grid;gap:4px;text-shadow:0 1px 6px black;font-variant-numeric:tabular-nums}
+.handover bdi{font-size:28px}
+#counting{font-size:15px;color:white}
+@media(max-width:1080px){
+ #counter{grid-template-columns:minmax(0,1.12fr) minmax(260px,1fr) minmax(142px,.65fr);gap:2vw}
+ #inside.dealer :is(button,select,.balance){padding:0 10px;font-size:14px}
+ #inside.dealer .balance{min-width:auto}
+ #inside .cycle button{min-width:33px}
+ #specs,.paintTitle,#order{font-size:13px}
+ #bikeName,.orderBike bdi{font-size:26px}
+ #invoice{font-size:14px}
+ #inside #worksToggle{padding-inline:9px;font-size:18px}
+ #dyno{min-width:126px;padding:10px;gap:9px;font-size:12px}
+ #dyno dd{font-size:26px}
+}
+@media(max-width:885px) and (min-height:521px){
+ #inside #worksToggle{display:none}
+}
+@media(max-width:760px) and (min-height:521px), (max-aspect-ratio: 4/5){
+ #inside.dealer{--deck:clamp(207px,28dvh,258px);--bar:max(12px,env(safe-area-inset-top));--edge:4vw}
+ #filters{top:calc(var(--bar) + 51px);width:92%;gap:5px;justify-content:center}
+ #filters select{max-width:36%;min-width:0;flex:1 1 auto}
+ #inside.dealer #filters :is(button,select){padding:0 6px;min-height:39px;font-size:13px;gap:4px}
+ #counter{grid-template-columns:1fr;grid-template-rows:auto auto auto;gap:6px;padding-top:10px}
+ #modelChoice,#order{justify-content:space-between;flex-direction:row-reverse;gap:12px}
+ .modelInfo{flex:1}
+ #specs{margin-top:2px;font-size:12px}
+ #paints{width:100%;max-width:490px}
+ .paintTitle{margin-bottom:0;font-size:12px}
+ #order{font-size:14px;flex-direction:row}
+ #inside.dealer #order button{max-width:56%;min-height:44px;font-size:15px}
+ #stageTools{bottom:calc(var(--deck) + 9px)}
+ #inside #stageTools button{padding:0 12px;min-height:41px}
+ #stageTools button span{display:none}
+ #invoice{grid-template-columns:1fr;gap:6px;justify-items:center;align-content:center;min-height:165px}
+ #invoice .primary{min-height:44px;font-size:15px}
+ .handover bdi{font-size:21px}
+ .handover #counting{font-size:13px}
+ #inside #filters #worksToggle{display:flex;position:absolute;top:-51px;left:50%;transform:translateX(-50%);font-size:19px;padding-inline:10px;min-height:44px}
+ #dyno{
+  top:calc(var(--bar) + 99px);left:var(--edge);transform:none;
+  grid-template-columns:repeat(3,1fr);gap:3px;padding:6px 0;font-size:clamp(10px,3vw,13px);
+  text-align:center;border:1px solid #fff2;background:#090e15b5;
+ }
+ #dyno>div+div{border-inline-start:1px solid #fff3}
+ #inside #dyno dd{font-size:clamp(18px,5.5vw,23px);text-align:center}
+}
+@media(max-height:520px) and (min-aspect-ratio: 4/5){
+ #inside.dealer{--deck:82px;--bar:8px;--edge:2vw}
+ #inside.dealer :is(button,select,.balance){min-height:35px;padding:0 8px;gap:4px;font-size:12px}
+ #inside.dealer button.primary{min-height:38px;font-size:13px}
+ #counter{padding-block:7px;grid-template-columns:minmax(0,1.1fr) minmax(204px,1fr) minmax(105px,.5fr);gap:2vw}
+ .paintTitle,#order,#specs{font-size:11px;margin:0;gap:1px}
+ #specs{line-height:1.3;margin-top:4px}
+ #inside.dealer .samples button,.mix{min-height:36px}
+ .modelPicker{gap:3px}
+ #bikeName,.orderBike bdi{font-size:21px}
+ #modelChoice{gap:6px}
+ #inside .cycle button{min-width:29px}
+ #stageTools{bottom:calc(var(--deck) + 8px);left:var(--edge);transform:none;flex-direction:column}
+ #inside #stageTools button{padding:0;width:52px;min-height:33px;flex-direction:column;gap:2px;font-size:12px}
+ #stageTools button span,#stageTools [data-a=spin] svg{display:none}
+ #stageTools button+button{border-top:1px solid #fff2}
+ .handover bdi{font-size:19px}
+ #invoice{gap:10px;font-size:12px}
+ #dyno{font-size:11px;gap:5px;padding:7px 10px;min-width:113px}
+ #dyno dd{font-size:22px}
+}
+@media(max-height:520px) and (max-width:816px) and (min-aspect-ratio:4/5){
+ #inside #worksToggle{display:none}
+ #dyno{min-width:0;padding:5px 8px;font-size:10px}
+ #dyno dd{font-size:18px}
+}
+@media(max-width:650px) and (max-height:520px){
+ #position,#specs,.dealer .balance em,#filters svg,.paintTitle>span{display:none}
+ .cycle{padding-top:0;gap:1px}
+ #inside .cycle button{min-width:25px}
+ #counter{grid-template-columns:minmax(0,1fr) 37% 24%;gap:1vw}
+ #bikeName,.orderBike bdi{font-size:17px}
+ #filters{gap:2px}
+ #filters select{max-width:21vw}
+}
+@media(prefers-reduced-motion:reduce){
+ #inside.dealer :is(button,select){transition:none}
+}

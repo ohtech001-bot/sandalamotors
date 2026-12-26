@@ -1,0 +1,66 @@
+"""Run after npm run build. Packages can be extracted into empty directories."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+
+root = Path(__file__).resolve().parents[1]
+dist = root / 'dist'
+def package(name, base, paths):
+    with ZipFile(root / name, 'w', compression=ZIP_DEFLATED) as target:
+        for path in sorted(paths):
+            if path.is_file():
+                target.write(path, path.relative_to(base).as_posix())
+    with ZipFile(root / name) as archive:
+        if archive.testzip() is not None:
+            raise RuntimeError(f'Archive verification failed for {name}')
+        print(name, len(archive.namelist()), 'files', (root / name).stat().st_size, 'bytes')
+
+if not (dist / 'index.html').is_file() or not (dist / 'credits/map/SOURCES.md').is_file():
+    raise RuntimeError('Run npm run build first')
+
+package('Sandala-Web.zip', dist, dist.rglob('*'))
+# Explicit source allowlist. Browser profiles, developer files, recordings,
+# local QA output, keys and generated archives stay outside the package.
+source = [
+    root / name for name in [
+        'index.html', 'horizon.png', 'Sandala.blend', 'Sandala-World.blend', 'README.md',
+        'DEVELOPMENT.md', 'SANDALA-WORLD.md', 'package.json', 'package-lock.json', 'server.mjs', 'tools/rooms.md',
+        'tsconfig.json', '.gitignore', 'music-5s-bb1afbd80acd.wav'
+    ]
+]
+world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.json','tools/geodata/*.txt',
+         'tools/geodata/*.md','tools/geodata/*.geojson','assets/geodata/*.json',
+         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb',
+         'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
+source.extend(world)
+for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
+                'tools/checks.md', 'tools/triangles.json', 'tools/browser.d.ts',
+                'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',
+                'assets/bikes/*.glb', 'assets/bikes/convert.mjs', 'assets/bikes/README.md',
+                'assets/map/*.txt', 'assets/map/*.md', 'assets/map/*.json',
+                'assets/studio/*.jpg', 'assets/studio/*.hdr', 'assets/studio/README.md']:
+    source.extend(root.glob(pattern))
+package('Sandala-Source.zip', root, source)
+# Single Node process serving the built web game and the same-origin room
+# service. Only include its runtime module graph and Three's ESM distribution.
+runtime = [
+    'server.mjs', 'package.json', 'competition.js', 'circuits.js', 'data.js',
+    'equipment.js', 'dynamics.js', 'assets/map/streets.json', 'assets/map/sites.json',
+    'assets/map/ground.json', 'tools/rooms.md', 'node_modules/three/LICENSE',
+    'node_modules/three/package.json', 'node_modules/three/build/three.module.js',
+    'node_modules/three/build/three.core.js'
+]
+for name in runtime:
+    if not (root / name).is_file():
+        raise RuntimeError(f'Missing room dependency {name}')
+package('Sandala-Rooms.zip', root, [
+    *(root / name for name in runtime), *dist.rglob('*')
+])
+package('Sandala-Map.zip', root, [
+    *world,
+    root / 'SANDALA-WORLD.md',
+    root / 'Sandala.blend', root / 'Sandala-World.blend', root / 'tools/prepare_map.py',
+    root / 'tools/triangles.json', root / 'tools/build_village.py',
+    root / 'tools/elevation.py', root / 'tools/ground.py', root / 'tools/vegetation.mjs',
+    root / 'tools/mosque_blender.py',root / 'tools/plots.py',
+    *(root / 'assets/map').glob('*')
+])

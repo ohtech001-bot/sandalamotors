@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0.6" y2="1">
+      <stop stop-color="#1c354b"/><stop offset="1" stop-color="#060b14"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#night)" d="M0 0H512V512H0Z"/>
+  <!-- The same italic S used in the original Sandala wordmark. -->
+  <g transform="translate(181 118) skewX(-13) scale(2.54)">
+    <path fill="#fff" d="M82 0H16L0 16V44L12 55H53V68H0V90H65L81 74V45L69 34H28V22H82Z"/>
+    <g fill="#ff751f">
+      <path d="M0 98H10V110H0Z" opacity=".4"/>
+      <path d="M14 98H24V110H14Z" opacity=".7"/>
+      <path d="M28 98H78L66 110H28Z"/>
+    </g>
+  </g>
+</svg>
