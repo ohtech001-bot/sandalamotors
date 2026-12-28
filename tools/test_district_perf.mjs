@@ -7,9 +7,11 @@ const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swi
 const url=new URL('../Sandala.html',import.meta.url).href
 const rain=process.argv.includes('--rain')
 
-function instrument(){
- localStorage.sandala=JSON.stringify({cash:900,owned:[0,138],id:138,graphics:1,
-   quality:1,adaptive:false,simulation:true,autoGas:false,assist:true})
+const tier=process.argv.includes('--high')?2:1
+function instrument(graphics){
+ localStorage.sandala=JSON.stringify({cash:900,owned:[0,138],id:138,graphics,
+   quality:1,adaptive:false,simulation:true,autoGas:false,assist:true,
+   district:{liveSettings:true,weather:'clear',season:'spring',clock:'9',adhan:false}})
  const probe=window.districtProbe={stamp:0,active:false,frames:[],canvas:null,speed:null}
  const raf=requestAnimationFrame.bind(window)
  window.requestAnimationFrame=callback=>raf(t=>{probe.stamp=t;callback(t)})
@@ -78,7 +80,7 @@ async function profile(mobile){
    page.setDefaultTimeout(45000)
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-   await page.addInitScript(instrument)
+   await page.addInitScript(instrument,tier)
    await page.goto(url)
    await page.locator('body:not(.loading) [data-a=explore]').click()
    await page.locator('.exploring #road:not(:empty)').waitFor({state:'attached'})
@@ -123,7 +125,7 @@ async function profile(mobile){
 }
 
 try{
- console.log('Portable Chrome '+browser.version()+' • medium • adaptive off • spring 09:00 • Thunder X1 • '+(rain?'rain':'clear'))
+ console.log('Portable Chrome '+browser.version()+' • '+(tier===2?'high':'medium')+' • 1x • adaptive off • spring 09:00 • Thunder X1 • '+(rain?'rain':'clear'))
  await profile(true)
  await profile(false)
 }finally{await browser.close()}

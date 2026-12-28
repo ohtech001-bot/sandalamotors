@@ -4,12 +4,18 @@ import {generator} from './habitatIndex.js'
 
 // Directed lanes share actual junction nodes. A turn joins the two trimmed
 // tangents with a quadratic curve, sampled once and measured in road metres.
-function lane(edge,a,b){
+function lane(edge,a,b,splitters){
  const dx=(b.x-a.x)/edge.length,dz=(b.z-a.z)/edge.length
  const offset=edge.road.oneway?0:Math.min(1.55,edge.r*.5)
- const at=d=>({x:a.x+dx*d-dz*offset,z:a.z+dz*d+dx*offset})
+ const at=(d,shift=offset)=>({x:a.x+dx*d-dz*shift,z:a.z+dz*d+dx*shift})
  const cut=Math.min(4.6,.44*edge.length)
- return {edge,a,b,dx,dz,start:at(cut),end:at(edge.length-cut),tip:at(edge.length),base:at(0),exits:[]}
+ // Both arms of a splitter meet at one OSM point. Keep right through
+ // that shared throat until the two one-way centrelines have separated.
+ const arm=edge.road.oneway&&!edge.road.roundabout
+ const enter=arm&&splitters.has(a),leave=arm&&splitters.has(b)
+ const reach=Math.max(cut,Math.min(edge.length-cut-.2,20))
+ return {edge,a,b,dx,dz,start:at(enter?reach:cut),end:at(edge.length-cut,leave?1.04:offset),
+   tip:at(edge.length,leave?1.54:offset),base:at(0,enter?1.54:offset),exits:[]}
 }
 function connection(l,r,safe){
  if(l.a===r.b||l.dx*r.dx+l.dz*r.dz<-.42)return
@@ -46,10 +52,14 @@ export function trafficLanes(geo,net,habitat){
    starts.get(l.a).push(l)
    lanes.push(l)
  }
+ const splitters=new Set()
+ for(const s of net.segments)if(!s.road.oneway&&s.road.surface==='asphalt'){
+   for(const v of [s.a,s.b])if(v.links.length>=3)splitters.add(v)
+ }
  for(const s of net.segments){
    if(s.road.surface!=='asphalt'||s.road.kind==='service'||!s.road.oneway&&s.r<2.9)continue
-   insert(lane(s,s.a,s.b))
-   if(!s.road.oneway)insert(lane(s,s.b,s.a))
+   insert(lane(s,s.a,s.b,splitters))
+   if(!s.road.oneway)insert(lane(s,s.b,s.a,splitters))
  }
  for(const l of lanes)for(const r of starts.get(l.b)||[]){
    const turn=connection(l,r,safe)
@@ -118,6 +128,14 @@ export function advanceTraffic(fleet,p,dt){
  // its follower. Cross traffic breaks ties using the stable vehicle id.
  for(const c of fleet){
    const {lane,next,length}=c.link
+   // Some approach roads have a survey vertex only a few metres before
+   // the actual junction. Reserve it before the last short link is entered.
+   const here=lane.b.links.length>2
+   c.crossing=here?lane.b:next.b.links.length>2?next.b:null
+   c.toCrossing=length-c.d+(here?-gap(next.start,lane.b):gap(next.start,next.b))
+ }
+ for(const c of fleet){
+   const {lane,next,length}=c.link
    const bend=lane.dx*next.dx+lane.dz*next.dz<.91
    const junction=length-c.d<14&&(bend||lane.b.links.length>2)
    const road=lane.edge.road
@@ -127,10 +145,13 @@ export function advanceTraffic(fleet,p,dt){
    if(!c.hidden&&front>=0&&front<look+1&&Math.abs(side)<2.36)limit=0
    for(const other of fleet){
      if(c===other||c.hidden||other.hidden)continue
+     // Queue behind a stopped car on the outgoing lane, even when a bend
+     // puts it outside the current heading's narrow forward field.
+     if(next===other.link.lane&&length-c.d+other.d<look)limit=0
      // Reserve a shared junction for the car closest to crossing it.
      // This includes oncoming traffic when turning across its lane.
-     if(lane.b.links.length>2&&lane.b===other.link.lane.b&&length-c.d<16){
-       const left=length-c.d,right=other.link.length-other.d
+     if(c.crossing&&c.crossing===other.crossing&&c.toCrossing<22){
+       const left=c.toCrossing,right=other.toCrossing
        if(right<left||right===left&&other.id<c.id)limit=0
        continue
      }

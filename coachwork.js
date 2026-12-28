@@ -2,6 +2,7 @@ import * as T from 'three'
 import {markLink} from './graphics.js'
 import {modelName} from './equipment.js'
 import {finalDrive,instruments} from './motoFinish.js'
+import {enamel,mouldedLamp,subdivideRings} from './bikeSurfaces.js'
 
 // Dimensions in metres. Axles sit on the local X axis. All paintable parts
 // have white vertex colours and their own material, including rotating rims.
@@ -10,7 +11,7 @@ const ink=0x0a0c10,iron=0x252b34,slate=0x535a62,silver=0xabb2b9,chrome=0xd2d7dd,
   gold=0xcb944e,bronze=0x92765c,white=0xffffff,leather=0x191b20
 /** @typedef {[x: number, y: number, z: number]} XYZ */
 /** @typedef {{start:number, end:number, lo:number, hi:number,
- *   kind:'fork'|'arm'|'axle'|'shock'|'grip'|'upper'|'forearm'|'glove'}} BikeLink */
+ *   kind:'fork'|'arm'|'axle'|'shock'|'grip'|'upper'|'forearm'|'glove'|'thigh'|'shin'|'boot'|'helmet'}} BikeLink */
 const sides=[-1,1],
   /** @type {(point: XYZ, a: number, b: number, c: number) => XYZ} */
   add=([x,y,z],a,b,c)=>[x+a,y+b,z+c]
@@ -56,7 +57,7 @@ class Parts {
   }
   // Cross sections: Z, centre height, half width, half depth, X offset.
   // Section shape interpolates between a curved tank and a creased fairing.
-  form(c,stations,shape=.78,segments=20,steps=3){
+  form(c,stations,shape=.78,segments=20,steps=3,refine=false){
     /** @type {number[][]} */
     const rings=[]
     for(let i=0;i<stations.length-1;i++){
@@ -66,10 +67,26 @@ class Parts {
       }
     }
     rings.push(stations.at(-1))
-    this.grid(c,rings.length,segments,(i,j)=>{
+    const point=(i,j)=>{
       const [z,y,w,h,x=0]=rings[i],a=tau*j/segments
       return [x+Math.max(.0001,w)*pow(sin(a),shape),y+Math.max(.0001,h)*pow(cos(a),shape),z]
-    })
+    }
+    if(refine){
+      const q=subdivideRings(rings.length,segments,point)
+      this.grid(c,q.rows,q.columns,q.point)
+      // Sample the refined surface for the vinyl as well. The transfer
+      // stays 1.3 mm above the lacquer even around the tank's shoulders.
+      return (t,v,s)=>{
+        const row=t*(q.rows-1),i=Math.min(q.rows-2,Math.floor(row))
+        const angle=Math.acos(pow(v,1/shape))*q.columns/tau
+        const col=s<0?q.columns-angle:angle,j=Math.floor(col)
+        const at=k=>mix(q.point(k,j),q.point(k,j+1),col-j)
+        const pos=mix(at(i),at(i+1),row-i)
+        pos[0]+=.0013*s
+        return pos
+      }
+    }
+    this.grid(c,rings.length,segments,point)
     // Local projection for vinyl graphics curved along the bodywork.
     return (t,v,s)=>{
       const q=t*(rings.length-1),k=Math.floor(q)
@@ -110,10 +127,9 @@ class Parts {
     geometry.setIndex(this.indices)
     geometry.computeVertexNormals()
     const options={color,vertexColors:true,side:T.DoubleSide}
-    const material=style==='lamp'?new T.MeshBasicMaterial({...options,toneMapped:false}):
-      style==='paint'?new T.MeshPhysicalMaterial({...options,roughness,metalness,clearcoat:1,clearcoatRoughness:.09}):
+    const material=style==='lamp'?mouldedLamp():
+      style==='paint'?enamel(geometry,{...options,roughness,metalness,clearcoat:1,clearcoatRoughness:.09}):
       new T.MeshStandardMaterial({...options,roughness,metalness})
-    if(style==='paint')material.userData.paint=true
     if(style==='glass')Object.assign(material,{transparent:true,opacity:.43,depthWrite:false})
     const mesh=new T.Mesh(geometry,material)
     if(this.links)mesh.userData.links=this.links
@@ -540,7 +556,7 @@ export function coachwork(spec,paint){
   const w=scoot?.209:low?.175:.151
   let decal
   if(scoot){
-    decal=body.form(white,[[-.715,seat-.126,.002,.004],[-.692,seat-.139,.069,.074],[-.62,seat-.19,.137,.138],[-.472,seat-.193,.192,.161],[-.281,seat-.161,.223,.184],[-.037,seat-.127,.232,.172],[.154,seat-.084,.181,.125],[tailZ,tailY-.067,.096,.051],[tailZ+.004,tailY-.067,.001,.002]],heritage?1:.61)
+    decal=body.form(white,[[-.715,seat-.126,.002,.004],[-.692,seat-.139,.069,.074],[-.62,seat-.19,.137,.138],[-.472,seat-.193,.192,.161],[-.281,seat-.161,.223,.184],[-.037,seat-.127,.232,.172],[.154,seat-.084,.181,.125],[tailZ,tailY-.067,.096,.051],[tailZ+.004,tailY-.067,.001,.002]],heritage?1:.61,16,2,true)
     body.form(white,[[head-.127,.516,.055,.018],[head-.071,.442,.165,.166],[head+.067,.322,.217,.099],[-.856,.279,.213,.052],[-.518,.29,.201,.061],[-.349,.37,.155,.024]],.5)
     mat.form(ink,[[head-.06,.527,.13,.024],[head+.051,.377,.211,.057],[-.89,.326,.224,.021],[-.57,.331,.215,.027],[-.469,.36,.195,.018]],.4)
   }else{
@@ -550,7 +566,7 @@ export function coachwork(spec,paint){
 
   const upholstery=classic&&power<6?0x4b3026:leather
   const saddle=[[-.753,seat+.019,.051,.001],[-.676,seat-.015,.121,.033],[-.473,seat-.036,w,.036],[-.326,seat-.023,w,.042],[-.222,seat+.006,w*.926,.049],[-.143,tailY+.014,w,.038],[tailZ-.084,tailY+.037,w*.802,.032],[tailZ-.036,tailY+.037,.039,.001]]
-  mat.form(upholstery,saddle,.702)
+  mat.form(upholstery,saddle,.702,16,2,true)
   if(cafe)body.form(white,[[-.172,seat+.036,.071,.028],[-.121,seat+.067,.153,.09],[.035,seat+.065,.148,.087],[.167,seat+.047,.111,.052],[.209,seat+.047,.022,.008]],.92)
   for(const s of sides){
     mat.tube(0x6b6460,saddle.map(([z,y,x,h])=>[s*x*.937,y+h*.57,z]),.0024,5,28)
@@ -596,7 +612,7 @@ export function coachwork(spec,paint){
       [-1.01,h+.018,width*.991,top],[-.931,h+.014,width,top],
       [-.816,h-.021,width*.85,top*.902],[-.673,h-.067,width*.54,top*.462],
       [-.62,h-.083,.025,.008]]
-    const tankSurface=body.form(white,tank,retro?.98:street?.666:.8,32,5)
+    const tankSurface=body.form(white,tank,retro?.98:street?.666:.8,20,3,true)
     if(!retro||build)decal=tankSurface
     const capY=h+.02+top
     mat.cap(ink,[0,capY-.004,-.968],[0,capY+.003,-.968],.054,.053,32)

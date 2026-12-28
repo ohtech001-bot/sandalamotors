@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {weatherVolume} from './stormSky.js'
+import {airLight} from './daylight.js'
 
 // A 50 second lap through dawn, a warm evening and a moonlit interval.
 // Race time drives the shaders, so pausing, replaying or joining a room
@@ -31,6 +32,7 @@ export function weatherBackdrop(group,env,hemisphere,sun,center){
       uniform bool hasSky,storm;
       uniform float lightLevel,warmth,cloudDrift;
       uniform vec3 solar;
+      ${airLight}
       ${volume.shader}
       void main(){
         vec3 d=normalize(ray);
@@ -54,7 +56,7 @@ export function weatherBackdrop(group,env,hemisphere,sun,center){
           float glow=max(0.,dot(d,solar));
           float disk=1.-smoothstep(.021,.024,length(d-solar));
           vec3 horizon=mix(vec3(.49,.74,.95),vec3(1.,.316,.102),warmth);
-          vec3 day=mix(vec3(.026,.16,.44),horizon,belt);
+          vec3 day=mix(clearAtmosphere(d,solar),horizon,belt*belt);
           vec3 evening=mix(vec3(.016,.02,.087),vec3(.53,.11,.09),belt*warmth);
           vec3 night=mix(vec3(.002,.005,.023),vec3(.032,.059,.157),belt);
           vec2 starCell=coord*vec2(1536.,768.);
@@ -67,6 +69,7 @@ export function weatherBackdrop(group,env,hemisphere,sun,center){
         }
         sky=cloudLayer(sky,d,solar,lightLevel,warmth,storm?.94:0.);
         gl_FragColor=vec4(sky,1.);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
   })

@@ -17,6 +17,7 @@ try{
    const url=new URL(route.request().url())
    if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:'<button>Start</button>'})
    if(url.pathname==='/audio.js')return route.fulfill({contentType:'text/javascript',body:script})
+   if(url.pathname==='/districtAudio.js')return route.fulfill({contentType:'text/javascript',body:readFileSync(new URL('districtAudio.js',root),'utf8')})
    if(url.pathname==='/'+filename){
      if(url.search==='?url')return route.fulfill({contentType:'text/javascript',body:'export default "/'+filename+'"'})
      return route.fulfill({contentType:'audio/wav',body:wav})

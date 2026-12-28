@@ -1,0 +1,93 @@
+[
+  {
+    "id": "balad-bakery",
+    "ar": "سوبر ماركت أبناء مصطفى قاسم",
+    "en": "Mustafa Qasem Sons Supermarket",
+    "sign": "سوبر ماركت أبناء مصطفى قاسم",
+    "trade": "bakery",
+    "area": "8G4QG8CF+R3",
+    "building": "m687eed1c7168",
+    "side": 0,
+    "width": 10.1,
+    "source": "https://www.google.com/maps?cid=13267553132395059361"
+  },
+  {
+    "id": "reem-market",
+    "ar": "سوبر ماركت الريم",
+    "he": "אלרים מרקט",
+    "en": "Al Reem Market",
+    "trade": "market",
+    "area": "8G4QG8FF+PW",
+    "building": "m9560cf2c389b",
+    "side": 5,
+    "width": 10.6,
+    "source": "https://www.google.com/maps?cid=13286553343038050703"
+  },
+  {
+    "id": "omari-produce",
+    "ar": "سوبرماركت وخضار مهند العمري",
+    "en": "Muhannad Al Omari Market & Produce",
+    "trade": "produce",
+    "area": "8G4QG8CF+2P",
+    "standalone": true,
+    "width": 9.2,
+    "source": "https://www.google.com/maps?cid=13122282426435700335"
+  },
+  {
+    "id": "omari-deli",
+    "ar": "ملحمة العمري",
+    "he": "מעדניית עומרי בשר ועוד",
+    "en": "Omri Deli",
+    "translated": true,
+    "trade": "deli",
+    "area": "8G4QG8CC+GG",
+    "standalone": true,
+    "width": 7.4,
+    "source": "https://www.google.com/maps?cid=15899336550278451788"
+  },
+  {
+    "id": "village-wash",
+    "ar": "مغسلة القرية",
+    "he": "רחיצת הכפר",
+    "en": "Village Car Wash",
+    "translated": true,
+    "trade": "wash",
+    "area": "8G4QG8CF+QC",
+    "building": "m6ff0bbfdfca7",
+    "side": 7,
+    "width": 8,
+    "source": "https://www.google.com/maps?cid=1969044598442172997"
+  },
+  {
+    "id": "liwan-cafe",
+    "ar": "ليوان كافيه",
+    "en": "Liwan Cafe",
+    "trade": "liwan",
+    "lat": 32.520325,
+    "lon": 35.323380,
+    "standalone": true,
+    "width": 9.4,
+    "source": "https://www.google.com/maps/search/?api=1&query=32.520325,35.323380"
+  },
+  {
+    "id": "pizza-al-balad",
+    "ar": "بيتسا البلد",
+    "en": "Pizza Al Balad",
+    "trade": "pizza",
+    "lat": 32.521061,
+    "lon": 35.325188,
+    "standalone": true,
+    "width": 9,
+    "source": "https://www.google.com/maps/search/?api=1&query=32.521061,35.325188"
+  },
+  {
+    "id": "piano-cafe",
+    "ar": "بيانو كافيه",
+    "en": "Piano Cafe",
+    "trade": "piano",
+    "provisional": true,
+    "building": "mdbe8c05f030a",
+    "side": 0,
+    "width": 10.2
+  }
+]

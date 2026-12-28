@@ -62,7 +62,7 @@ export function relocate(p,point,height){
 export function stepExplore(state,input,spec,dt){
  const {p,net,height,geo,habitat,weather,simulation,obstacle}=state
  const {x,z,a,distance,frontSpin,rearSpin,roadDistance}=p
- const contact=net.contact(x,z)
+ const contact=net.contact(x,z,a)
  const dx=Math.sin(a),dz=Math.cos(a)
  const grade=(height(x-dx,z-dz)-height(x+dx,z+dz))*.5
  const wet=weather==='rain'
@@ -70,7 +70,10 @@ export function stepExplore(state,input,spec,dt){
  const quiet=habitat.sanctuary(x,z,14)
  const living=surface==='asphalt'&&contact.edge.road.kind!=='trunk'
  const vmax=quiet?5:!contact?8:living?13.88:18
- const cmd={...input,boost:false,trick:false,gas:p.v>=vmax?0:input.gas}
+ // Taper torque over the last metre/second. A binary cutoff repeatedly
+ // opened and closed the throttle on long, constant-speed approaches.
+ const gas=Math.min(+input.gas||0,Math.max(0,vmax-p.v))
+ const cmd={...input,boost:false,trick:false,gas}
  if(p.v>vmax+.8)cmd.brake=Math.max(.44,input.brake||0)
  stepRide(p,cmd,spec,dt,{height,grade,surface:wet&&surface==='asphalt'?'wet':surface,rain:wet,simulation,airborne:p.airborne})
  const boundary=!onMap(geo,p.x,p.z,1)

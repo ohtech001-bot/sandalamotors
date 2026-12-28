@@ -55,6 +55,16 @@ try{
      do{
        habitat.update(x,z,p.a,graphics,'spring',.02,1)
      }while(habitat.stats().pending)
+     scene.getObjectByName('Village exteriors').traverse(m=>{
+       if(!m.isInstancedMesh||!/^(olive|pine|bush|stalk|rock)/.test(m.name))return
+       const data=m.instanceMatrix.array
+       for(let i=0;i<m.count;i++)for(const shop of shops.places){
+         const dx=data[16*i+12]-shop.x,dz=data[16*i+14]-shop.z
+         const depth=dx*shop.nx+dz*shop.nz
+         if(depth<(shop.standalone?-4.5:0)||depth>Math.min(12,shop.clearance))continue
+         if(Math.abs(dx*shop.nz-dz*shop.nx)<shop.width/2+.5)throw Error('Plant in storefront '+shop.id)
+       }
+     })
      for(let i=0;i<2;i++){
        earth.update(cam,p,.02,options);shops.update(p,options);scenery.update(p,graphics)
        renderer.render(scene,cam)
@@ -74,7 +84,7 @@ try{
    street:[0,-26.43,43,-26.43,1.9,3,9,0],
    homes:[-142,101,-142,87,2.75,4.7,12],
    gate:[-205,-42,-191,-36,2,3.2,17],
-   lane:[-180,-126,-194,-136,2,2.8,15],
+   lane:[-182,-127.4,-194,-136,1.86,2.8,15],
    court:[13.3,244.3,23,245,2.35,3,11],
    mosque:[9,21,41,35,13,9,15,2],
    school:[-90,190,-45,184,5.5,2,11,2],

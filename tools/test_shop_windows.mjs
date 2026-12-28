@@ -30,24 +30,24 @@ try{
      options.hour=hour
      const q=shops.places[i]
      const {x,z,nx,nz,width}=q
-     const d=Math.min(width*.8,net.project(x,z).distance+2)
-     cam.position.set(x+nx*d,height(x,z)+1.85,z+nz*d)
-     cam.lookAt(x,height(x,z)+1.73,z)
+     const d=Math.min(width*.94+1,net.project(x,z).distance+2.6)
+     cam.position.set(x+nx*d,height(x,z)+q.sill+1.85,z+nz*d)
+     cam.lookAt(x,height(x,z)+q.sill+1.73,z)
      for(let j=0;j<3;j++){
        habitat.update(x,z,0,1,'spring',.02,1)
        earth.update(cam,q,.02,options);shops.update(q,options)
        renderer.render(scene,cam);await new Promise(r=>requestAnimationFrame(r))
      }
    }
-   window.clearShops=()=>{shops.dispose();habitat.dispose();earth.dispose();renderer.dispose()}
+   window.clearShops=()=>{shops.dispose();habitat.dispose();earth.dispose();renderer.dispose();return renderer.info.memory}
    return new Set(shops.places.map(q=>q.id)).size
  })
- assert.equal(count,26)
- for(const [i,hour] of [[0,9],[1,10],[2,12],[6,21]]){
+ assert.equal(count,8)
+ for(const [i,hour] of [[0,9],[1,10],[2,12],[3,16],[4,11],[5,10],[6,12],[7,10],[0,21],[7,21]]){
    await page.evaluate(([i,hour])=>window.viewShop(i,hour),[i,hour])
-   await page.screenshot({path:'tools/frontage-'+i+'.jpg',quality:93})
+   await page.screenshot({path:'tools/frontage-'+i+(hour>20?'-night':'')+'.jpg',quality:93})
  }
- await page.evaluate(()=>window.clearShops())
+ assert.deepEqual(await page.evaluate(()=>window.clearShops()),{geometries:0,textures:0})
  assert.deepEqual(errors,[])
- console.log('26 unique fictional shop facades, daylight and evening renders passed')
+ console.log('Eight local storefronts, day, night and resource release passed')
 }finally{await browser.close();await server.close()}

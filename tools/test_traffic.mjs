@@ -5,7 +5,7 @@ import routes from '../assets/geodata/routes.json' with {type:'json'}
 import {createNetwork,gap} from '../wayfinding.js'
 import {integrateStreetData,inbound,islandBlocked} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
-import {trafficLanes,seedTraffic,advanceTraffic} from '../traffic.js'
+import {trafficLanes,seedTraffic,advanceTraffic,lanePosition} from '../traffic.js'
 
 const geo=integrateStreetData(structuredClone(world),routes)
 const net=createNetwork(geo),habitat=neighborhood(geo)
@@ -66,4 +66,30 @@ test('A driver yields behind a stopped rider and accelerates when clear',()=>{
  p.x+=50
  for(let i=0;i<30;i++)advanceTraffic([car],p,.05)
  assert.ok(car.speed>2)
+})
+
+test('Every curved lane connection stays on asphalt and clear of walls and islands',()=>{
+ for(const lane of lanes)for(const link of lane.exits){
+   const n=Math.ceil(link.length/.25)
+   for(let i=0;i<n;i++){
+     const {x,z,a}=lanePosition(link,i*link.length/n)
+     const point=net.contact(x,z,a)
+     assert.equal(point?.edge.road.surface,'asphalt')
+     assert.ok(!point.edge.road.oneway||Math.cos(a-point.a)>=-.58)
+     assert.ok(!islandBlocked(geo.village.circles,x,z)&&!habitat.blocked(x,z,.65))
+   }
+ }
+})
+
+test('Traffic clears shared splitters and short approaches over 20 simulated minutes',()=>{
+ const fleet=seed(),away={x:9999,z:9999},idle=new Map()
+ for(let i=0;i<24000;i++){
+   advanceTraffic(fleet,away,.05)
+   for(const car of fleet){
+     const stopped=car.speed<.01?(idle.get(car)||0)+.05:0
+     assert.ok(stopped<20,'Queue stopped moving')
+     idle.set(car,stopped)
+     for(const other of fleet)if(other.id<car.id)assert.ok(gap(car,other)>2.1)
+   }
+ }
 })

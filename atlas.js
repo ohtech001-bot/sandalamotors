@@ -122,9 +122,18 @@ export function createAtlas(state){
        c.fillStyle='#fff';c.font='bold 13px Arial';c.fillText('60',a,b+1)
      }
    }
+   if(full&&selected?.kind==='shop'&&gap(selected,selected.stop)*k>15){
+     const [a,b]=screen(selected.stop.x,selected.stop.z)
+     c.save()
+     c.beginPath();c.moveTo(...screen(selected.x,selected.z));c.lineTo(a,b)
+     c.lineWidth=2.4;c.strokeStyle='#0c2133';c.stroke()
+     c.strokeStyle='#57edff';c.setLineDash([3,3]);c.stroke()
+     c.restore()
+     dot(c,a,b,5,'#57edff')
+   }
    for(let i=stops.length-1;i>=0;i--){
      const s=stops[i],[x,y]=screen(s.x,s.z),hot=selected===s
-     const color=s.kind==='entry'?'#d8b6ff':s.kind==='shop'?'#84e3b1':s.decor?'#ffda81':service(s)?'#ff9146':'#7cdbe7'
+     const color=s.kind==='entry'?'#d8b6ff':s.provisional?'#edc17d':s.kind==='shop'?'#84e3b1':s.decor?'#ffda81':service(s)?'#ff9146':'#7cdbe7'
      if(x<-20||y<-20||x>w+20||y>h+20)continue
      if(full){
        dot(c,x,y,hot?13:9.5,hot?'white':color)
@@ -138,16 +147,24 @@ export function createAtlas(state){
      const [x,y]=screen(selected.x,selected.z)
      const text=label(selected)
      c.font='900 13px Cairo,Arial'
-     const width=c.measureText(text).width+22
+     const width=Math.min(w-10,c.measureText(text).width+22)
      c.fillStyle='#051524f5'
      const mid=clamp(x,width*.5+4,w-width*.5-4)
-     c.beginPath();c.roundRect(mid-width*.5,y-52,width,31,5);c.fill()
-     c.fillStyle='white';c.fillText(text,mid,y-36)
+     const aboveRoad=selected.kind==='shop'&&selected.stop.z<selected.z&&gap(selected,selected.stop)*k>15
+     const labelY=y+(aboveRoad&&y+58<h?36:-36)
+     c.beginPath();c.roundRect(mid-width*.5,labelY-16,width,31,5);c.fill()
+     c.fillStyle='white';c.fillText(text,mid,labelY,Math.max(width-15,1))
    }
    if(state.goal){
      const [x,y]=screen(state.goal.x,state.goal.z)
      const m=full?1:Math.min(1,78/Math.hypot(x-w/2,y-h/2))
      dot(c,w/2+(x-w/2)*m,h/2+(y-h/2)*m,7,'#ffca35')
+   }
+   if(state.parked){
+     const [x,y]=screen(state.parked.x,state.parked.z)
+     dot(c,x,y,10,'#152433','#92e2ca')
+     c.save();c.textAlign='center';c.fillStyle='#92e2ca';c.font='bold 12px Arial'
+     c.fillText('P',x,y+4);c.restore()
    }
    c.save();c.translate(...screen(p.x,p.z));c.rotate(-p.a)
    c.beginPath();c.moveTo(0,-13);c.lineTo(9,11);c.lineTo(0,7);c.lineTo(-9,11);c.closePath()
@@ -166,14 +183,26 @@ export function createAtlas(state){
  function open({panel,close,dispose}){
    const button=(key,name,style='')=>'<button data-nav="'+key+'" class="'+style+'">'+name+'</button>'
    const select=(id,items,current)=>'<select aria-label="'+items[0]+'" data-opt="'+id+'">'+items[1].map(([v,text])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+text+'</option>').join('')+'</select>'
-   const {options:o}=state
-   const climate='<div class="district-env">'+
-    select('season',[t('الفصل','Season'),[['spring',t('الربيع','Spring')],['summer',t('الصيف','Summer')],['autumn',t('الخريف','Autumn')],['winter',t('الشتاء','Winter')]]],o.season)+
-    select('weather',[t('الطقس','Weather'),[['clear',t('صحو','Clear')],['cloudy',t('غائم','Clouds')],['fog',t('ضباب','Fog')],['rain',t('مطر','Rain')]]],o.weather)+
-    select('clock',[t('الوقت','Time'),[['live',t('وقت متحرّك','Cycle')],['6',t('شروق','Dawn')],['9',t('الصباح','Morning')],['13',t('الظهيرة','Midday')],['17.7',t('غروب','Sunset')],['22',t('الليل','Night')]]],o.clock)+'</div>'
+   const o=state.life.profile
+   const climate=`<details class="village-now">
+      <summary aria-label="${t('طقس صندلة ومواقيت الأذان','Sandala weather and prayer times')}">
+        <bdi data-local="time"></bdi><span data-local="weather"></span><span data-local="next"></span>
+      </summary>
+      <div class="village-report">
+        <strong data-local="date"></strong>
+        <div><span data-local="status"></span> · <a dir="ltr" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo ↗</a></div>
+        <div data-local="sun"></div>
+        <div data-local="prayers"></div>
+        <label><input type="checkbox" data-local="adhan">${t('صوت الأذان','Adhan audio')}<small data-local="audio"></small></label>
+        <small>${t('مواقيت محسوبة بطريقة رابطة العالم الإسلامي، وقد تختلف عن أذان المسجد.','Calculated by the Muslim World League method. Mosque times may vary.')}</small>
+      </div></details><div class="district-env">`+
+    select('season',[t('الفصل','Season'),[['now',t('فصل البلد','Season')],['spring',t('الربيع','Spring')],['summer',t('الصيف','Summer')],['autumn',t('الخريف','Autumn')],['winter',t('الشتاء','Winter')]]],o.season)+
+    select('weather',[t('الطقس','Weather'),[['now',t('طقس حي','Live sky')],['clear',t('صحو','Clear')],['cloudy',t('غائم','Clouds')],['fog',t('ضباب','Fog')],['rain',t('مطر','Rain')]]],o.weather)+
+    select('clock',[t('الوقت','Time'),[['now',t('وقت البلد','Local')],['live',t('وقت متحرّك','Cycle')],['6',t('شروق','Dawn')],['9',t('الصباح','Morning')],['13',t('الظهيرة','Midday')],['17.7',t('غروب','Sunset')],['22',t('الليل','Night')]]],o.clock)+'</div>'
    panel('district',t('صندلة  /  خريطة العالم','Sandala  /  World map'),
      '<div class="atlas"><div class="atlas-view"><canvas aria-label="'+t('اختر طريقًا لتحديد الوجهة','Select a road for directions')+'"></canvas><div class="atlas-pad">'+
-     button('in','+')+button('out','−')+button('center','◎')+button('fit','⛶')+'</div>'+button('arrival',t('جولة من طريق 60','Ride in from Route 60'),'atlas-arrival')+'<span class="atlas-coords" dir="ltr"></span></div>'+
+     button('in','+')+button('out','−')+button('center','◎')+button('fit','⛶')+'</div>'+button('arrival',t('جولة من طريق 60','Ride in from Route 60'),'atlas-arrival')+
+     button('walk',state.parked?t('عُد إلى الدراجة','Return to bike'):t('ترجّل وامشِ','Explore on foot'),'atlas-walk')+'<span class="atlas-coords" dir="ltr"></span></div>'+
      '<aside>'+climate+'<div class="atlas-place"></div><div class="atlas-tools">'+button('gps',t('ارسم المسار','Navigate'),'primary')+button('jump',t('انتقال','Go there'))+button('view',t('مشاهدة','View'))+'</div>'+
      '<div class="atlas-tools">'+button('reset',t('استعادة','Recover'))+button('clear',t('إلغاء المسار','Clear route'))+button('home',t('الرئيسية','Home'))+'</div>'+
      '<div class="atlas-tools atlas-filter">'+button('stops',t('المحطات','Stops'))+button('entries',t('المداخل','Entries'))+button('local',t('البلد','Local'))+button('shops',t('المحلات','Shops'))+'</div>'+
@@ -197,9 +226,20 @@ export function createAtlas(state){
      info.replaceChildren()
      const title=document.createElement('b'),subtitle=document.createElement('small')
      title.textContent=label(s)
-     const path=net.route(p.x,p.z,s.stop)
+     const path=net.route(p.x,p.z,s.stop,p.a)
      subtitle.textContent=path?'\u2066'+distance(path.meters)+'\u2069 · '+(service(s)?t('نشاط في اللعبة','Game activity'):s.id==='pin'?t('طريق محدد','Road pin'):t('إلى أقرب طريق مناسب','To nearby road')):t('لا يوجد اتصال طرقي','Disconnected road')
      if(s.kind==='entry'&&path)subtitle.textContent='\u2066'+distance(path.meters)+'\u2069 · '+(s.surface==='asphalt'?t('طريق معبّد','Paved road'):t('مسار زراعي','Farm track'))
+     if(s.provisional){
+       subtitle.textContent=t('موقع مؤقت داخل اللعبة · غير مؤكّد','Temporary game location · Unverified')
+     }else if(s.kind==='shop'){
+       const ref=document.createElement('a')
+       ref.href=s.source;ref.rel='noopener noreferrer';ref.target='_blank';ref.dir='ltr'
+       ref.textContent='Google Maps ↗'
+       ref.title=s.area||s.lat.toFixed(6)+', '+s.lon.toFixed(6)
+       subtitle.textContent=(path?'\u2066'+distance(path.meters)+'\u2069 · ':'')+
+         (s.translated?t('اسم مترجم · ','Translated · '):'')
+       subtitle.append(ref)
+     }
      info.append(title,subtitle)
      el.querySelector('[data-nav=gps]').toggleAttribute('disabled',!path)
      Array.from(list.children).forEach((item,i)=>item.classList.toggle('current',stops[i]===s))
@@ -208,20 +248,25 @@ export function createAtlas(state){
    function showLayer(key,first=false){
     stops=layers[key]
     list.replaceChildren()
+    const ride=el.querySelector('.atlas-arrival')
+    ride.setAttribute('data-nav',key==='shops'?'marketride':'arrival')
+    ride.textContent=key==='shops'?t('جولة المحلات','Market ride'):t('جولة من طريق 60','Ride in from Route 60')
     el.querySelectorAll('.atlas-filter button').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-nav')===key)))
     el.querySelector('.atlas-legend span').textContent=key==='shops'?
-      t('محلات خيالية. اختر مشاهدة لاستلام طلب توصيل.','Fictional shops. Choose View to collect an order.'):
+      t('مواقع تقريبية. الواجهات ومهام التوصيل من تصميم اللعبة. اختر مشاهدة لاستلام طلب.','Approximate locations. Facades and deliveries are illustrative. Choose View for an order.'):
       key==='entries'?t('النقاط عند تقاطع الطرق مع حدود القرية المرسومة.','Roads crossing the mapped village boundary.'):
       key==='local'?t('الواجهات تقريبية. المشتل من Overture · Meta · CDLA 2.0.','Illustrative designs. Nursery from Overture · Meta · CDLA 2.0.'):
       t('البرتقالي للأنشطة الخيالية والأزرق للمواقع المرسومة.','Orange game stops and blue mapped sites.')
     stops.forEach((s,i)=>{
      const item=document.createElement('button')
      const id=document.createElement('span'),name=document.createElement('b'),d=document.createElement('bdi')
-     id.textContent=i+1;name.textContent=label(s);d.textContent=distance(gap(p,s.stop))
+     const meters=s.kind==='shop'?net.route(p.x,p.z,s.stop,p.a)?.meters:gap(p,s.stop)
+     id.textContent=i+1;name.textContent=label(s);d.textContent=meters==null?'—':distance(meters)
      if(service(s))item.className='gamepoint'
      if(s.kind==='shop')item.className='shop-pin'
+     if(s.provisional){item.classList.add('provisional');name.textContent+=t(' · مؤقت',' · Est.')}
      if(s.kind==='entry')item.className='entry-pin'
-     if(s.decor)item.className='local-pin'
+     if(s.decor&&s.kind!=='shop')item.className='local-pin'
      if(state.seen(s.id))name.textContent+=' ✓'
      item.append(id,name,d);item.onclick=()=>show(s);list.append(item)
     })
@@ -260,7 +305,7 @@ export function createAtlas(state){
    el.onchange=e=>{
      if(!(e.target instanceof HTMLSelectElement))return
      const key=e.target.dataset.opt
-     if(key){o[key]=e.target.value;state.setClimate()}
+     if(key)state.life.change(key,e.target.value)
    }
    el.onclick=e=>{
      if(!(e.target instanceof Element))return
@@ -274,7 +319,8 @@ export function createAtlas(state){
      state.command(key,selected)
    }
    const observer=new ResizeObserver(()=>{k=Math.max(k,min());repaint()})
-   observer.observe(canvas);dispose(()=>observer.disconnect())
+   const unbind=state.life.bind(el)
+   observer.observe(canvas);dispose(()=>{unbind();observer.disconnect()})
  }
  return {open,mini,zoomRadar}
 }

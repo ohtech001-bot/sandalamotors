@@ -5,26 +5,73 @@ const {sin,cos,PI}=Math
 const farm=new Set(['farmland','allotments','vineyard','orchard','plant_nursery','farmyard'])
 const wild=new Set(['forest','wood','scrub','grassland','grass','meadow','park','garden','recreation_ground'])
 const built=new Set(['residential','school','village_green','commercial','playground'])
-// Four foliage silhouettes share one texture. Branch tapering, nested leaf
+// Five foliage silhouettes share one texture. Branch tapering, nested leaf
 // clusters and baked self-shadows are generated locally from a fixed seed.
 function leafAtlas(){
  const canvas=document.createElement('canvas')
- canvas.width=2048;canvas.height=512
+ canvas.width=2560;canvas.height=512
  const c=canvas.getContext('2d'),rng=generator(18217)
  function line(x,z,u,v,w,color){
    c.beginPath();c.moveTo(x,z);c.lineTo(u,v)
    c.strokeStyle=color;c.lineWidth=w;c.stroke()
  }
  c.lineCap='round'
- for(let tile=0;tile<4;tile++){
+ for(let tile=0;tile<5;tile++){
    c.save()
    c.translate(512*tile,0)
-   c.beginPath();c.rect(3,4,506,508);c.clip()
    const small=tile===2,tall=tile===1
+   // Pack two complete branch silhouettes in the empty margins of the
+   // narrow cypress tile. No new texture or draw for the crown lobes.
+   if(tall){
+     for(const pine of [false,true]){
+       const rand=generator(pine?371:523),mid=pine?448:64
+       const shades=pine?['#263f32','#32523c','#48674a','#638359','#8da273']:
+         ['#334532','#4d603d','#697f51','#879968','#a7b28a']
+       for(let i=0;i<40;i++){
+         const t=i/40,s=i%2?1:-1
+         const y=443-t*356,dx=(pine?1-.76*t:.47+.45*sin(t*PI))*s*(17+rand()*18)
+         const x=mid+dx
+         line(mid,y+34,x,y-27,3,pine?'#2b4334':'#56452e')
+         for(let j=0;j<94;j++){
+           const k=rand(),u=mid+dx*k+(rand()-.5)*30,v=y-58*k+(rand()-.5)*60
+           const value=Math.floor(1.2+(y-v)/42+s*.47+rand()*2-.96)
+           c.fillStyle=shades[Math.max(0,Math.min(4,value))]
+           c.beginPath()
+           c.ellipse(u,v,.82+rand()*1.66,(pine?4:8)+rand()*12,s*(pine?.18:.09),0,PI*2)
+           c.fill()
+         }
+       }
+     }
+   }
+   c.beginPath();c.rect(tall?130:3,4,tall?252:506,508);c.clip()
    const colors=small?['#253d1e','#40632d','#778c43','#a5a54f','#c3bc72']:
     tall?['#142a20','#1f392a','#325331','#56733d','#8fa060']:
     ['#1e321c','#394d2d','#647849','#899764','#adb17a']
-   if(tile===3){
+   if(tile===4){
+     // Bougainvillea trailing over a pot or garden wall. Use the same wind
+     // material as the trees, with fine leaf cut-outs instead of solid blobs.
+     for(let j=0;j<62;j++){
+       const x=43+rng()*426,z=246+rng()*53
+       const u=26+rng()*460,w=j%3===0?312+rng()*181:25+rng()*182
+       const k=j%3===0?1:-1
+       let a=x,b=z
+       for(let m=1;m<=13;m++){
+         const f=m/13,Y=z+(w-z)*f,X=x+(u-x)*f+12*Math.sin(f*6+j)
+         line(a,b,X,Y,3.5,'#476639')
+         a=X;b=Y
+         const s=m%2?1:-1
+         c.fillStyle=['#263f27','#3f6e2f','#547f38','#769b4c'][Math.floor(rng()*4)]
+         c.beginPath();c.ellipse(X+s*7,Y,6+rng()*5,12+rng()*7,s*k*.89,0,2*PI);c.fill()
+       }
+       if(rng()>.33){
+         for(let n=0;n<7;n++){
+           const t=n*2.4
+           c.fillStyle=['#d63466','#a7234b','#fe7491','#ff9aaf'][Math.floor(rng()*4)]
+           c.beginPath();c.ellipse(a+sin(t)*10,b+cos(t)*14,6+rng()*7,12+rng()*4,t,0,2*PI);c.fill()
+         }
+       }
+     }
+   }else if(tile===3){
      for(let j=0;j<260;j++){
        const x=256+(rng()-.5)*357,y=529-rng()*34
        const d=(rng()-.52)*107+(x-230)*.26
@@ -43,19 +90,23 @@ function leafAtlas(){
        branch(256,527,257,165,35)
        for(let i=0;i<58;i++){
          const f=i/58
-         groups.push([256+(rng()-.5)*(1-f)*93,432-f*386,91-f*51])
+         groups.push([256+(rng()-.5)*(1-f)*86,370-f*328,77-f*49])
        }
      }else{
-       const y=small?475:350
-       branch(256,544,246,y,small?22:36)
-       for(let i=0;i<11;i++){
-         const a=(i/10-.5)*2.52
-         const x=250+sin(a)*125,z=y-cos(a)*144
-         branch(252,y+17,x,z,9+rng()*10)
+       const y=small?510:366
+       branch(256,544,246,y,small?22:32)
+       for(let i=0;i<12;i++){
+         const a=(i/11-.5)*2.37+(rng()-.5)*.14
+         const x=250+sin(a)*(77+rng()*64),z=y-cos(a)*(84+rng()*66)
+         const midX=(small?x:257)+(rng()-.5)*59,midZ=y-27-rng()*25
+         branch(small?midX:252,y+9,midX,midZ,6+rng()*9)
+         branch(midX,midZ,x,z,6+rng()*6)
          for(let j=0;j<5;j++){
-           const angle=a+rng()-.5,u=x+sin(angle)*57,v=z-cos(angle)*111
-           branch(x,z,u,v,5)
-           groups.push([u,v,53+rng()*41])
+           const angle=a+rng()-.5,u=x+sin(angle)*57,v=z-cos(angle)*(55+rng()*96)
+           branch(x,z,u,v,3.2)
+           // Leave transparent gutters on all exposed edges of the atlas.
+           groups.push([u,v,Math.min(39+rng()*48,v-15,u-14,498-u)])
+           if(small&&j<2)groups.push([x,z+31,50+rng()*47])
          }
        }
      }
@@ -87,20 +138,37 @@ export function greenery(){
    // These normals describe a canopy lit from above on either face.
    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',
      '#include <normal_fragment_begin>\nnormal *= faceDirection;')
+     // A warm transmission lobe for backlit leaves. Use the existing
+     // solar light, so no extra lighting pass and no glow at night.
+     .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+          vec3 sunDir=directionalLights[0].direction;
+          float back=max(0.,-dot(normal,sunDir));
+          float rim=max(0.,-dot(geometryViewDir,sunDir));
+          reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*
+            vec3(.12,.14,.065)*back*(.33+rim*rim);
+        #endif
+      `)
    s.vertexShader='uniform float breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nfloat phase=dot(instanceMatrix[3].xz,vec2(.27,.41));\n'+
       'float sway=sin(phase+1.73*breeze)+.38*sin(phase*.8+3.1*breeze);\n'+
       'transformed.x+=sway*.017*max(0.,position.y)*max(0.,position.y);')
  }
- leaves.customProgramCacheKey=()=>'sandala-foliage-2'
+ leaves.customProgramCacheKey=()=>'sandala-foliage-3'
  const cards=[]
- for(let type=0;type<4;type++){
-   const pos=[],normal=[],uv=[],idx=[],count=type===3?2:3
+ for(let type=0;type<5;type++){
+   const pos=[],normal=[],uv=[],idx=[],count=type>=3?2:3
    for(let i=0;i<count;i++){
-     const a=i*PI/count,w=cos(a)*.5,d=sin(a)*.5,o=i*4
-     pos.push(-w,0,-d,w,0,d,w,1,d,-w,1,-d)
-     for(let j=0;j<4;j++)normal.push(-sin(a)*.47,.882,cos(a)*.47)
-     const x=(type+.008)/4,u=x+.246
+     const r=type===1?.24:.5
+     const a=type===4?(i===0?-.4:.4):i*PI/count,w=cos(a)*r,d=sin(a)*r,o=i*4
+     const lean=type===4?.19:0
+     pos.push(-w,0,-d-lean,w,0,d-lean,w,1,d+lean,-w,1,-d+lean)
+     for(const side of [-1,1,1,-1]){
+       const bend=type<=1?.63*side:0
+       normal.push(cos(a)*bend-sin(a)*.47,.882,sin(a)*bend+cos(a)*.47)
+     }
+     const x=(type+(type===1?.26:.008))/5,u=x+(type===1?.096:.1968)
      uv.push(x,0,u,0,u,1,x,1)
      idx.push(o,o+1,o+2,o,o+2,o+3)
    }
@@ -109,14 +177,17 @@ export function greenery(){
      // height. Only sample foliage, keeping the trunk on the centre axis.
      for(let i=0;i<7;i++){
        const a=2.4*i,dx=cos(a),dz=sin(a),o=pos.length/3
-       const d=type===1?.116:.248,w=type===1?.23:.286,h=type===1?.51:.353
-       const y=(type===1?.14:.302)+i*.049
-       const u=(type+(type===1?.267:.16))/4,v=(type+(type===1?.732:.84))/4
+       const taper=type===1?1-.073*i:1-.031*i
+       const d=(type===1?.127:.248)*taper,w=(type===1?.174:.232)*taper
+       const h=(type===1?.52:.383)+.048*sin(7.3*i)
+       const y=(type===1?.137:.302)+i*.057
+       const u=(type===1?1.758:1.008)/5,v=u+.234/5
        for(const [s,f] of [[-1,0],[1,0],[1,1],[-1,1]]){
-         const l=d*(1.04-f*.44)
-         pos.push(dx*l+dz*w*s,y+f*h,dz*l-dx*w*s)
-         normal.push(dx*.45,.88,dz*.45)
-         uv.push(s<0?u:v,f?.946:.394)
+         const l=d*(1.04-f*(type===1?.44:.21))
+         const tilt=(type===1?.021:.062)*s*sin(5.3*i)
+         pos.push(dx*l+dz*w*s,y+f*h+tilt,dz*l-dx*w*s)
+         normal.push(dx*.49+dz*.52*s,.82+.39*f,dz*.49-dx*.52*s)
+         uv.push(s<0?u:v,f)
        }
        idx.push(o,o+1,o+2,o,o+2,o+3)
      }
@@ -198,13 +269,18 @@ export function plantCell(cell,near,ctx,season,quality){
  const {index,height,crop,batch}=ctx
  const step=cell.size,rng=generator('hedge'+cell.id),detail=generator('path'+cell.id)
  const [leaf,bush,grass]=tints[season]||tints.spring
- const put=(type,x,z,w,h,tint,angle)=>batch.put(type,tint,x,height(x,z)-(type==='bush'?.22:.08),z,w,h,w,angle)
+ const put=(type,x,z,w,h,tint,angle)=>{
+   if(!index.awayFromShops(x,z,w*.5))return
+   batch.put(type,tint,x,height(x,z)-(type==='bush'?.22:.08),z,w,h,w,angle)
+   if(near&&type==='bush'&&quality>0)ctx.shadows.shade(x,z,w*.57)
+ }
  const tree=(x,z,tall,scale)=>{
-   if(!index.clear(x,z,tall?2.38:2.75))return
    const h=(tall?6.6:3.8)*scale
+   if(!index.clear(x,z,tall?2.38:2.75)||!index.awayFromShops(x,z,h*(tall?.28:.54)))return
    put(tall?'pine':'olive',x,z,h*(tall?.56:1.08),h,leaf,rng()*PI)
    if(near&&built.has(index.parcel(x,z)?.kind)){
      const y=height(x,z)
+     ctx.shadows.shade(x,z,Math.max(1.95,h*(tall?.31:.63)))
      batch.put('drum',0x594735,x,y+h*.133,z,.105*scale,h*.306,.112*scale)
      batch.put('drum',0xb9ac91,x,y-.025,z,1.12,.23,1.12)
      batch.put('drum',0x615035,x,y+.069,z,.966,.066,.966)

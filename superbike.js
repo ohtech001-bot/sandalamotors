@@ -5,6 +5,7 @@ import {attachRider} from './bike.js'
 import {rigBike} from './graphics.js'
 import {shadeAssembly,graphics,headlamp,runningGear,offroad,aero,silencer} from './raceTrim.js'
 import {castings,matrixTail,finalDrive,instruments} from './motoFinish.js'
+import {enamel} from './bikeSurfaces.js'
 import R3 from './assets/bikes/r3.glb?url'
 import R1M from './assets/bikes/r1m.glb?url'
 import YZ450 from './assets/bikes/yz450.glb?url'
@@ -101,9 +102,8 @@ function surface(key,paint,wheel,geometry,big,dirt){
   const painted=!wheel&&['plastico_negro.001','Material.001','color_4634441','color_16448250'].includes(key)
   const finish={color,roughness,metalness,side:T.DoubleSide,transparent,vertexColors:!!geometry.attributes.color,
     opacity:key==='lens'?.24:key==='glass'?(big?.41:.22):transparent?.61:1,depthWrite:!transparent}
-  const mat=painted?new T.MeshPhysicalMaterial({...finish,roughness:dirt?.29:.214,metalness:dirt?.16:.43,
+  const mat=painted?enamel(geometry,{...finish,roughness:dirt?.29:.214,metalness:dirt?.16:.43,
     clearcoat:dirt?.69:1,clearcoatRoughness:dirt?.17:.092}):new T.MeshStandardMaterial(finish)
-  if(painted)mat.userData.paint=true
   if(key==='light'&&!big)headlamp(geometry,mat)
   else if(['light','Material.014','Material.008','luces_rojas'].includes(key)){
     mat.emissive.set(color)

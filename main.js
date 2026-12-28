@@ -58,7 +58,7 @@ const models=prepareBikes().catch(err=>{
 const graphics=detectPreset()
 const save=readSave({cash:500,id:0,owned:[0],items:[0,4],helmet:0,suit:4,meters:0,
  quality:presets[graphics],graphics,fov:63,best:0,volume:.64,camera:0,adaptive:true,lang:'ar',
- assist:true,autoGas:false,simulation:false,tilt:false,haptics:false,shake:.45,sensitivity:1,
+ assist:true,autoGas:false,simulation:false,tilt:false,haptics:false,shake:.45,sensitivity:1,motionBlur:true,
  reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,engineVolume:.88,effectsVolume:.9})
 loadCareer(save)
 const controls=createControls(save)
@@ -299,7 +299,8 @@ function action(value){
  <p>كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.</p>
  <p>افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.</p>`+btn('close','فهمت','primary'))
  if(act==='credits')panel('credits','مصادر صندلة',`<p>الشوارع من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>. مخططات المباني من <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft Global ML Building Footprints</a>.</p>
- <p>خريطة الاستكشاف تعرض مواقع عامة موثّقة. المحلات وأنشطة التوصيل خيالية. المواقف من OpenStreetMap وموقع المشتل التقريبي من Overture Places · Meta · CDLA-Permissive-2.0. الأشكال والمداخل تقديرية والملاحة مخصصة للعبة فقط.</p>
+ <p>يعرض تبويب المحلات تسعة أماكن. المواقع المؤقتة غير مؤكدة، والواجهات ومهام التوصيل من تصميم اللعبة. المواقف من OpenStreetMap وموقع المشتل من Overture Places · Meta · CDLA-Permissive-2.0. الأشكال والمداخل تقديرية والملاحة مخصصة للعبة فقط.</p>
+ <p>طقس صندلة من <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> وفق نماذج الطقس. الأذان بصوت بشري من <a href="https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg" target="_blank" rel="noopener noreferrer">Adam-synagda · CC0</a>. المواقيت فلكية تقريبية، وقد تختلف عن أذان المسجد.</p>
  ${btn('districtdata','تنزيل طبقات الاستكشاف · ODbL')}
  <p>خامات الأسفلت والتراب والبلاط من <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven · CC0</a>. استخدمنا منظر المدخل في خرائط Google مرجعًا بصريًا. اللوحات والمباني والنخيل تصاميم تقريبية.</p>
  <details><summary>ترخيص مخططات المباني</summary><pre dir="ltr" style="white-space:pre-wrap">${buildingLicense}</pre></details>
@@ -419,6 +420,7 @@ window.onkeydown=e=>{
  keys[e.code]=true
  if(e.code==='KeyR'&&p.race)resetRider(p.race)
  if(e.code==='KeyR'&&district)district.reset()
+ if(e.code==='KeyF'&&district){e.preventDefault();district.walk();return}
  const act={KeyC:'camera',KeyM:'map',KeyE:'interact',Escape:'settings'}[e.code]
  if(act){e.preventDefault();action(act)}
 }

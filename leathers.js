@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {subdivideRings} from './bikeSurfaces.js'
 
 // Fit the full-size rider with a single colour map shared between
 // textile and lacquer passes. The compact opponent rig has no such map.
@@ -158,15 +159,19 @@ export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z){
    m.uv[2*k+1]=1-(312-(jacket[i][0]+.05)*264)/height
  }
  const base=p.xyz.length/3
- p.grid(0xffffff,levels.length,n+1,(i,j)=>{
-   const [h,w,d,shift]=levels[i],a=tau*(j/n-.5)
+ // Keep the UV seam beneath the visor. Split its coincident vertices
+ // only after subdivision to keep the crown smooth across the front.
+ const cage=20
+ const helmet=subdivideRings(levels.length,cage,(i,j)=>{
+   const [h,w,d,shift]=levels[i],a=tau*(j/cage-.5)
    return [-w*shape(Math.sin(a),.908),y+h,z+shift+d*shape(Math.cos(a),.908)]
- },false,false)
+ })
+ p.grid(0xffffff,helmet.rows,helmet.columns+1,helmet.point,false,false)
  bind(p,map)
- for(let i=0;i<levels.length;i++)for(let j=0;j<=n;j++){
-   const k=base+i*(n+1)+j
-   p.uv[2*k]=1-j/n
-   p.uv[2*k+1]=1-(507-(levels[i][0]+.144)*557)/height
+ for(let i=0;i<helmet.rows;i++)for(let j=0;j<=helmet.columns;j++){
+   const k=base+i*(helmet.columns+1)+j
+   p.uv[2*k]=1-j/helmet.columns
+   p.uv[2*k+1]=1-(507-(p.xyz[3*k+1]-y+.144)*557)/height
  }
 }
 

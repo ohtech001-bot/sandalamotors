@@ -29,7 +29,8 @@ source = [
 ]
 world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/geodata/*.json','tools/geodata/*.txt',
          'tools/geodata/*.md','tools/geodata/*.geojson','assets/geodata/*.json',
-         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb',
+         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb','assets/adhan/*',
+         'assets/masonry/*.jpg','assets/masonry/*.glb','assets/masonry/*.json','assets/masonry/*.md','Sandala-Houses.blend',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
 for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
@@ -58,7 +59,9 @@ package('Sandala-Rooms.zip', root, [
 ])
 package('Sandala-Map.zip', root, [
     *world,
-    root / 'wayfinding.js', root / 'villageRoads.js',
+    root / 'wayfinding.js', root / 'villageRoads.js', root / 'shopSites.js',
+    root / 'tools/build_houses.py',root / 'tools/check_houses.py',root / 'tools/plan_houses.mjs',root / 'tools/bake_glazing.mjs',
+    *root.glob('tools/blender_*.py'),root / 'buildingKit.js',root / 'roomRays.js',
     root / 'assets/streets/README.md',
     root / 'SANDALA-WORLD.md',
     root / 'Sandala.blend', root / 'Sandala-World.blend', root / 'tools/prepare_map.py',

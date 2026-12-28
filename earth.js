@@ -97,7 +97,7 @@ function terrainStream(group,mirror,clearFront){
    const patch=terrainPatch(x,z,size,levels[level],pool[level].pop())
    const mesh=new T.Mesh(patch,material)
    mesh.receiveShadow=true
-   const objects=level>0?streetDetail(tile,detail,clearFront):[]
+   const objects=level>0?streetDetail(tile,detail,clearFront,level===2):[]
    if(old)release(old)
    mesh.name='Sandala tile '+key
    group.add(mesh)
@@ -169,7 +169,7 @@ export function createEarth(scene,options={},clearFront=/** @type {(x:number,z:n
  const lighting=valleySky(scene,sky,options)
  const mirror=wetMirror(),surface=terrainStream(terrain,mirror,clearFront)
  const point=new T.Vector3(),normal=new T.Vector3()
- return {stats:surface.stats,
+ return {stats:surface.stats,lighting,
    update(camera,player,dt,settings=options){
      const lamps=lighting.update(player,dt,settings)
      surface.update(player,settings,lamps)

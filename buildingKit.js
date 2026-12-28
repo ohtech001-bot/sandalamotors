@@ -1,0 +1,256 @@
+import * as T from 'three'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import modulesURL from './assets/masonry/houses.glb?url'
+import streetsURL from './assets/masonry/layout.json?url'
+import stone from './assets/masonry/stone.jpg'
+import stucco from './assets/masonry/plaster.jpg'
+import concrete from './assets/masonry/concrete.jpg'
+import stoneN from './assets/masonry/stone-n.jpg'
+import stuccoN from './assets/masonry/plaster-n.jpg'
+import concreteN from './assets/masonry/concrete-n.jpg'
+import glassProbe from './assets/masonry/street.jpg'
+import {roomRays} from './roomRays.js'
+
+const surfaces={stone:1,travertine:1,ashlar:1,plaster:2,cement:3,soffit:3,basalt:3,
+ coping:3,sill:3,timber:4,walnut:4,glass:5,smoke:5,light:6,iron:7,bronze:7,brass:7,graphite:7}
+let library,loading
+
+// Preserve Blender's real mesh normals, bevels, UVs and baked occlusion.
+// Merge primitive groups once, so a whole street of identical doors is one draw.
+function template(root){
+ const xyz=[],normals=[],uv=[],color=[],finish=[],indices=[]
+ root.traverse(part=>{
+   if(!part.isMesh)return
+   const {geometry,material}=part,attrs=geometry.attributes,first=xyz.length/3
+   const code=surfaces[material.name]||0
+   const {r,g,b}=material.color
+   for(let j=0;j<attrs.position.count;j++){
+     const p=attrs.position,n=attrs.normal
+     xyz.push(p.getX(j),p.getY(j),p.getZ(j))
+     normals.push(n.getX(j),n.getY(j),n.getZ(j))
+     uv.push(attrs.uv.getX(j),1-attrs.uv.getY(j))
+     const ao=attrs.color?.getX(j)??1
+     color.push(ao*r,ao*g,ao*b)
+     finish.push(code,material.roughness,material.metalness)
+   }
+   if(geometry.index)for(const i of geometry.index.array)indices.push(first+i)
+   else for(let j=0;j<attrs.position.count;j++)indices.push(first+j)
+   geometry.dispose();material.dispose()
+ })
+ const g=new T.BufferGeometry()
+ for(const [key,values] of Object.entries({position:xyz,normal:normals,uv,color,finish})){
+   g.setAttribute(key,new T.Float32BufferAttribute(values,key==='uv'?2:3))
+ }
+ g.setIndex(indices);g.computeBoundingBox()
+ return g
+}
+
+export function loadHouses(){
+ if(loading)return loading
+ const loader=new T.ImageLoader()
+ loading=Promise.all([
+   new GLTFLoader().loadAsync(modulesURL),
+   fetch(streetsURL).then(r=>r.json()),
+   Promise.all([stone,stucco,concrete,stoneN,stuccoN,concreteN,glassProbe].map(u=>loader.loadAsync(u)))
+ ]).then(([gltf,layout,images])=>{
+   const meshes=new Map(gltf.scene.children.map(o=>[o.name,template(o)]))
+   if(layout.names.some(name=>!meshes.get(name)?.index?.count))throw Error('Invalid Blender house library')
+   library={layout,meshes,images}
+ }).catch(error=>{
+   // Keep exploration accessible on an older installation with an incomplete
+   // offline cache. The pre-existing facades still follow the same streets.
+   console.warn('Blender facades unavailable',error)
+   loading=null
+ })
+ return loading
+}
+
+function stonework(images,night){
+ const textures=images.map((image,i)=>{
+   const tex=new T.Texture(image)
+   if(i<3||i===6)tex.colorSpace=T.SRGBColorSpace
+   tex.wrapS=tex.wrapT=T.RepeatWrapping
+   tex.anisotropy=4;tex.needsUpdate=true
+   return tex
+ })
+ const material=new T.MeshStandardMaterial({vertexColors:true,normalMap:textures[3],envMapIntensity:1.15})
+ material.shadowSide=T.DoubleSide
+ material.onBeforeCompile=shader=>{
+   const uniforms=['stoneColor','stuccoColor','castColor',null,'stuccoNormal','castNormal','streetProbe']
+   uniforms.forEach((name,i)=>{if(name)shader.uniforms[name]={value:textures[i]}})
+   shader.uniforms.twilight=night
+   shader.vertexShader='attribute vec3 finish; varying vec3 surfaceKind; varying vec3 wallPoint; varying vec4 panelOrigin; varying vec3 eyeInBay;\n'+
+    shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     surfaceKind=finish;
+     wallPoint=position;
+     vNormalMapUv*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+     panelOrigin=vec4(instanceMatrix[3].xyz,fract(instanceColor.r*12.83));
+     vec3 offsetToEye=cameraPosition-panelOrigin.xyz;
+     mat3 basis=mat3(instanceMatrix);
+     eyeInBay=(offsetToEye*basis)/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+    `)
+   shader.fragmentShader=`
+    uniform sampler2D stoneColor,stuccoColor,castColor,stuccoNormal,castNormal,streetProbe;
+    uniform float twilight;
+    varying vec3 surfaceKind,wallPoint;
+    varying vec4 panelOrigin;
+    ${roomRays}
+   `+shader.fragmentShader
+   .replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float category=surfaceKind.x;
+     float roomSeed=fract(dot(panelOrigin.xyz,vec3(.1543,.2573,.1831)));
+     vec2 wallUv=vNormalMapUv;
+     wallUv.x+=floor(roomSeed*5.)*.21;
+     vec3 detailNormal=vec3(0.,0.,1.);
+     if(category>.5&&category<3.5){
+       vec3 rock;
+       if(category<1.5&&panelOrigin.w>.16){
+         rock=texture2D(stoneColor,wallUv).rgb;
+         float luminance=dot(rock,vec3(.2126,.7152,.0722));
+         rock=mix(rock,vec3(luminance),.32+panelOrigin.w*.59);
+         rock*=mix(vec3(.86,.93,1.02),vec3(1.,1.14,1.29),panelOrigin.w);
+         detailNormal=texture2D(normalMap,wallUv).rgb*2.-1.;
+         detailNormal.xy*=.36;
+       }else if(category<2.5){
+         rock=texture2D(stuccoColor,wallUv*1.16).rgb*mix(vec3(1.11,1.22,1.32),vec3(1.63,1.58,1.44),panelOrigin.w);
+         detailNormal=texture2D(stuccoNormal,wallUv*1.16).rgb*2.-1.;
+         detailNormal.xy*=.62;
+       }else{
+         rock=texture2D(castColor,wallUv*1.16).rgb*1.94;
+         detailNormal=texture2D(castNormal,wallUv*1.16).rgb*2.-1.;
+         detailNormal.xy*=.84;
+       }
+       float toe=.65+.35*smoothstep(0.,.32,wallPoint.y);
+       float trim=1.-.28*smoothstep(2.93,3.2,wallPoint.y);
+       diffuseColor.rgb*=rock*toe*trim;
+     }else if(abs(category-4.)<.5){
+       vec2 grain=wallUv*vec2(8.,.43);
+       diffuseColor.rgb*=texture2D(stuccoColor,grain).rgb*2.28;
+     }else if(abs(category-5.)<.5){
+       float folds=cos(54.*wallPoint.x+3.*sin(wallPoint.x*13.));
+       diffuseColor.rgb*=1.+.44*folds*step(.37,roomSeed);
+     }
+   `)
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=surfaceKind.y;')
+   .replace('#include <metalnessmap_fragment>','float metalnessFactor=surfaceKind.z;')
+   .replace('#include <normal_fragment_maps>',`
+     normal=normalize(tbn*detailNormal);
+   `)
+   .replace('#include <emissivemap_fragment>',`
+     if(abs(category-5.)<.5){
+       // A panorama rendered from the model itself. Vary the reflection
+       // with the eye vector and the orientation of each wall.
+       vec3 gaze=normalize(vViewPosition);
+       vec3 ray=inverseTransformDirection(reflect(-gaze,normal),viewMatrix);
+       vec2 st=equirectUv(ray);
+       st.x+=.27*panelOrigin.w;
+       vec3 street=texture2D(streetProbe,st,.68).rgb;
+       float edge=pow(1.-max(0.,dot(gaze,normal)),3.);
+       float blinds=.8+.2*sin(56.*wallPoint.x+2.*cos(wallPoint.x*15.));
+       totalEmissiveRadiance+=(1.-.93*twilight)*(.21+.34*edge)*street*vec3(.64,.86,1.07);
+       vec3 interior=twilight*step(.47,roomSeed)*blinds*vec3(.31,.184,.09);
+       float proximity=1.-smoothstep(27.,58.,length(vViewPosition));
+       if(proximity>0. && abs(wallPoint.x)<1.62){
+         vec3 room=interiorRadiance(wallPoint,eyeInBay,roomSeed,twilight);
+         interior=mix(interior,room*mix(1.,blinds,step(.72,roomSeed)),proximity);
+       }
+       totalEmissiveRadiance+=interior*(1.-.74*edge);
+     }
+     if(abs(category-6.)<.5)totalEmissiveRadiance+=twilight*vec3(3.5,2.18,1.32);
+   `)
+ }
+ material.customProgramCacheKey=()=>'blender-house-rays-v2'
+ return {material,dispose(){for(const t of textures)t.dispose();material.dispose()}}
+}
+
+// Active cells own the placement arrays. The GPU only needs one set of
+// prototypes. Switch the whole facade at once, with hysteresis near the cut.
+export function houseRenderer(parent,night){
+ if(!library)return null
+ const {layout,meshes,images}=library
+ const {material,dispose}=stonework(images,night)
+ const root=new T.Group()
+ root.name='Blender houses';parent.add(root)
+ const units=new Map(),active=new Map(),dummy=new T.Object3D(),tint=new T.Color()
+ for(const [name,geometry] of meshes)units.set(name,{geometry:geometry.clone(),list:[],mesh:null})
+ let dirty=true,lastX=Infinity,lastZ=Infinity,lastQ=-1,instances=0,close=0
+ function register(owner,building,side,index,base,step,floors,parapet,display){
+   const slots=layout.houses[building.id]?.[index]
+   const {bays,size,dx,dz,x,z,mx,mz}=side
+   if(!slots||slots.length!==bays*floors)return false
+   if(!active.has(owner))active.set(owner,[])
+   const items=[]
+   const seed=Number.parseInt(building.id.slice(-3),16)||0
+   const band=(y,height,name)=>{
+     dummy.position.set(mx,y,mz)
+     dummy.rotation.set(0,Math.atan2(dz,-dx),0)
+     dummy.scale.set(side.length/3.4,height/3.2,1);dummy.updateMatrix()
+     const m=dummy.matrix.clone()
+     items.push({name,far:name,m,low:m,tone:1})
+   }
+   band(base+step*floors,parapet,'Base')
+   if(!display&&slots.includes('.'))band(base,step,'Render')
+   for(let i=0;i<slots.length;i++){
+     const name=layout.names[slots.charCodeAt(i)-65]
+     if(!name)continue
+     const span=slots[i+1]==='~'?2:1,u=(i%bays+.5*span)*size
+     dummy.position.set(x+dx*u,base+step*Math.floor(i/bays),z+dz*u)
+     dummy.rotation.set(0,Math.atan2(dz,-dx),0)
+     dummy.scale.set(size/3.4,step/3.2,1);dummy.updateMatrix()
+     const plain=name==='Pier'||name==='Render'
+     const far=plain?name:name.startsWith('Entry')||name==='Garage'?'FarDoor':
+       ['Shutters','Venetian','School'].includes(name)?'FarStucco':'FarStone'
+     const m=dummy.matrix.clone()
+     if(span===2)dummy.scale.x*=2
+     dummy.updateMatrix()
+     items.push({name,far,m,low:span===1?m:dummy.matrix.clone(),tone:.81+(seed%43)*.007})
+   }
+   active.get(owner).push({mx,mz,items,near:false})
+   dirty=true
+   return true
+ }
+ function update(x,z,q){
+   if(!dirty&&lastQ===q&&(lastX-x)**2+(lastZ-z)**2<25)return
+   lastX=x;lastZ=z;lastQ=q;dirty=false;instances=close=0
+   for(const unit of units.values())unit.list.length=0
+   for(const walls of active.values())for(const s of walls){
+     const r=[26,41,56,73][q]+(s.near?7:0)
+     s.near=(s.mx-x)**2+(s.mz-z)**2<r*r
+     if(s.near)close++
+     for(const v of s.items){
+       units.get(s.near?v.name:v.far).list.push(s.near?v.m:v.low,v.tone)
+       instances++
+     }
+   }
+   for(const [name,unit] of units){
+     const count=unit.list.length/2
+     let m=unit.mesh
+     if(count&&(!m||m.instanceMatrix.count<count)){
+       if(m){m.removeFromParent();m.dispose()}
+       m=unit.mesh=new T.InstancedMesh(unit.geometry,material,Math.max(8,2**Math.ceil(Math.log2(count))))
+       m.name='Blender '+name;m.receiveShadow=true
+       m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+       root.add(m)
+     }
+     if(!m)continue
+     m.count=count;m.visible=!!count
+     if(!count)continue
+     m.castShadow=q>0&&!name.startsWith('Far')
+     for(let k=0;k<count;k++){
+       m.setMatrixAt(k,unit.list[k*2])
+       m.setColorAt(k,tint.setScalar(unit.list[k*2+1]))
+     }
+     m.boundingSphere=null
+     m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
+   }
+ }
+ return {register,update,drop(owner){if(active.delete(owner))dirty=true},
+   stats:()=>({buildings:Object.keys(layout.houses).length,instances,close}),
+   dispose(){
+     root.removeFromParent()
+     for(const u of units.values()){u.mesh?.dispose();u.geometry.dispose()}
+     dispose();active.clear()
+   }}
+}

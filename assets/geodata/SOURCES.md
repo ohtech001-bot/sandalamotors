@@ -52,3 +52,9 @@ Contains modified Copernicus Sentinel data 2025. [Sentinel-2 L2A](https://regist
 The developer tests compare road geometry, building outlines, land use, site anchors and elevations with the local sources. They also check coordinate round trips, the playable boundary, road intersections, spawn clearance and agreement between geographic and game coordinates. No building intersects the configured road widths. The nearest ordinary footprint is 3.75 m from spawn. Machine-readable results are stored in report.json.
 
 Better fidelity requires updated licensed building polygons, surveyed street widths and surface types, finer bare-earth elevation samples, confirmed public entrances and surveyed roof heights. Public exterior photos from several angles with reuse permission and one known dimension per landmark would support model replacement. Avoid residents, addresses, vehicle plates, private interiors and restricted sites.
+
+## Village shops and entrances
+
+See the nine shop stops in `stops.md` in the map credits and the in-game Shops tab. The records in `shopfronts.json` include five approximate location codes, two positions supplied by the project owner, and one provisional location for Piano Cafe. The nursery uses the separate Overture point. The facades, storefront illustrations, traffic sounds and delivery activities are original simulations. The streets follow the separate OSM network.
+
+The explorer fetches temperature, cloud cover, precipitation, WMO code and wind for the fixed village coordinates from [Open-Meteo](https://open-meteo.com/en/docs). Conditions are model estimates. The local clock uses Asia/Jerusalem. Solar motion follows the [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/calcdetails.html) and prayer times use the [Muslim World League convention](https://praytimes.org/docs/calculation). These calculations do not include mosque-specific offsets. The audio credit is in `credits/adhan.md`.

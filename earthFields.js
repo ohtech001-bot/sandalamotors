@@ -164,9 +164,9 @@ const layers=`
   vec3 stone=vec3(.316,.227,.166);
   if(closeSurface*tileReady.w>0.&&curb+built>.001&&asphalt<1.){
     vec3 facing=textureGrad(paving,xy/1.8,dx/1.8,dz/1.8).rgb;
-    vec3 tiles=facing*vec3(1.72,1.58,1.54);
-    stone=mix(stone,tiles,closeSurface*.88);
-    cover=mix(cover,tiles,built*closeSurface*.34);
+    vec3 tiles=facing*vec3(1.48,1.43,1.39);
+    stone=mix(stone,tiles,closeSurface*.67);
+    cover=mix(cover,tiles,built*closeSurface*.16);
   }
   cover=mix(cover,stone,curb);
   vec3 loam=mix(vec3(.447,.261,.137),vec3(.36,.319,.253),gravel);
@@ -189,21 +189,30 @@ const layers=`
   vec2 asphaltSlope=vec2(0.);
   float pavement=asphalt*closeSurface;
   if(pavement>.001&&tileReady.x>0.){
-    // A slightly oblique three-metre tile avoids axis-aligned cracks. Its
-    // two tangent vectors correspond to world +X and -Z before rotation.
+    // A second, rotated chip scale disrupts the repeated diagonal crack
+    // in the asphalt scan. Domain warping and the low-frequency binder
+    // variation are shared between adjacent streamed terrain patches.
     mat2 axes=mat2(.8,.6,.6,-.8);
-    vec2 st=axes*xy/3.;
-    vec2 du=axes*dx/3.,dv=axes*dz/3.;
-    st+=.16*sin(xy.yx*.31)+.095*cos(xy*.45);
+    vec2 st=axes*xy/3.82;
+    vec2 du=axes*dx/3.82,dv=axes*dz/3.82;
+    st+=.14*sin(xy.yx*.43)+.079*cos(xy*.73);
     vec3 mixStone=textureGrad(bitumen,st,du,dv).rgb;
-    float wear=.67+.18*sin(xy.x*.61+xy.y*.47);
-    tar=mix(tar,mixStone*vec3(.76,.8,.99),wear*closeSurface);
+    mat2 stoneAxes=mat2(.28,-.96,-.96,-.28);
+    vec2 base=stoneAxes*xy;
+    vec2 spread=stoneAxes*dx,across=stoneAxes*dz;
+    vec3 chips=textureGrad(bitumen,base/2.21,spread/2.21,across/2.21).rgb;
+    float scale=textureGrad(aggregate,base*.00038,spread*.00038,across*.00038).a;
+    float stains=textureGrad(aggregate,xy*.0024,dx*.0024,dz*.0024).a;
+    float area=smoothstep(.23,.77,scale);
+    mixStone=mix(mixStone,chips,.12+.73*area);
+    mixStone*=.82+.25*scale+.13*stains+.26*(coarse.a-.5);
+    tar=mix(tar,mixStone*vec3(.75,.786,.88),.89*closeSurface);
     if(tileReady.y>0.){
       vec2 tangent=textureGrad(bitumenSlope,st,du,dv).xy*2.-1.;
       asphaltSlope=(axes*tangent)*pavement*.62;
     }
   }
-  tar*=.18+.88*road.r;
+  tar*=clamp(1.42*road.r-.17,.49,1.24);
   cover=mix(cover,tar,asphalt);
   diffuseColor.rgb=cover*mix(grit,1.,pavement*.46*tileReady.x)*(1.-wet*.32);
 `

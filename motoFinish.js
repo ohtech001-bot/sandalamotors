@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {modelName} from './equipment.js'
+import {subdivideRings} from './bikeSurfaces.js'
 
 function print(mat,width,height,paint){
  const c=document.createElement('canvas')
@@ -19,21 +20,33 @@ export function castings(parent,meshes){
  if(meshes.length<2)return
  const shapes=meshes.map(m=>{
    const g=m.geometry,colors=g.attributes.color,c=m.material.color
-   const rgb=new Float32Array(colors.count*3)
+   const rgb=new Float32Array(colors.count*3),finish=new Uint8Array(colors.count*2)
+   const rough=Math.round(255*m.material.roughness),metal=Math.round(255*m.material.metalness)
    for(let i=0;i<colors.count;i++){
      rgb[i*3]=colors.getX(i)*c.r
      rgb[i*3+1]=colors.getY(i)*c.g
      rgb[i*3+2]=colors.getZ(i)*c.b
+     finish[2*i]=rough;finish[2*i+1]=metal
    }
    const copy=new T.BufferGeometry()
    copy.setIndex(g.index)
    for(const key of ['position','normal'])copy.setAttribute(key,g.attributes[key])
    copy.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+   copy.setAttribute('casting',new T.BufferAttribute(finish,2,true))
    return copy
  })
  const geo=mergeGeometries(shapes)
  if(!geo)return
- const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:.72,roughness:.286,side:T.DoubleSide})
+ // The engine, fork and frame keep their individual metal and roughness
+ // factors even though they share one draw. Two normalized bytes per vertex.
+ const mat=new T.MeshStandardMaterial({vertexColors:true,metalness:1,roughness:1,side:T.DoubleSide})
+ mat.onBeforeCompile=shader=>{
+   shader.vertexShader='attribute vec2 casting; varying vec2 vCasting;\n'+shader.vertexShader.replace(
+     '#include <begin_vertex>','#include <begin_vertex>\nvCasting=casting;')
+   shader.fragmentShader='varying vec2 vCasting;\n'+shader.fragmentShader.replace(
+     '#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nroughnessFactor*=vCasting.x;metalnessFactor*=vCasting.y;')
+ }
+ mat.customProgramCacheKey=()=>'sandala-castings-1'
  const batch=new T.Mesh(geo,mat)
  batch.castShadow=batch.receiveShadow=true
  for(const m of meshes){m.removeFromParent();m.geometry.dispose();m.material.dispose()}
@@ -122,7 +135,8 @@ export function instruments(g,spec,point,tilt=-.84){
 // A thin molded housing with optical ribs, a dark gasket and two nested
 // chevrons. Its local +Z faces the chase camera. Brake gain remains live.
 export function matrixTail(big,dirt){
- const mat=new T.MeshBasicMaterial({alphaTest:.5,toneMapped:false,side:T.DoubleSide})
+ const mat=new T.MeshStandardMaterial({alphaTest:.5,roughness:.21,metalness:.06,
+   side:T.DoubleSide,emissive:0xffdac5,emissiveIntensity:.87,vertexColors:true})
  mat.map=print(mat,512,160,c=>{
    c.lineJoin='round';c.lineCap='round'
    const housing=new Path2D('M4 15 Q5 4 23 6 L217 31 L295 31 L489 6 Q507 4 508 15 L480 92 L325 154 L187 154 L32 92 Z')
@@ -147,6 +161,11 @@ export function matrixTail(big,dirt){
  const width=dirt?.095:big?.159:.192,h=dirt?.03:big?.063:.055
  const geo=new T.PlaneGeometry(width,h,12,1)
  const pos=geo.attributes.position
+ // The dark moulded plastic can catch highlights independently of the
+ // diodes. Existing brake controls drive their emission in every camera.
+ geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(pos.count*3).fill(32),3,true))
+ mat.emissiveMap=mat.map
+ mat.onBeforeRender=()=>{mat.emissiveIntensity=.87*mat.color.r}
  for(let i=0;i<pos.count;i++){
    const x=pos.getX(i)/width
    pos.setZ(i,-x*x*.097-pos.getY(i)*.23)
@@ -158,12 +177,15 @@ export function matrixTail(big,dirt){
  const pos3=[],tri=[]
  const loop=[[0,.35],[.46,.5],[.48,.37],[.40,-.07],[.16,-.46],[0,-.46],
    [-.16,-.46],[-.40,-.07],[-.48,.37],[-.46,.5]]
- const n=loop.length
- for(let i=0;i<3;i++){
-   const scale=[1,1.09,.89][i]
-   for(const [j,[x,y]] of loop.entries()){
-     const d=[-.002,-.014,dirt?-.047:-.109][i]
-     pos3.push(x*width*scale,y*h*scale+i*.003,d-x*x*.097-y*h*.23)
+ const housing=subdivideRings(4,loop.length,(i,j)=>{
+   const [x,y]=loop[j],scale=[1.04,1.12,1.14,.89][i]
+   const d=[-.002,-.008,-.019,dirt?-.047:-.109][i]
+   return [x*width*scale,y*h*scale+i*.002,d-x*x*.097-y*h*.23]
+ })
+ const n=housing.columns
+ for(let i=0;i<housing.rows;i++){
+   for(let j=0;j<n;j++){
+     pos3.push(...housing.point(i,j))
      if(i){
        const a=i*n+j,b=i*n+(j+1)%n
        tri.push(a,b,a-n,a-n,b,b-n)

@@ -59,8 +59,8 @@ export function streetStops(scene,geo,height,habitat,net,route){
    const {x,z,nx,nz,width:w}=decor,half=w/2
    base.position.set(x,height(x,z)+.075,z)
    base.rotation.y=Math.atan2(nx,nz);base.updateMatrix()
-   function add(batch,c,a,b,d,W,H,D,tilt=0){
-     temp.position.set(a,b,d);temp.scale.set(W,H,D);temp.rotation.z=tilt
+   function add(batch,c,a,b,d,W,H,D,tilt=0,spin=0){
+     temp.position.set(a,b,d);temp.scale.set(W,H,D);temp.rotation.set(0,spin,tilt,'YXZ')
      temp.updateMatrix()
      batch.push([base.matrix.clone().multiply(temp.matrix),new T.Color(c)])
    }
@@ -74,16 +74,31 @@ export function streetStops(scene,geo,height,habitat,net,route){
    }
    if(nursery){
      for(let j=0;j<13;j++)box(wood,0,2.71,-.63+j*.108,w,.105,.067)
+     for(const side of [-1,1]){
+       box(wood,side*(half-.11),1.34,.63,.094,2.61,.09)
+       box(wood,side*(half-.37),2.32,.63,.061,.76,.084,side*-.79)
+       box(0x403729,side*(half-.11),.21,.63,.131,.33,.123)
+     }
+     for(const a of [-.35,0,.35])box(0x72442f,w*a,.69,-.42,.08,1.29,.08)
      const count=Math.floor(w/.49)
      for(let j=0;j<3;j++){
        const y=.32+j*.51,d=.38-.34*j
        box(wood,0,y,d,w-.14,.084,.38)
        for(let k=0;k<count;k++){
-         const a=(k-(count-1)/2)*.46
-         add(pots,k%3?0xba5a34:0xd88b58,a,y+.16,d,.158,.24,.158)
-         add(pots,0xe0a077,a,y+.273,d,.177,.047,.177)
-         for(let l=-1;l<2;l++)add(leaves,l?0x3f7133:0x78a740,a+l*.069,y+.372,d+l*.04,.075,.159,.093,-l*.74)
-         add(leaves,[0xe6ae20,0xd73686,0x9a48aa,0xe8e7c4][(k+j)%4],a,y+.52,d,.08,.084,.08)
+         const a=(k-(count-1)/2)*.46,seed=k*7+j*17
+         const pot=[0x924a32,0xc57851,0x414541,0xb29873][(Math.floor(k/3)+j)%4]
+         const r=.116+(seed%5)*.014,h=r*1.38
+         add(pots,pot,a,y+.04+h/2,d,r,h,r)
+         add(pots,pot,a,y+.04+h,d,r+.012,.036,r+.012)
+         add(pots,0x372b20,a,y+.059+h,d,r-.01,.015,r-.01)
+         const flower=[0xeab657,0xb7336a,0xb78cd4,0xf3e5cf][(Math.floor(k/2)+j)%4]
+         for(let l=0;l<8;l++){
+           const angle=seed+2.4*l,s=Math.sin(angle),c=Math.cos(angle)
+           const size=(.094+.064*(.5+.5*s))*(seed%3===0?1.37:.92)
+           add(leaves,[0x265123,0x699346,0x496e34,0x597853][(seed+l)%4],
+             a+c*.073,y+h+.14,d-s*.073,.04,size,.063,-.4-.13*l,angle)
+           if(k%3&&l<4)add(leaves,flower,a+c*.07,y+h+.24+.033*s,d-s*.07,.048,.042,.056,-.4,angle)
+         }
        }
      }
    }else{

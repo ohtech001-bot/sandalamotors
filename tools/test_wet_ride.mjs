@@ -49,7 +49,7 @@ try{
  await opt('clock','22')
  await opt('weather','rain')
  await nav('shops')
- assert.equal(await list.count(),26)
+ assert.equal(await list.count(),9)
  await list.first().tap()
  await nav('view')
  await p.locator('#pickup:visible').waitFor()
@@ -70,5 +70,5 @@ try{
  await nav('jump')
  await shot('wet')
  assert.deepEqual(errors,[])
- console.log('Day/rain mirror target, 12 local stops, 26 shops, cancellation and lighting passed')
+ console.log('Day/rain mirror target, 12 local stops, 9 businesses, cancellation and lighting passed')
 }finally{await browser.close()}

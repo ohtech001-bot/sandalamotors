@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {bikes,gear} from './data.js'
 import {coachwork} from './coachwork.js'
+import {mouldedLamp} from './bikeSurfaces.js'
 import {markLink,rigBike} from './graphics.js'
-import {armChain} from './armIK.js'
+import {armChain,legChain} from './armIK.js'
 import {suitPanels,sleeve} from './leathers.js'
 import {gearFinish,fullFace,slider,trackBoot,gauntlet} from './racingGear.js'
 
@@ -96,7 +97,7 @@ class Surface {
   }
   /** @this {Surface & {links?: import('./coachwork.js').BikeLink[]} &
    *   ({atlas: T.CanvasTexture, uv: Float32Array} | {atlas?: undefined, uv?: undefined})} */
-  build(parent,style='matte'){
+  build(parent,style='matte',skinned=false){
     if(this.xyz.length===0)return
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(this.xyz,3))
@@ -105,7 +106,7 @@ class Surface {
     geometry.computeVertexNormals()
     const common={side:T.DoubleSide,vertexColors:true}
     const gloss=style==='gloss'
-    const mat=style==='light'?new T.MeshBasicMaterial({...common,toneMapped:false}):
+    const mat=style==='light'?(this.simple?new T.MeshBasicMaterial({...common,toneMapped:false}):mouldedLamp()):
       new T.MeshStandardMaterial({...common,roughness:gloss?.235:.63,metalness:gloss?.32:.09})
     if(this.atlas){
       geometry.setAttribute('uv',new T.BufferAttribute(this.uv,2))
@@ -125,7 +126,7 @@ class Surface {
         #include <opaque_fragment>
       `)
     }
-    const m=new T.Mesh(geometry,mat)
+    const m=skinned?new T.SkinnedMesh(geometry,mat):new T.Mesh(geometry,mat)
     if(this.links)m.userData.links=this.links
     m.castShadow=style!=='light'
     parent.add(m)
@@ -460,17 +461,18 @@ function riderGroup(g,m,p,fit){
   const mount=new T.Group(),body=new T.Group()
   mount.position.y=fit.seat
   body.position.y=-fit.seat
-  mount.userData.fit={...fit,arms:m.armature}
+  mount.userData.fit={...fit,arms:m.armature,legs:m.legs,head:m.head}
   mount.add(body);g.add(mount)
-  const leathers=m.build(body),shell=p.build(body,'gloss')
+  const leathers=m.build(body,'matte',true),shell=p.build(body,'gloss',true)
   if(p.visor)gearFinish(leathers,shell,p.visor)
   return mount
 }
 // First person uses the real tank, screen and handlebars of the selected
 // model. Keep only the forearms in front of the eye to avoid clipping the head.
-export function helmetEye(model,enabled){
+export function helmetEye(model,enabled,parked=false){
   if(!model.rider)return
-  model.rider.visible=!enabled
+  model.rider.visible=!enabled&&!parked
+  if(parked)enabled=false
   if(model.arms)model.arms.visible=enabled
   if(!enabled)return
   const {bar,gripZ,reach,c,suit}=model.rider.userData.fit
@@ -510,6 +512,7 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
   }
   const back=(t,x,d)=>offset(spine(t),x,0,d)
   m.armature=[]
+  m.legs=[]
   if(simple)m.pipe(black,back(.319,0,.095),back(.941,0,.112),.088,.114,12)
   if(simple)m.oval(ink,back(.971,0,.054),.142,.071,.141,14)
   for(const s of sides){
@@ -525,6 +528,8 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     /** @type {XYZ} */
     const heel=[s*(scoot?.19:.231),Y-(low?.424:.466),low?-.969:scoot?-.886:-.551]
     const toe=offset(heel,s*.017,-.039,-.162)
+    m.legs.push(legChain(s,hip,knee,heel))
+    const leg=markLink(m,p)
     if(simple){
       m.pipe(coat,hip,knee,.113,.081,12)
       m.oval(coat,hip,.114,.097,.107)
@@ -534,6 +539,7 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
         [.757,.087,.092],[.84,.082,.084],[1,.076,.079]],16,'leg')
       m.oval(black,offset(hip,-s*.025,-.016,-.016),.094,.079,.084,10)
     }
+    leg('thigh',s)
     m.oval(black,knee,.086,.096,.088)
     if(simple){
       m.pipe(black,knee,heel,.079,.056,12)
@@ -551,17 +557,21 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
       p.oval(black,offset(point(heel,knee,.48),.058*s,0,.034),.022,.067,.041,8)
       m.pipe(snow,offset(heel,-.035,-.017,.067),offset(heel,.035,-.017,.067),.006)
       slider(p,s,offset(knee,s*.05,.006,-.012),.049,.081,.069,-.18,c)
+      leg('shin',s)
       trackBoot(m,p,s,heel,c)
     }
     if(simple){
       p.oval(graphite,offset(knee,s*.063,.005,-.029),.041,.071,.068)
       p.oval(c,offset(knee,s*.09,.004,-.023),.023,.055,.042)
+      leg('shin',s)
       m.pipe(c,offset(hip,s*.1,0,.012),offset(knee,s*.068,.03,.012),.021,.014)
+      leg('thigh',s)
       m.pipe(rubber,heel,toe,.062,.051,10)
       m.pipe(ink,offset(heel,0,-.054,.023),offset(toe,0,-.035,-.022),.039,.041)
       m.oval(black,toe,.057,.053,.071)
     }
     p.pipe(steel,[s*.134,heel[1]-.068,heel[2]-.048],offset(heel,.06*s,-.068,-.048),.013)
+    leg('boot',s)
     const shoulder=a(.911,.201,-.007),
           /** @type {XYZ} */ wrist=[s*reach,bar,gripZ]
     const arm=armChain(s,shoulder,wrist),elbow=arm.elbow.toArray()
@@ -598,9 +608,14 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     segment('glove',s)
   }
   const y=neck+.169,z=shoulderZ-(sport?.159:.123)
+  m.head=new T.Vector3(0,y-.087,z+.046)
+  const shellLink=markLink(p)
   if(!simple){
+    const liner=markLink(m)
     const levels=fullFace(m,p,y,z,shell,c)
+    liner('helmet')
     suitPanels(m,p,c,shell,coat,spine,levels,y,z)
+    shellLink('helmet')
     return
   }
   const n=12
@@ -629,4 +644,5 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
   }
   p.box(black,[0,y-.107,z-.192],.096,.023,.021)
   p.box(steel,[0,y+.002,z+.184],.069,.024,.009)
+  shellLink('helmet')
 }

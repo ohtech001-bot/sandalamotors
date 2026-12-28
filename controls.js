@@ -92,6 +92,7 @@ export function createControls(save){
     drive.turn=Math.sign(turn)*Math.abs(turn)**(1/sensitivity)
     const gas=Math.max(+!!(keys.KeyW||keys.ArrowUp),button(pad,0),deadzone(button(pad,7),.05))
     drive.brake=Math.max(+!!(keys.KeyS||keys.ArrowDown),button(pad,1),deadzone(button(pad,6),.05))
+    drive.manualGas=gas
     drive.gas=drive.brake?0:save.autoGas?1:gas
     drive.reverse=!save.autoGas
     drive.trick=!!keys.Space||button(pad,3)>.5

@@ -965,5 +965,5 @@ export function createVenue(track,{quality=1,env=null}={}){
     scene.background=null
   }
   update({})
-  return {scene,update,reflect,dispose}
+  return {scene,sunlight,update,reflect,dispose}
 }

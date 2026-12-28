@@ -16,7 +16,7 @@ try{
  const stats=await page.evaluate(async()=>{
    const T=await import('/node_modules/three/build/three.module.js')
    const {createEarth,terrainPatch}=await import('/earth.js')
-   const {indexStreets,roadMask}=await import('/earthRoads.js')
+   const {indexStreets,roadMask,streetMaterials,streetDetail}=await import('/earthRoads.js')
    const {loadGeo,height}=await import('/geo.js')
    const g=await loadGeo()
    const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
@@ -113,14 +113,54 @@ try{
       }
       mask.dispose()
    }
-   return {maxError,maxSeam,centers,nodes,empty}
+   // The street mask and raised pavement must agree at both tangents of
+   // every rounded corner, even if the walk runs into the adjacent tile.
+   const edges=tileAt(x0,z0,Math.max(x1-x0,z1-z0)).edges
+   const key=([x,z])=>x.toFixed(5)+':'+z.toFixed(5)
+   const contacts=new Set()
+   let corners=0,misses=0,repairs=0
+   for(const e of edges)for(const s of [-1,1]){
+     const {start,end}=e.kerbs[s]
+     if(end<start||start<0||end>e.l)throw Error('Overlapping kerb cut')
+     for(const t of [start,end])if(t>0&&t<e.l){
+       contacts.add(key([e.x+e.dx*t+s*e.dz*e.half,e.z+e.dz*t-s*e.dx*e.half]))
+     }
+   }
+   for(const e of edges){
+     repairs+=e.repairs.length
+     for(const corner of e.corners){
+       corners++
+       for(const t of [0,1])if(!contacts.has(key(corner.at(t))))misses++
+     }
+   }
+   const front=tileAt(0,0,size),materials=streetMaterials()
+   const count=near=>{
+     let triangles=0
+     for(const o of streetDetail(front,materials,()=>true,near)){
+       const geom=o.geometry
+       const pos=geom.getAttribute('position'),uv=geom.getAttribute('uv')
+       if(!pos.array.every(Number.isFinite))throw Error('Invalid street geometry')
+       if(o.material.map&&(!uv||uv.count!==pos.count||!uv.array.every(Number.isFinite)))throw Error('Invalid UVs')
+       triangles+=geom.index.count/3
+       geom.dispose()
+     }
+     return triangles
+   }
+   const near=count(true),far=count(false)
+   materials.dispose()
+   return {maxError,maxSeam,centers,nodes,empty,corners,misses,repairs,near,far}
  })
  assert.ok(stats.maxError<.0001&&stats.maxSeam<.0001)
  console.log('DEM deviations in metres and road samples',stats)
  assert.ok(stats.centers>stats.nodes&&stats.nodes>0)
  assert.equal(stats.empty,0)
+ assert.ok(stats.corners>0&&stats.repairs>0)
+ assert.equal(stats.misses,0)
+ assert.ok(stats.near>stats.far&&stats.far>0)
  for(const [name,options] of [
    ['village',{hour:16,weather:'clear',season:'spring'}],
+   ['crossing',{hour:11,weather:'clear',season:'spring',position:{x:5.59,z:134.01,a:-1.724},h:1.52}],
+   ['approach',{hour:10,weather:'clear',season:'spring',position:{x:-415,z:-320,a:-1.9894},h:1.65}],
    ['night',{hour:21,weather:'clear',season:'summer'}],
    ['rain',{hour:11,weather:'rain',season:'winter'}],
    ['dirt',{type:'dirt',hour:12,weather:'clear',season:'summer',h:3}],

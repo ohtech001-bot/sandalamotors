@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {reachBars} from './armIK.js'
+import {poseRider,riderSkeleton} from './armIK.js'
 export const presets=[.65,1,1.25,1.65]
 export function detectPreset(){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -36,6 +36,8 @@ let renderer
 export function graphics(){
  if(renderer)return renderer
  renderer=new T.WebGLRenderer({antialias:true,stencil:true})
+ renderer.toneMapping=T.ACESFilmicToneMapping
+ renderer.toneMappingExposure=1.04
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement
@@ -136,60 +138,15 @@ function fitLinks(mesh,rig,imported){
  rig.links.push({weights:mesh.morphTargetInfluences,front:!!fork,rear:!!arm,grip:sine?channels.length-2:-1})
 }
 
-function fitPilot(mesh,fit){
- const pos=mesh.geometry.attributes.position
- const lateral=new Float32Array(pos.count*3),vertical=new Float32Array(pos.count*3),tuck=new Float32Array(pos.count*3)
- // The core rotates around the hips. Blend down the thighs to the pegs.
- for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-   const grip=Math.hypot(Math.abs(x)-fit.reach,y-fit.bar,z-fit.gripZ)
-   const amount=saturate((grip-.11)/.17)*saturate((y-fit.seat+.025)/.19)
-   const dy=y-fit.seat-.075
-   lateral[i*3]=-amount*dy; lateral[i*3+1]=amount*x
-   vertical[i*3]=amount*x; vertical[i*3+1]=amount*dy
-   tuck[i*3+1]=-amount*(z+.47)
-   tuck[i*3+2]=amount*dy
- }
- // Bake linear skinning weights once into the existing GPU morph stream.
- // Each elbow needs three translation channels, both grips share a yaw.
- const elbows=Array.from({length:6},()=>new Float32Array(pos.count*3))
- const sine=new Float32Array(pos.count*3),turn=new Float32Array(pos.count*3)
- for(const {start,end,kind,lo} of mesh.userData.links||[]){
-   const side=lo<0?0:1
-   const {shoulder,elbow,wrist,upper,lower}=fit.arms[side]
-   const top=kind==='upper'
-   const origin=top?shoulder:wrist,length=top?upper:lower
-   const direction=elbow.clone().sub(origin).normalize()
-   for(let i=start;i<end;i++){
-     const k=i*3,x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-     const along=(x-origin.x)*direction.x+(y-origin.y)*direction.y+(z-origin.z)*direction.z
-     const moving=kind==='glove'?0:saturate(top?along/length:(along-.104)/(length-.104))
-     for(let d=0;d<3;d++){
-       elbows[side*3+d][k+d]=moving
-       const blend=top?1-moving:0
-       lateral[k+d]*=blend;vertical[k+d]*=blend;tuck[k+d]*=blend
-     }
-     if(!top){
-       const w=1-moving
-       sine[k]=(z-fit.gripZ)*w;sine[k+2]=-x*w
-       turn[k]=x*w;turn[k+2]=(z-fit.gripZ)*w
-     }
-   }
- }
- morph(mesh,[lateral,vertical,tuck,...elbows,sine,turn])
- return mesh.morphTargetInfluences
-}
 export function rigBike(model,rake,arm,imported=false){
  if(!model.rider)return model
  const [rear,front]=model.wheels
  const rig=model.rig={rake,arm,base:-front.position.z,rear:rear.userData.radius,front:front.userData.radius,
-   rearSlope:(.447-rear.userData.radius)/arm,fit:model.rider.userData.fit,links:[],pilot:[]}
+   rearSlope:(.447-rear.userData.radius)/arm,fit:model.rider.userData.fit,links:[],
+   pilot:riderSkeleton(model.rider,model.rider.userData.fit)}
  for(const child of model.g.children){
    if(child.isMesh&&!model.wheels.includes(child)&&!child.material.isMeshBasicMaterial)fitLinks(child,rig,imported)
  }
- model.rider.traverse(child=>{
-   if(child.isMesh)rig.pilot.push(fitPilot(child,model.rider.userData.fit))
- })
  return model
 }
 
@@ -212,18 +169,8 @@ export function pose(model,p){
      if(link.rear)link.weights[link.front?1:0]=back/stroke
      if(link.grip>=0){link.weights[link.grip]=sine;link.weights[link.grip+1]=turn}
    }
-   const angle=p.riderLean??lean*.23
    const tuck=Math.min(.1,Math.max(-.14,-.004*(p.acceleration||0)-.0014*Math.abs(p.v||0)-.5*Math.max(0,front+back)))
-   const roll=Math.sin(angle),cosine=Math.cos(angle)-1
-   const blend=reachBars(rig.fit,roll,cosine,tuck,yaw,sine,turn)
-   for(const weights of rig.pilot){
-     weights[0]=roll*blend;weights[1]=cosine*blend;weights[2]=tuck*blend
-     for(let i=0;i<2;i++){
-       const {elbow,joint}=rig.fit.arms[i],k=3+i*3
-       weights[k]=joint.x-elbow.x;weights[k+1]=joint.y-elbow.y;weights[k+2]=joint.z-elbow.z
-     }
-     weights[9]=sine;weights[10]=turn
-   }
+   poseRider(rig.fit,rig.pilot,p,yaw,tuck)
  }
  r.position.y=r.userData.radius+back
  f.position.y=f.userData.radius+front

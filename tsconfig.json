@@ -16,6 +16,9 @@
     "graphics.js", "raceCamera.js", "venue.js", "pwa.js",
     "roadTest.js", "roadcraft.js", "visibility.js", "leathers.js",
     "earth.js","habitat.js","geo.js","wayfinding.js","expedition.js","atlas.js","wayside.js","entryScenery.js",
+    "shopWindows.js","streetLife.js","districtAudio.js","buildingKit.js","rideLens.js","roomRays.js","daylight.js",
+    "flock.js","bikeLight.js","bikeSurfaces.js",
+    "villageTime.js","villageWeather.js","villageLife.js","prayerAudio.js","footTravel.js",
     "motoFinish.js","racingGear.js","bike.js","superbike.js","coachwork.js","raceTrim.js",
     "roadSurface.js","wetMirror.js","raceFabric.js","landscape.js","roadWake.js","stormSky.js","armIK.js",
     "localize.js", "raceHud.js", "settings.js", "friends.js", "tools/browser.d.ts"

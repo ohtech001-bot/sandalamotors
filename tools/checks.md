@@ -1,12 +1,20 @@
 # Local checks
 
+Run `npm run test:rendering` for the bike surfaces, rider pose, flock and lighting tests. The browser checks compare rendered pixels during travel, after a camera cut and with blur disabled. They also check WebGL errors and render-target disposal. Use `node tools/test_district_perf.mjs --high` to sample the high preset at the same drawing-buffer size as the default run.
+
 Run `npm run test:effects` for the suspension probes, two-bone solver, fabric constraints, weather volume, fracture cells, GPU particle buffers, reflection clipping, trail relief, normal maps and mapped props. After a fresh build, `npm run test:effects:web` renders the four weather presets, checks GPU cleanup, and opens the portable game offline to inspect the mirror pass, shelters and a delivery. Use `node tools/test_shop_windows.mjs` for the separate material check. Run `npm run test:touch` for landscape enforcement, map preservation and multi-touch release. Test native lock support on physical devices separately.
 
 To measure the same ride in rain, run `node tools/test_district_perf.mjs --rain`. WebGL draw submissions during a short sample on a desktop GPU cannot establish sustained frame rates on a phone.
 
 After building, run `npm run test:district` for metric routing, grade and collision checks, terrain and habitat rendering in Vite, and offline Chrome play including mobile map layouts. `npm run bench:district` records main-canvas render submissions during throttle input. Keep other GPU work idle when comparing measurements. `npm run test:offline` shuts down the temporary HTTP server before opening the exploration layers. The geographic source and developer edit checks are in [the rebuild guide](geodata/README.md).
 
+Run `npm run test:village` after building to exercise dismounts, walking, remounting, prayer playback, calendar boundaries and deterministic weather. Use `node tools/test_village_life.mjs --online` to check the public forecast separately.
+
 The district suite checks directed route costs, legal same-edge detours, circular islands, traffic and both entry signs. The frontage test samples the inbound riding lane every half metre for obstructions. The approach test covers nine mapped crossings, map scale and guidance in landscape. `npm run typecheck` also covers road materials, entry scenery, lane selection, the bike mesh generators, rider armour, animated drive and trim.
+
+Run `node --test tools/test_shop_sites.mjs tools/test_street_life.mjs` for the nine market stops, the two owner-supplied pins, the provisional cafe, routed legs and pavement clearances. `node tools/test_market_ride.mjs` checks the portable build offline in Chrome, including external reference targets without opening any of them. `node tools/test_district_audio.mjs` compares the stereo channels, weather response and mute / re-entry using the browser audio graph.
+
+Use `npm run test:buildings` to check the Blender layout against the current survey, render three entrances and three balcony styles, take street and corner views and verify GPU resource release. If a footprint or entrance changes, regenerate the scene and run the [native Blender read-back check](geodata/README.md#detailed-houses) before updating the web bundle.
 
 Use a current Node.js 24 release and install the locked dependencies with `npm ci`. The linters are development dependencies and add no code to the game.
 

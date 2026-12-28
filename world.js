@@ -77,6 +77,9 @@ export function createWorld(blocks,settings){
      m.castShadow=false
      if(!m.isMesh||m.material.transparent||m.material.isMeshBasicMaterial)return
      const shade=new ShadowMesh(m)
+     // Share the rider's bike-space pose with the stencil projection.
+     if(m.isSkinnedMesh)Object.assign(shade,{isSkinnedMesh:true,skeleton:m.skeleton,
+       bindMatrix:m.bindMatrix,bindMatrixInverse:m.bindMatrixInverse})
      if(m.morphTargetInfluences)shade.morphTargetInfluences=m.morphTargetInfluences
      shade.material.color.set(0x161326)
      shade.material.opacity=.31

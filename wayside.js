@@ -2,6 +2,7 @@ import * as T from 'three'
 import {vehicle} from './effects.js'
 import {gap,yaw,onMap,inside} from './wayfinding.js'
 import {trafficLanes,seedTraffic,advanceTraffic} from './traffic.js'
+import {createFlock} from './flock.js'
 
 // A small fictional fleet. Each vehicle follows its mapped lane, slows
 // before junctions and yields to riders already in front of it.
@@ -9,6 +10,9 @@ export function createWayside(scene,geo,net,habitat,height){
  const root=new T.Group()
  scene.add(root)
  const fleet=seedTraffic(geo,trafficLanes(geo,net,habitat),net)
+ // Small audio-only snapshots keep the scene graph out of the audio mixer.
+ const echo={cars:fleet.map(({id})=>({id,x:0,z:0,a:0,speed:0,visible:false})),town:false,quiet:false}
+ let soundX=Infinity,soundZ=Infinity
  for(const car of fleet){
    car.body=vehicle([0x4f6b7c,0x943626,0xd9d1c6,0x1a303b,0xadaeba][car.id%5])
    car.body.visible=false;root.add(car.body)
@@ -37,10 +41,7 @@ export function createWayside(scene,geo,net,habitat,height){
    const {position:q,rotation:r}=c.body,s=Math.sin(r.y),u=Math.cos(r.y),a=x-q.x,b=z-q.z
    return Math.abs(a*s+b*u)<2.85&&Math.abs(a*u-b*s)<1.21
  })
- const feather=new T.BufferGeometry()
- feather.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(18*7),3))
- const flock=new T.Mesh(feather,new T.MeshBasicMaterial({color:0x323540,side:T.DoubleSide}))
- flock.frustumCulled=false;root.add(flock)
+ const flock=createFlock(root,height)
  // A feathered tyre profile with two channels across the contact patch.
  const rubber=[0,38,136,218,247,122,218,255,255,218,122,247,218,136,38,0]
  const tread=new T.DataTexture(new Uint8Array(rubber.flatMap(a=>[255,255,255,a])),rubber.length,1)
@@ -72,6 +73,11 @@ export function createWayside(scene,geo,net,habitat,height){
    shadow.visible=p.airHeight<.35
    for(const {body} of stalls)body.visible=gap(p,body.position)<175
    const relocated=Math.hypot(x-bikeX,z-bikeZ)>8
+   if(Math.hypot(x-soundX,z-soundZ)>3){
+     soundX=x;soundZ=z
+     echo.town=inside(geo.village.ring,x,z)
+     echo.quiet=habitat.sanctuary(x,z,14)
+   }
    bikeX=x;bikeZ=z
    advanceTraffic(fleet,p,dt)
    for(const car of fleet){
@@ -81,24 +87,19 @@ export function createWayside(scene,geo,net,habitat,height){
      if((!body.visible||relocated)&&range<4)car.hidden=true
      if(range>limit)car.hidden=false
      body.visible=!car.hidden&&!(q===0&&car.id>1&&car.id%2)&&range<limit+(body.visible?12:0)
+     const voice=echo.cars[car.id]
+     voice.visible=body.visible
      if(body.visible){
        const angle=car.facing??a,delta=a-angle
        const turn=car.facing=angle+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*16))
        const dx=Math.sin(turn)*1.5,dz=Math.cos(turn)*1.5
+       voice.x=X;voice.z=Z;voice.a=turn;voice.speed=car.speed
        body.position.set(X,height(X,Z)+.038,Z)
        body.rotation.set(Math.atan((height(X-dx,Z-dz)-height(X+dx,Z+dz))/3),turn,0,'YXZ')
      }
      else car.facing=a
    }
-   const attr=feather.attributes.position
-   for(let i=0;i<7;i++){
-     const v=i*6,dx=(i%2?1:-1)*i*1.46,dz=1.7*i,flap=.46*Math.sin(6*time-i)
-     attr.setXYZ(v,dx,0,dz);attr.setXYZ(v+1,dx+.87,flap,dz+.24);attr.setXYZ(v+2,dx,0,dz+.24)
-     attr.setXYZ(v+3,dx,0,dz);attr.setXYZ(v+4,dx-.87,flap,dz+.24);attr.setXYZ(v+5,dx,0,dz+.24)
-   }
-   attr.needsUpdate=true;flock.visible=options.hour>5&&options.hour<19
-   flock.position.set(x+70*Math.cos(time*.094),y+30,z+70*Math.sin(time*.094))
-   flock.rotation.y=-time*.094+Math.PI
+   flock(p,time,options)
    // Bridge consecutive contacts at their actual length. Do not connect
    // the two ends of a jump or a move between map points.
    const dx=x-lastX,dy=y-lastY,dz=z-lastZ,span=Math.hypot(dx,dz)
@@ -127,5 +128,5 @@ export function createWayside(scene,geo,net,habitat,height){
    for(const item of [...geometries,...materials])item.dispose()
    map.dispose();tread.dispose();root.removeFromParent()
  }
- return {update,dispose,obstacle}
+ return {update,dispose,obstacle,echo}
 }

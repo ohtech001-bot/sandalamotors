@@ -6,6 +6,8 @@ import {greenery,plantCell} from './groves.js'
 import {customModels} from './landmarkModels.js'
 import {filmMaterial} from './fieldRoofs.js'
 import {arch,ribbedCap} from './frontage.js'
+import {contactMesh} from './courtyards.js'
+import {houseRenderer} from './buildingKit.js'
 
 // Stream one representation per cell. The staged group replaces the old one
 // in a single frame. Collision queries use the full survey regardless of LOD.
@@ -16,16 +18,30 @@ export function createHabitat(scene,data,height,crop){
  scene.add(world)
  const {leaves,wind,cards}=greenery()
  const materials=new T.MeshStandardMaterial({roughness:.74})
+ const contact=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false})
+ contact.forceSinglePass=true
  const plastic=filmMaterial()
  const canopy=new T.MeshStandardMaterial({map:leaves.map,side:leaves.side,alphaTest:leaves.alphaTest,
    roughness:.83,envMapIntensity:.59})
  canopy.onBeforeCompile=leaves.onBeforeCompile
  canopy.customProgramCacheKey=()=>'sandala-canopy-1'
- const shopFronts=new Map()
+ const shopFronts=new Map(),reserve=[]
+ const terrainClear=index.clear
+ index.awayFromShops=(x,z,r=0)=>{
+   for(const p of reserve){
+     const a=x-p.x,b=z-p.z
+     if(Math.abs(a)>p.bounds+r||Math.abs(b)>p.bounds+r)continue
+     const d=a*p.nx+b*p.nz
+     if(d<p.back-r||d>p.front+r)continue
+     if(Math.abs(b*p.nx-a*p.nz)<p.side+r)return false
+   }
+   return true
+ }
+ index.clear=(x,z,r=0)=>index.awayFromShops(x,z,r)&&terrainClear(x,z,r)
  const shapes={
    arch:arch(),
    box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),
-   cap:ribbedCap(),planter:new T.DodecahedronGeometry(.94),
+   cap:ribbedCap(),planter:cards[4],
    hoop:new T.TorusGeometry(1,.078,5,16),
    crescent:new T.TorusGeometry(1,.162,6,18,Math.PI*1.55).rotateZ(Math.PI*.73),
    rock:new T.DodecahedronGeometry(.94),olive:cards[0],pine:cards[1],bush:cards[2],stalk:cards[3]
@@ -60,6 +76,7 @@ export function createHabitat(scene,data,height,crop){
    }
  }
  const night={value:0}
+ const houses=houseRenderer(world,night)
  let modelChanged=false
  const models=customModels(world,index,height,b=>{
    const cell=find(b.x,b.z)
@@ -129,6 +146,7 @@ export function createHabitat(scene,data,height,crop){
  let loaded=0,unloaded=0
  function drop(cell,keepPool=true){
    if(!cell.group)return
+   houses?.drop(cell.group)
    cell.group.removeFromParent()
    for(const m of cell.group.children){
      if(!m.isInstancedMesh){m.geometry.dispose();continue}
@@ -146,9 +164,11 @@ export function createHabitat(scene,data,height,crop){
    const group=new T.Group()
    group.name='Cell '+cell.id
    const batch=batches(group,near,cell,quality)
-   const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality}
+   const shadows=contactMesh(height)
+   const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality,shadows,houses}
    districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
    plantCell(cell,near,ctx,season,quality)
+   shadows.finish(group,contact)
    batch.finish()
    drop(cell)
    cell.group=group;cell.lod=cell.target;cell.dirty=false
@@ -190,24 +210,33 @@ export function createHabitat(scene,data,height,crop){
      build(queue.pop(),quality,season)
      if((jump<size*.47||queue.at(-1)?.priority>104)&&performance.now()-start>2.4)break
    }
+   houses?.update(x,z,quality)
  }
  return {
    update,blocked:index.blocked,sanctuary:index.sanctuary,clearance:index.clearance,
    setShops(places){
      shopFronts.clear()
-     for(const shop of places)shopFronts.set(shop.building,shop)
+     reserve.length=0
+     for(const shop of places){
+       if(shop.building!=null)shopFronts.set(shop.building,shop)
+       const {x,z,nx,nz,width,clearance,standalone}=shop
+       const front=Math.max(0,Math.min(12,clearance??index.clearance(x,z)))
+       const side=width*.5+.5,back=standalone?-4.5:0
+       reserve.push({x,z,nx,nz,side,front,back,bounds:Math.hypot(side,Math.max(front,-back))})
+     }
      for(const cell of cells.values())if(cell.group)cell.dirty=true
      modelChanged=true
    },
-   stats:()=>({cells:world.children.length,near:[...cells.values()].filter(c=>c.lod===2).length,
+   stats:()=>({cells:loaded-unloaded,blender:houses?.stats(),near:[...cells.values()].filter(c=>c.lod===2).length,
       pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length}),
    dispose(){
+     houses?.dispose()
      models.dispose()
      for(const cell of cells.values())drop(cell,false)
      for(const items of pool.values())for(const m of items)m.dispose()
      pool.clear();pooled=0;queue.length=0
      for(const geo of Object.values(shapes))geo.dispose()
-     leaves.map.dispose();leaves.dispose();canopy.dispose();materials.dispose()
+     leaves.map.dispose();leaves.dispose();canopy.dispose();materials.dispose();contact.dispose()
      plastic.map.dispose();plastic.normalMap.dispose();plastic.dispose()
      if(facades){facades.map.dispose();facades.roughnessMap.dispose();facades.normalMap.dispose();facades.dispose()}
      world.removeFromParent()

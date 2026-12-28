@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {geo,height} from './geo.js'
 import {inside} from './wayfinding.js'
+import {planCorners,paveCorner} from './streetCorners.js'
+import {surfaceRepairs,sealAsphalt,streetAtlas,pavers,sequence,ironUV,clearUV,faceUV,lipUV} from './streetFinish.js'
 
 const {sin,cos,PI,min,max,hypot}=Math
 const roadDeck=road=>road.surface==='asphalt'
@@ -35,6 +37,9 @@ export function indexStreets(){
  const nodes=new Map(),runs=[]
  for(const road of geo.roads){
    const points=visualPath(road,geo.village),width=road.width,run=[]
+   const seed=sequence(Number(road.id.slice(1)))
+   const value=Math.round((route60(road)?196:193)+seed()*39)
+   const tone='rgb('+value+',0,0)',wear='rgb('+(value-26)+',0,0)'
    let distance=0
    for(let i=1;i<points.length;i++){
      const [x,z]=points[i-1],[a,b]=points[i]
@@ -43,9 +48,11 @@ export function indexStreets(){
      const dx=(a-x)/l,dz=(b-z)/l
      const village=roadDeck(road)&&inside(geo.village?.ring||[],(x+a)/2,(z+b)/2)
      const edge={road,x,z,a,b,l,dx,dz,distance,half:width/2,cross:0,village,
-       arrow:0,yieldAt:0,direction:0,inset:0,outset:0,
+       arrow:0,yieldAt:0,direction:0,inset:0,outset:0,tone,wear,
+       kerbs:{[-1]:{start:0,end:l},1:{start:0,end:l}},corners:[],repairs:[],
        box:{x:min(x,a),z:min(z,b),r:max(x,a),b:max(z,b)}}
      const prev=run.at(-1)
+     if(roadDeck(road)&&!road.roundabout&&l>8)edge.repairs=surfaceRepairs(edge)
      if(prev){
        // Both adjacent verges meet on the same angle bisector.
        const dot=dx*prev.dx+dz*prev.dz
@@ -97,6 +104,7 @@ export function indexStreets(){
    const edge=set.find(e=>e.l>13&&frontage(e)&&e.half>=3&&set.some(q=>q.road!==e.road&&q.x===e.a&&q.z===e.b))
    if(edge)edge.cross=edge.l-8.4
  }
+ planCorners(nodes,frontage)
  return (x,z,size)=>{
    const hits=(q,p)=>q.r>=x-p&&q.x<=x+size+p&&q.b>=z-p&&q.z<=z+size+p
    const edges=segments.filter(s=>hits(s.box,10+s.half))
@@ -119,13 +127,15 @@ function clearApproach(x,z){
  return !v||!v.circles.some(c=>hypot(x-c.x,z-c.z)<c.r+14)&&
     !v.entries.some(p=>p.surface==='asphalt'&&hypot(x-p.x,z-p.z)<17)
 }
-function junction(tile,e,x,z,slack){
+function junction(tile,e,x,z,slack,kerb=false){
  return tile.edges.some(o=>{
      if(o===e)return false
      if(o.road===e.road&&e.dx*o.dx+e.dz*o.dz>.67&&
        ((e.a===o.x&&e.b===o.z)||(e.x===o.a&&e.z===o.b)))return false
    const dx=x-o.x,dz=z-o.z
-   const f=min(o.l,max(0,dx*o.dx+dz*o.dz))
+   const d=dx*o.dx+dz*o.dz
+   if(kerb&&(d<0||d>o.l))return false
+   const f=min(o.l,max(0,d))
    return (dx-f*o.dx)**2+(dz-f*o.dz)**2<(o.half+slack)**2
  })
 }
@@ -164,15 +174,24 @@ export function roadMask(tile,resolution){
      stroke(e,.19,gravel?'#00dad6':'#00c900',offset)
    }
  }
- for(const e of edges)if(roadDeck(e.road))stroke(e,e.road.width,'#cb0000')
+ for(const e of edges)if(roadDeck(e.road))stroke(e,e.road.width,'#a20000')
  for(const e of edges)if(roadDeck(e.road)){
-   stroke(e,e.road.width-.38,'#f40000')
-   if(resolution>=320){
+   stroke(e,e.road.width-.51,e.tone)
+   for(const turn of e.corners)paveCorner(c,turn,e.tone)
+ }
+ if(resolution>=256)for(const e of edges)if(roadDeck(e.road)){
+   if(!e.road.roundabout){
      const n=!e.road.oneway&&e.half>2.8?2:1
      for(let i=0;i<n;i++)for(const side of [-1,1]){
        const offset=(n===1?0:(i-.5)*e.half)+side*.76
-       stroke(e,.51,'#e30000',offset)
+       stroke(e,.47,e.wear,offset)
      }
+   }
+   for(const {tone,points} of e.repairs){
+     c.beginPath()
+     for(const [a,b] of points)c.lineTo(a,b)
+     c.closePath();c.lineWidth=.092;c.strokeStyle='#8a0000';c.fillStyle=tone
+     c.fill();c.stroke()
    }
  }
  const texture=new T.CanvasTexture(canvas)
@@ -185,16 +204,29 @@ export function roadMask(tile,resolution){
 
 // Batches for curbs, painted markings and street furniture. Placement and
 // markings are regional interpretations, not a record of individual poles.
-function materialBatch(){
- const positions=[],colors=[],indices=[]
+function materialBatch(textured=false,paint=false){
+ const positions=[],colors=[],indices=[],uv=[]
+ function inkUV(x,z){
+   if(!paint)return clearUV
+   const u=264+Math.abs(x*311+z*129)%180,v=261+Math.abs(z*819-x*281)%95
+   return [u,v,u+308,v+149]
+ }
  function triangle(a,b,c,tint){
    const i=positions.length/3
+   if(textured){
+     const [x,y,r,s]=inkUV(a[0],a[2])
+     uv.push(x/1024,y/512,r/1024,y/512,(x+r)/2048,s/512)
+   }
    positions.push(...a,...b,...c)
    for(let j=0;j<3;j++)colors.push(tint.r,tint.g,tint.b)
    indices.push(i,i+1,i+2)
  }
- function quad(a,b,c,d,tint){
+ function quad(a,b,c,d,tint,swatch=undefined){
    const i=positions.length/3
+   if(textured){
+     const [x,y,r,s]=swatch||inkUV(a[0],a[2])
+     uv.push(x/1024,y/512,r/1024,y/512,r/1024,s/512,x/1024,s/512)
+   }
    positions.push(...a,...b,...c,...d)
    for(let j=0;j<4;j++)colors.push(tint.r,tint.g,tint.b)
    indices.push(i,i+1,i+2,i+2,i+3,i)
@@ -204,16 +236,18 @@ function materialBatch(){
    const geom=new T.BufferGeometry()
    geom.setAttribute('position',new T.Float32BufferAttribute(positions,3))
    geom.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+   if(textured)geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    geom.setIndex(indices);geom.computeVertexNormals()
    return new T.Mesh(geom,material)
  }
  return {quad,triangle,exportMesh}
 }
 const tint=h=>new T.Color(h),white=tint(0xe3dbc5),yellow=tint(0xe5ab32),kerb=tint(0xb1a28f)
-const red=tint(0xb74236),pale=tint(0xbdae9c),cream=tint(0xddd6c8),gutter=tint(0x494745)
+const red=tint(0xb74236),pale=tint(0xbdae9c),cream=tint(0xddd6c8),gutter=tint(0x696055)
 const steel=tint(0x57595d),metal=tint(0x889099),shell=tint(0x40434b),signal=tint(0xffd592)
 const post=tint(0xb6ab96),rubber=tint(0x372e26)
 const blue=tint(0x154c9d),ink=tint(0x29272a),drain=tint(0x49444a)
+const walk=tint(0xc5bbae),lip=tint(0x837d75),lid=tint(0xf5f1eb),pitch=tint(0x474442)
 
 function beam(batch,a,b,r,tone,n=6){
  const direction=new T.Vector3().subVectors(new T.Vector3(...b),new T.Vector3(...a)).normalize()
@@ -231,8 +265,9 @@ function beam(batch,a,b,r,tone,n=6){
 }
 
 export function streetMaterials(){
- const body=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
- const marking=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+ const map=streetAtlas()
+ const body=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide})
+ const marking=new T.MeshLambertMaterial({map,alphaTest:.47,vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
  const glow=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const pool=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0xffc989})
  const canvas=document.createElement('canvas')
@@ -245,11 +280,28 @@ export function streetMaterials(){
    glow.visible=pool.visible=brightness>.012
    glow.opacity=brightness
    pool.opacity=brightness*.48
- },dispose(){body.dispose();marking.dispose();glow.dispose();pool.map.dispose();pool.dispose()}}
+ },dispose(){map.dispose();body.dispose();marking.dispose();glow.dispose();pool.map.dispose();pool.dispose()}}
 }
-export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:number)=>boolean} */(()=>true)){
- const body=materialBatch(),paint=materialBatch(),lenses=materialBatch()
+export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:number)=>boolean} */(()=>true),close=true){
+ const body=materialBatch(true),paint=materialBatch(true,true),lenses=materialBatch()
  const pools=[],uv=[],indices=[]
+ // A single continuous cross section for runs and radiused corners. Lower
+ // both faces of the kerb at a crossing and slope the walk up to the rear.
+ function slab(start,end,colour,i){
+   const a=start(0),b=end(0),c=end(.163),d=start(.163)
+   const p=start(1.22,.109),q=end(1.22,.109)
+   body.quad(a,b,c,d,colour,faceUV)
+   body.quad(a,b,end(0,-.026),start(0,-.026),colour,faceUV)
+   body.quad(d,c,q,p,walk,pavers(i))
+   body.quad(p,q,end(1.22,-.035),start(1.22,-.035),kerb)
+   if(close)paint.quad(start(-.25,.008),end(-.25,.008),end(0,.008),start(0,.008),lip,lipUV)
+ }
+ function section(at,y){
+   return (out,h=y)=>{
+     const [x,z]=at(out)
+     return [x,height(x,z)+h,z]
+   }
+ }
  // Drape the glow against the same height function as the roadway.
  function lightPatch(x,z,beam){
    const start=pools.length/3
@@ -282,6 +334,16 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
       return [x,height(x,z)+h,z]
    }
    const strip=(t,u,a,b,h=.011)=>[corner(t,a,h),corner(u,a,h),corner(u,b,h),corner(t,b,h)]
+   if(close&&!road.roundabout&&l>8)sealAsphalt(e,tile,paint,height,{pitch,gutter})
+   for(const {at,steps} of e.corners){
+     const [x,z]=at(.5)
+     if(!tile.within(x,z))continue
+     let a=section(d=>at(0,d),.116)
+     for(let j=1;j<=steps;j++){
+       const b=section(d=>at(j/steps,d),.116)
+       slab(a,b,j%3?kerb:pale,j);a=b
+     }
+   }
    if(e.arrow){
      const m=e.arrow,[x,z]=pos(e,m,0)
      if(tile.within(x,z)&&!junction(tile,e,x,z,.38)){
@@ -329,16 +391,24 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
         }
      }
    }
-   if(urban){
+   if(urban&&close){
+     const rnd=sequence(e.x*2371+e.z*712)
+     // Covers follow the service run, with varied position and spacing.
+     for(let t=5+rnd()*19;t<l-2;t+=23+19*rnd()){
+       const d=(rnd()-.5)*half,[x,z]=pos(e,t,d)
+       if(!tile.within(x,z)||junction(tile,e,x,z,.8)||e.cross&&Math.abs(t-e.cross)<2)continue
+       const r=.346+.066*rnd()
+       paint.quad(...strip(t-r,t+r,d-r,d+r,.014),lid,ironUV)
+     }
      for(let t=13.5-distance%27;t<l-.8;t+=27){
        if(t<.4)continue
        const side=Math.floor((distance+t)/27)%2?1:-1
        const d=side*(half-.53),[x,z]=pos(e,t,d)
        if(!tile.within(x,z)||junction(tile,e,x,z,.83)||e.cross&&Math.abs(t-e.cross)<2.2)continue
-       paint.quad(...strip(t,t+.69,d-.213,d+.213,.009),drain)
+       paint.quad(...strip(t,t+.69,d-.213,d+.213,.009),drain,clearUV)
        for(let k=0;k<8;k++){
          const j=t+.046+k*.079
-         paint.quad(...strip(j,j+.051,d-.174,d+.174,.013),ink)
+         paint.quad(...strip(j,j+.051,d-.174,d+.174,.013),ink,clearUV)
        }
      }
    }
@@ -347,7 +417,7 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    if(road.roundabout)continue
    const spine=highway||road.kind==='tertiary'
    if(!spine&&!urban)continue
-   const n=Math.ceil(l/(e.cross?1.07:1.83))
+   const n=spine?Math.ceil(l/(e.cross?1.07:1.83)):0
    for(let i=0;i<n;i++){
       const t=i*l/n,u=i+1===n?l:(i+1)*l/n,m=(t+u)*.5
       const [x,z]=pos(e,m,0)
@@ -359,28 +429,54 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
          if(start+mark>t)paint.quad(...strip(t,min(u,start+mark),-.055,.055),white)
          if(start+cycle<u)paint.quad(...strip(start+cycle,u,-.055,.055),white)
       }
-      for(const s of [-1,1]){
+      if(!urban)for(const s of [-1,1]){
         const [a,b]=pos(e,m,half*s)
         if(junction(tile,e,a,b,.8))continue
-        if(!urban){
-          if(road.oneway&&s>0)continue
-          paint.quad(...strip(t,u,(half-inset-.061)*s,(half-inset+.061)*s),yellow)
-          continue
-        }
-        if(!tile.clear(a,b))continue
-        const heightAt=f=>e.cross?.015+.096*min(1,max(0,(Math.abs(f-e.cross)-1.12)/.91)):.111
-        const toe=half*s,back=(half+.163)*s
-        const up=heightAt(t),next=heightAt(u)
-        const A=corner(t,toe,up),B=corner(u,toe,next),C=corner(u,back,next),D=corner(t,back,up)
-        const crossing=e.cross&&Math.abs(m-e.cross)<4.06
-        const colour=crossing?(i%2?red:cream):i%3?kerb:pale
-        body.quad(A,B,C,D,colour)
-        body.quad(A,B,corner(u,toe,-.031),corner(t,toe,-.031),colour)
-        body.quad(C,D,corner(t,back,-.031),corner(u,back,-.031),kerb)
-        if(!crossing)paint.quad(...strip(t,u,toe-.074*s,toe,.008),gutter)
+        if(road.oneway&&s>0)continue
+        paint.quad(...strip(t,u,(half-inset-.061)*s,(half-inset+.061)*s),yellow)
       }
    }
    if(!urban)continue
+   for(const s of [-1,1]){
+     const {start,end}=e.kerbs[s],cross=e.cross
+     const cuts=[start]
+     if(cross)for(const d of [-2.12,-1.15,1.15,2.12]){
+       if(cross+d>start+.21&&cross+d<end-.21)cuts.push(cross+d)
+     }
+     // Residential driveway skirts are cosmetic. Their placement is seeded
+     // independently on opposite sides and leaves the crossing clear.
+     const skirts=[]
+     if(close&&road.kind==='residential'){
+       const random=sequence(e.x*1319+e.z*533+s*45741)
+       for(let p=start+6+random()*11;p<end-4;p+=18+random()*12){
+         if(cross&&Math.abs(p-cross)<7)continue
+         skirts.push(p)
+         cuts.push(p-2.23,p-1.51,p+1.51,p+2.23)
+       }
+       cuts.sort((a,b)=>a-b)
+     }
+     cuts.push(end)
+     let block=Math.floor(distance)
+     const at=t=>{
+       let y=cross?.014+.102*min(1,max(0,(Math.abs(t-cross)-1.15)/.97)):.116
+       for(const d of skirts)y=min(y,.029+.087*max(0,(Math.abs(t-d)-1.51)/.72))
+       return section(d=>verge(e,t,s*(half+d)),y)
+     }
+     for(let j=1;j<cuts.length;j++){
+       const from=cuts[j-1],to=cuts[j],count=Math.max(1,Math.round((to-from)/(close||cross?1.19:2.67)))
+       let t=from
+       for(let i=1;i<=count;i++,block++){
+         const u=i===count?to:from+(to-from)*i/count,m=(t+u)*.5
+         const [x,z]=pos(e,m,s*half)
+         if(tile.within(x,z)&&!junction(tile,e,x,z,.15,true)){
+           const crossing=cross&&Math.abs(m-cross)<4.06
+           const colour=crossing?(block%2?red:cream):block%3?kerb:pale
+           slab(at(t),at(u),colour,block)
+         }
+         t=u
+       }
+     }
+   }
    const spacing=road.kind==='residential'?36:31
    for(let t=11-distance%spacing;t<l;t+=spacing){
       if(t<0)continue

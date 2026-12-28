@@ -8,7 +8,12 @@ const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,
 page.setDefaultTimeout(45000)
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
+page.on('console',m=>{
+ // CDP's touch session can report online while Chrome is in offline mode.
+ // Permit only the optional forecast to fail, never a bundled asset.
+ if(m.location().url.startsWith('https://api.open-meteo.com/')&&m.text().includes('ERR_INTERNET_DISCONNECTED'))return
+ if(m.type()==='error')errors.push(m.text().slice(0,160))
+})
 const cdp=await page.context().newCDPSession(page)
 const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
 const tap=k=>page.locator('[data-a="'+k+'"]:visible').first().tap()

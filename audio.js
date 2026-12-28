@@ -1,4 +1,5 @@
 import engineURL from './music-5s-bb1afbd80acd.wav?url'
+import {districtAudio} from './districtAudio.js'
 
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
@@ -115,12 +116,25 @@ export function createAudio(){
    }).catch(err=>console.warn('Audio decode',err))
  }
  let lastStep=-1,doorOpen=false
+ let environment,pending
+ function district(rider,echo,options,helmet){
+   if(ctx)pending={rider,echo,options,helmet}
+ }
  function update(p,mode){
    if(!ctx)return
    const time=ctx.currentTime
+   // Only the current exploration frame may keep its soundscape open.
+   // The same audio context is reused for menus, the showroom and races.
+   const local=mode==='ride'&&pending?.rider===p&&pending
+   pending=null
+   if(local&&!muted&&volume>0&&effectLevel>0){
+     environment??=districtAudio(ctx,bus,noise)
+     environment.update(p,local.echo,local.options,local.helmet)
+   }else environment?.pause()
    const entry=mode&&p.entry
    const phase=entry?(entry.reverse?6-entry.elapsed:entry.elapsed):0
-   const step=phase>2.43?Math.floor((phase-2.43)*2.8):-1
+   const onFoot=local&&local.options.walking
+   const step=onFoot?Math.floor(p.walkDistance/.73):phase>2.43?Math.floor((phase-2.43)*2.8):-1
    if(step>=0&&step!==lastStep){
      oneShot('sine',136,52,.138,.146)
      oneShot('noise',0,0,.077,.037)
@@ -130,11 +144,12 @@ export function createAudio(){
      oneShot('sine',164,93,.28,.034)
    }
    lastStep=step;doorOpen=phase>4.55
-   const ride=mode==='ride'||mode==='race',fall=ride&&p.fall>0,running=ride&&!fall
+   const ride=mode==='ride'||mode==='race',fall=ride&&p.fall>0,running=ride&&!fall&&!onFoot
    const v=running?Math.abs(p.v):0,t=Math.min(1,v/55),rpm=running?(p.rpm??1200):1200,r=unit(rpm/12000)
    const electric=p.electric??p.spec?.electric
    const combustion=running&&!electric
-   const water=p.weather==='rain'||p.weather==='wet'||p.weather==='storm'
+   const weather=local?local.options.weather:p.weather
+   const water=weather==='rain'||weather==='wet'||weather==='storm'
    const wet=water||p.surface==='wet',sand=p.surface==='sand'
    const loose=sand||p.surface==='dirt'||p.dirt
    const ground=running&&!(p.airHeight>.015)
@@ -172,7 +187,7 @@ export function createAudio(){
    set(motor.level,!running?0:rotation*(electric?.017+.042*load+.024*brake:.002+.005*t),.045)
    set(wind.filter.frequency,210+470*t)
    set(wind.level,.22*t*t+(running&&p.weather==='snow'?.056+.018*Math.sin(time*1.3):0))
-   set(rain.level,running&&water?.049+.022*t:0,.22)
+   set(rain.level,(running||onFoot)&&water?.049+.022*t:0,.22)
    set(hiss.level,running&&p.boost?.085:0)
    set(road.filter.frequency,(sand?105:loose?172:wet?540:228)+130*t)
    set(road.level,ground?(sand?.34:loose?.25:wet?.11:.068)*unit(v/14):0)
@@ -196,8 +211,11 @@ export function createAudio(){
    if(mode==='hospital'&&time>beepAt){oneShot('sine',950,950,.11,.1);beepAt=time+.92}
    lastFall=fall;lastBoost=p.boost;lastShift=combustion?p.gear:0
  }
- return {unlock,update,event,
-   volume(v){volume=unit(v);if(master&&!muted)set(master.gain,volume)},
+ let onLevel
+ return {unlock,update,event,district,
+   get context(){return ctx},
+   observeVolume(fn){onLevel=fn;fn({volume,muted});return ()=>{onLevel=null}},
+   volume(v){volume=unit(v);if(master&&!muted)set(master.gain,volume);onLevel?.({volume,muted})},
    mix(eng,fx){
      engineLevel=unit(eng);effectLevel=unit(fx)
      if(engine)set(engine.gain,engineLevel)
@@ -264,6 +282,11 @@ export function createAudio(){
      vol.gain.setTargetAtTime(0,ctx.currentTime+3.25/pitch,.11)
      return ()=>set(vol.gain,0,.03)
    },
-   mute(paused){muted=!!paused;if(master)set(master.gain,muted?0:volume,.03)}
+   mute(paused){
+     muted=!!paused
+     onLevel?.({volume,muted})
+     if(muted){pending=null;environment?.pause()}
+     if(master)set(master.gain,muted?0:volume,.03)
+   }
  }
 }

@@ -50,7 +50,23 @@ The included Sandala-World.blend is a metric inspection scene for the current ge
 blender --background --factory-startup --python-exit-code 1 --python tools/geodata/scene.py
 ```
 
-This command writes Sandala-World.blend. Save any manual Blender experiments under another name first. Scene X is east, Y is north, and Z is up. Source IDs are attached to road corridors and extruded footprint objects. The layers show terrain, road widths, building volumes, land-use edges and public anchors. The detailed facades, trees, weather and real-time materials are generated separately by the browser. Rebuilding the game does not read back from Blender.
+This command writes Sandala-World.blend. Save any manual Blender experiments under another name first. Scene X is east, Y is north, and Z is up. Source IDs are attached to road corridors and extruded footprint objects. The layers show terrain, road widths, building volumes, land-use edges and public anchors.
+
+### Detailed houses
+
+The editable `Sandala-Houses.blend` scene contains 524 buildings. Use the full source checkout to regenerate it. The following commands overwrite the generated scene, linked glTF library and layout. Preserve manual edits separately.
+
+```sh
+node tools/plan_houses.mjs
+blender --background --factory-startup --python-exit-code 1 --python tools/build_houses.py
+blender --background --factory-startup Sandala-Houses.blend --python-exit-code 1 --python tools/check_houses.py
+npm run test:buildings
+npm run build
+```
+
+The survey reuses the terrain and street-facing wall calculations in `architecture.js`. Edit prototypes in the Blender generator scripts. The exporter packs six terrain-independent masonry images, computes vertex occlusion and exports prototype meshes once into `assets/masonry/houses.glb`. Each linked instance keeps the survey ID, side, floor and bay in its name. `layout.json` indexes these parts in floor-major order, with ~ for a double-width continuation and . reserved for a ground-floor storefront. A browser build loads the two exports from disk, so changing a native file alone has no effect on the game. The browser also renders roof equipment, public landmarks, farm structures, gardens and shops separately.
+
+The glass reflection uses a pre-rendered panorama of a single street in the game. Run `node tools/bake_glazing.mjs` after major changes to regenerate the image with Chrome. Its orientation follows the viewer. The reflection does not track traffic or individual buildings facing a window.
 
 Only trusted developers edit files. There is no player-accessible editor. Keep `region.json`, `edits.json` and any licensed model changes under version control and review differences in `report.json` before release. The compiler never rewrites these edit files.
 

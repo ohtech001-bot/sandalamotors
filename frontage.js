@@ -1,6 +1,30 @@
 import * as T from 'three'
 import {contains} from './habitatIndex.js'
 
+// A covered porch or loggia occupies part of a surveyed building, including
+// on streets where there isn't space for an overhanging balcony. Build its
+// returns once across all bays in the opening and shade the deep corners.
+export function recess(shell,px,pz,u,y,width,h,depth,style,tone){
+ const {xyz,rgb,uv,faces}=shell
+ const edge=u-width*.5,end=u+width*.5
+ function corner(a,b,d,k){
+   xyz.push(px(a,-d),y+b,pz(a,-d))
+   uv.push((7.02+.96*((a-edge)/width*.68+d/depth*.32))/8,1-(style+.98-.96*(b/h*.75+d/depth*.25))/8)
+   const light=tone*k*(d?.41:1)
+   rgb.push(light,light,light)
+ }
+ function strip(a,b,c,e,k){
+   const n=xyz.length/3
+   corner(a,b,0,k);corner(c,e,0,k)
+   corner(c,e,depth,k);corner(a,b,depth,k)
+   faces.push(n,n+1,n+2,n,n+2,n+3)
+ }
+ strip(edge,0,edge,h,.83)
+ strip(end,h,end,0,.76)
+ strip(edge,h,end,h,.51)
+ strip(end,0,edge,0,.69)
+}
+
 // Model the reveals in the same cell mesh as the wall. A UV rectangle on
 // the existing atlas supplies the inset glazing. The stone jambs use the
 // plain masonry tile so the glass mask never lights them up at night.

@@ -2,7 +2,8 @@ import * as T from 'three'
 import {contains,generator} from './habitatIndex.js'
 
 import {greenhouse} from './fieldRoofs.js'
-import {opening,balconyRail,terrace} from './frontage.js'
+import {opening,balconyRail,terrace,recess} from './frontage.js'
+import {garden} from './courtyards.js'
 
 // Each streamed cell has one stone-and-glass shell mesh and a few batched
 // trim meshes. The same survey ring drives its entire facade and foundation.
@@ -10,6 +11,7 @@ export function districts(group,buildings,near,ctx){
  const {facades,height,index,batch}=ctx
  const xyz=[],uv=[],rgb=[],faces=[]
  const shell={xyz,uv,rgb,faces}
+ const contact=ctx.shadows
  const quality=ctx.quality??1
  const film={pos:[],uv:[],colors:[],faces:[]}
  const cream=0xf0e4cf,iron=0x3d4146,green=0x117456
@@ -44,28 +46,42 @@ export function districts(group,buildings,near,ctx){
        score:Math.min(length,16)*.63-clear+(facesStreet?5:0)}
    })
    const front=sides.reduce((a,b)=>a.score>b.score?a:b)
-   const base=Math.max(...sides.map(s=>Math.max(...s.edge)))+.05
+   const high=Math.max(...sides.map(s=>Math.max(...s.edge)))+.05
    const h=b.fieldRoof&&shed?3.58:Math.max(2,b.height||(mosque?9.9:6.8))
    const floors=mosque?2:shed?1:Math.max(1,Math.min(7,b.levels||Math.round(h/3.32)))
    const parapet=mosque?.22:Math.min(h*.08,.46),step=(h-parapet)/floors
-   const style=mosque?0:publicHall?1:shed?2:pick([0,0,1,1,1,2,3,3,4,5,6,7])
+   const style=mosque?0:publicHall?1:shed?2:pick([0,1,1,3,3,3,3,4,5,5,5,7])
    const trim=publicHall?0x65949b:pick([cream,0xe4d4c7,0xdcd9d0,0xbcaa95,0xf9f0df])
-   const tone=.82+rng()*.16
+   const tone=.89+rng()*.19
    const glazing=mosque?4:publicHall?2:pick([0,0,1,1,2,2,2,3,4])
    const wood=pick([0x593c2d,0x83533a,0x855c44,0x674230])
    const rail=pick([0x454842,0x404042,0x283437,0x483b32])
    const variant=Math.floor(rng()*6)
    const cladding=pick([0,1,2,7])
    const landing=contains(ring,b.x,b.z)
+   const door=home&&!shop&&front.bays>=4&&variant>1?
+     (variant%2?1:front.bays-2):Math.floor((front.bays-1)/2)
+   // Set the dwelling's ground floor a step above the street entrance.
+   // A steep uphill back garden needn't leave the front door suspended.
+   const base=home&&!shop?Math.min(high,Math.max(front.edge[door],front.edge[door+1])+.29):high
+   // Blender uses the same surveyed rings, finished-floor levels and facade
+   // directions as collision and navigation. Skip protected custom models.
+   if(ctx.record){
+     if((home||publicHall)&&!b.custom)ctx.record({id:b.id,ring,base,h,step,floors,variant,door,publicHall,
+       front:sides.indexOf(front),sides:sides.map(s=>({...s,store:!!shop&&Math.hypot(s.mx-shop.x,s.mz-shop.z)<.1}))})
+     continue
+   }
    for(const s of sides){
      const {x,z,dx,dz,length,bays,size,edge,mx,mz}=s
      const main=s===front,angle=Math.atan2(-dz,dx)
      const display=shop&&Math.hypot(mx-shop.x,mz-shop.z)<.1
+     const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display)
      const detailed=near&&(mosque||(publicHall&&quality>0)||(s.facesStreet&&s.clear<(quality===0?5:12))||(main&&s.clear<8))
      const px=(u,d)=>mx+dx*u+dz*d,pz=(u,d)=>mz+dz*u-dx*d
      const at=(u,d)=>height(px(u,d),pz(u,d))-base
      const solid=(color,u,y,d,w,H,D)=>add('box',color,px(u,d),base+y,pz(u,d),w,H,D,angle)
-     const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&!index.occupied(px(u,d),pz(u,d),.45,b)
+     const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&
+       index.awayFromShops(px(u,d),pz(u,d),.45)&&!index.occupied(px(u,d),pz(u,d),.45,b)
      function bay(j,low,high,tile,tint=1,portion=1,finish=style){
        const a=xyz.length/3
        const x1=x+dx*j*size,z1=z+dz*j*size,x2=x1+dx*size,z2=z1+dz*size
@@ -77,31 +93,81 @@ export function districts(group,buildings,near,ctx){
        uv.push(u,t,u,v,u+.122,v,u+.122,t)
        faces.push(a,a+1,a+2,a,a+2,a+3)
      }
-     const portal=Math.floor((bays-1)/2)
+     const portal=main?door:Math.floor((bays-1)/2)
      const entry=(portal+.5)*size-length/2
      const free=main&&!display&&length>3.1&&room(entry,1.3)&&room(entry+size*.35,1.3)&&room(entry-size*.35,1.3)
      const terraceWidth=Math.min(length-.47,size*(bays>3?2.5:1.68))
-     const balcony=main&&!display&&home&&floors>1&&length>5&&
+     const residence=home&&main&&!shop&&detailed&&bays>1&&size>2.45&&step>2.6
+     const inset=.91+(variant%3)*.16
+     const canInset=j=>[.085,.5,.915].every(k=>{
+       const u=(j+k)*size-length/2
+       return contains(ring,px(u,-inset-.29),pz(u,-inset-.29))
+     })
+     const porch=residence&&canInset(portal)
+     const other=portal+(portal<(bays-1)/2?1:-1)
+     const gallery=porch&&floors>1&&(!free||variant!==1)
+     const wide=gallery&&bays>=3&&variant!==0&&canInset(other)
+     const center=wide?(portal+other+1)*size*.5-length*.5:entry
+     const span=wide?size*2:size
+     const garage=porch&&bays>2&&variant!==3&&s.clear<1.78?(portal>=bays/2?0:bays-1):-1
+     const balcony=main&&!display&&home&&floors>1&&!gallery&&length>5&&
        [-.5,0,.5].every(u=>room(u*terraceWidth,1.37))&&s.clear<17
      const entrance=main&&!display&&size>2.15
+     if(detailed&&!display&&length>1.9)contact.strip(px,pz,-length/2,length/2,0,main?1.24:.87)
      for(let j=0;j<bays;j++){
        const u=(j+.5)*size-length/2
        const lo=Math.min(edge[j],edge[j+1])-base-.32
-       bay(j,lo,0,7,.69,Math.min(1,-lo/step))
+       if(lo<0)bay(j,lo,0,7,.69,Math.min(1,-lo/step))
        for(let f=0;f<floors;f++){
          const y=f*step
-         const shades=!publicHall&&!mosque&&!shed&&glazing!==4&&(j+3*f+style)%5===0
+         if(built&&!(display&&f===0))continue
+         const recessed=(!f&&porch&&j===portal)||(gallery&&f>0&&(j===portal||wide&&j===other))
+         const shades=home&&glazing!==4&&(j+3*f+style)%5===0
          const hidden=display&&f===0&&Math.abs(u)<(shop.width+size)*.5
-         const tile=size<1.94||hidden?7:entrance&&j===portal&&f===0?6:
-           balcony&&j===portal&&f>0?5:shed&&j%4!==0?7:shades?1:glazing
-         const finish=home&&((variant<3&&!f)||(variant===3&&j===portal)||(variant===4&&j===0))?cladding:style
+         const service=home&&!display&&bays>=3&&(j+variant*3)%5===2
+         const tile=size<1.94||hidden||!f&&j===garage?7:entrance&&j===portal&&f===0?6:
+           (balcony||gallery)&&j===portal&&f>0?5:recessed?2:shed&&j%4!==0?7:
+           service&&f===0?7:service&&f>0?3:shades?1:glazing
+         const finish=home&&((variant<2&&!f)||(variant===3&&j===portal)||(variant===4&&j===0)||service)?cladding:style
          const lighting=balcony&&f<floors-1&&Math.abs(u)<3.5?.72:1
          const depth=tile===6?.34:tile===5?.26:mosque?.255:tile===1?.09:.142
-         if(detailed&&tile!==7&&(quality>0||f<2||mosque)){
+         if(recessed){
+           const x1=x+dx*j*size-dz*inset,z1=z+dz*j*size+dx*inset
+           opening(shell,x1,z1,dx,dz,size,base+y,step,tile,style,tone*.47,.13)
+           if(j===portal){
+             const c=f>0?center:entry,w=f>0?span:size
+             recess(shell,px,pz,c,base+y,w,step,inset,finish,tone)
+             for(const k of [-1,1]){
+               const a=c+k*(w/2-.113)
+               solid(trim,a,y+step/2,.012,.252,step,.288)
+               solid(cream,a,y+.16,.036,.296,.306,.329)
+             }
+             solid(trim,c,y+step-.158,.012,w,.32,.298)
+             solid(wood,c,y+step-.339,-.109,w,.072,.19)
+             if(variant%3===0){
+               add('arch',trim,px(c,.042),base+y+step-.83,pz(c,.042),(w-.48)*.49,.54,.21,angle)
+             }else if(wide&&f>0&&variant===2)solid(trim,c,y+step*.5,.018,.226,step,.242)
+             if(!f){
+               solid(0xaa9988,c,.017,-inset/2,w-.35,.125,inset+.23)
+               solid(wood,c,step-.431,-inset*.68,w-.32,.078,.069)
+               solid(rail,c+w*.343,1.6,-.128,.141,.44,.142)
+               solid(0xf8dfb4,c+w*.343,1.62,-.043,.119,.29,.05)
+             }
+           }
+           continue
+         }else if(detailed&&tile!==7&&(quality>0||f<2||mosque)){
            opening(shell,x+dx*j*size,z+dz*j*size,dx,dz,size,base+y,step,tile,finish,tone*lighting,depth)
          }else bay(j,y,y+step,tile,lighting,1,finish)
          if(!near)continue
          if(hidden)continue
+         if(!f&&j===garage){
+           const w=size-.41,top=step*.79,bottom=Math.min(at(u,.15),0)-.12,H=top-bottom
+           solid(rail,u,(top+bottom)/2,.045,w,H,.112)
+           const n=quality?11:6
+           for(let i=0;i<n;i++)solid(variant%2?wood:0x69655e,u,bottom+(i+.5)*H/n,.115,w-.15,H/n*.82,.058)
+           solid(trim,u,top+.062,.102,w+.27,.145,.386)
+           for(const k of [-1,1])solid(trim,u+k*w*.5,(top+bottom)/2,.111,.141,H,.237)
+         }
          if(tile<5&&(main||mosque||publicHall||detailed)){
            solid(cream,u,y+.265*step,.057,size*(tile===2?.77:.60),.079,.21)
            if(tile===1&&!publicHall&&!mosque){
@@ -117,7 +183,7 @@ export function districts(group,buildings,near,ctx){
            }
          }
          if(!f&&mosque&&size>2.3)solid(cream,u-size*.47,h*.49,.085,.207,h,.19)
-         if(main&&size>2.25&&!shed&&!mosque&&!publicHall&&f>0&&j===bays-1&&bays>1){
+         if(main&&size>2.25&&home&&f===1&&j===bays-1&&bays>1&&quality>0){
            const k=u+.24*size,h=y+.19*step
            solid(0xd9d7ca,k,h,.202,.84,.49,.395)
            solid(iron,k+.071,h,.409,.411,.391,.031)
@@ -126,7 +192,7 @@ export function districts(group,buildings,near,ctx){
            solid(trim,k-.35,y+.07*step,.08,.039,.16*step,.046)
          }
        }
-       bay(j,h-parapet,h,7,.97,parapet/step)
+       if(!built)bay(j,h-parapet,h,7,.97,parapet/step)
      }
      if(!near||length<1.25)continue
      const parapetHeight=home?.225+(variant%3)*.091:.06
@@ -168,54 +234,50 @@ export function districts(group,buildings,near,ctx){
        const w=Math.min(size*.9,2.49)
        const count=Math.max(1,Math.min(5,Math.ceil((.14-at(entry,1.1))/.16)))
        for(let i=0;i<count;i++){
-         const d=.33+(i+.5)*.94/count,y=.12-i*.16
+         const d=(i+.5)*1.24/count,y=.085-i*.16
          const bottom=Math.min(y-.17,at(entry-w/2,d)-.16,at(entry+w/2,d)-.16)
-         solid(cream,entry,(bottom+y)/2,d,w,y-bottom,.96/count+.008)
+         solid(cream,entry,(bottom+y)/2,d,w,y-bottom,1.24/count+.008)
        }
-       solid(trim,entry,.91*step,.51,w+.51,.19,1.12)
-       if(home&&detailed){
-         solid(wood,entry,.87*step,.914,w+.33,.1,.19)
-         for(let k=-2;k<=2;k++)solid(wood,entry+k*w*.22,.86*step,.49,.075,.11,1.12)
-         solid(rail,entry+w*.367,.46*step,.117,.216,.39,.166)
-         solid(0xe1bb71,entry+w*.367,.46*step,.21,.147,.264,.07)
-       }
-       for(const k of [-1,1])solid(cream,entry+k*w*.456,.46*step,.19,.168,.926*step,.408)
-       if(home&&s.clear>2.54&&s.clear<16&&length>8){
-         // A low garden wall and inset metal gates keep doorways legible.
-         // Skip the courtyard entirely when it would overlap a neighbour.
-         const d=Math.min(4,s.clear-.69),end=Math.min(length*.452,6.5)
-         if(Array.from({length:Math.ceil(end*2)+1},(_,j)=>(2*j/Math.ceil(end*2)-1)*end)
-           .every(t=>room(t,d)&&room(t,d*.58)&&index.clearance(px(t,d),pz(t,d))>.98)){
-           const lip=.89+Math.max(at(-end,d),at(end,d))
-           for(const k of [-1,1]){
-             const u=(1.15+end)*.5*k,width=end-1.15
-             const bottom=Math.min(at(k*end,d),at(k*1.15,d))-.22
-             solid(variant%2?0xc2b09c:0xcebb9e,u,(lip+bottom)*.5,d,width,lip-bottom,.23)
-             solid(cream,u,lip,d,width+.06,.092,.33)
-             solid(trim,k*1.17,lip-.51,d,.29,1.97,.36)
-             solid(trim,k*end,lip-.54,d,.287,1.59,.32)
-             solid(cream,k*1.17,lip+.49,d,.355,.09,.415)
-             solid(rail,k*1.17,lip+.603,d,.18,.158,.188)
-             solid(rail,u,lip+.239,d,width,.043,.055)
-             solid(rail,u,lip+.118,d,width,.043,.055)
-           }
-           solid(rail,0,lip-.26,d,2.23,1.14,.064)
-           if(variant%2)for(let j=-4;j<=4;j++)solid(wood,j*.21,lip-.23,d+.04,.162,1.001,.058)
-           else for(let j=0;j<7;j++)solid(0x746a62,0,lip-.69+j*.145,d+.04,1.947,.111,.06)
-           solid(rail,0,lip-.26,d+.093,.073,1.15,.052)
-           solid(0xba9766,.118,lip-.21,d+.12,.034,.263,.059)
+       if(!porch&&!built){
+         solid(trim,entry,.91*step,.51,w+.51,.19,1.12)
+         if(home&&detailed){
+           solid(wood,entry,.87*step,.914,w+.33,.1,.19)
+           for(let k=-2;k<=2;k++)solid(wood,entry+k*w*.22,.86*step,.49,.075,.11,1.12)
+           solid(rail,entry+w*.367,.46*step,.117,.216,.39,.166)
+           solid(0xe1bb71,entry+w*.367,.46*step,.21,.147,.264,.07)
          }
+         for(const k of [-1,1])solid(cream,entry+k*w*.456,.46*step,.19,.168,.926*step,.408)
+       }
+       if(home&&!shop&&garage<0&&s.clear>.51&&s.clear<16&&length>6.7){
+         garden({shell,length,entry,room,at,px,pz,solid,trim,wood,rail,variant,add,index,base,angle,contact,quality})
        }
      }
      for(let f=1;f<floors;f++){
        const y=f*step
-       if(!display||base+y>height(mx,mz)+3.36)solid(trim,0,y,.045,length+.08,.154,.19)
+       if((!home||variant%3!==1)&&(!display||base+y>height(mx,mz)+3.36))solid(trim,0,y,.045,length+.08,.154,.19)
+       if(built)continue
+       if(gallery){
+         const shift=(color,u,y,d,w,h,t)=>solid(color,u+center,y,d-inset,w,h,t)
+         balconyRail(shift,span-.36,y,inset+.104,variant%3,rail,trim)
+         if(variant>1&&f===floors-1){
+           const shade=[0x426961,0xbb8350,0x49675e,0xa77d52,0x95523d,0xc9a878][variant]
+           const top=y+step-.342
+           add('box',shade,px(center,.27),base+top,pz(center,.27),span-.23,.074,.92,angle,-.33)
+           solid(shade,center,top-.216,.69,span-.23,.16,.072)
+           solid(cream,center,top-.28,.73,span-.23,.025,.018)
+         }
+         if(f===1||(f+variant)%3){
+           const u=center+span*((variant+f)%2?.227:-.227)
+           solid(0x94523a,u,y+.986,.109,1.03,.247,.356)
+           add('planter',variant%2?0xffffff:0xffce85,px(u,.255),base+y+.749,pz(u,.255),1.46,.87,.39,angle)
+         }
+         continue
+       }
        if(!balcony)continue
        const w=terraceWidth
        balconyRail(solid,w,y,1.31,variant%3,rail,trim)
        solid(0x99563e,w*.32,y+.235,.86,.82,.23,.31)
-       for(const k of [-1,0,1])add('planter',k===0?0x608344:0x3e6439,px(w*.32+k*.248,.86),
-          base+y+.498,pz(w*.32+k*.248,.86),.237,k===0?.345:.22,.221,angle)
+       add('planter',0xf2ebba,px(w*.32,.975),base+y+.181,pz(w*.32,.975),1.27,.64,.47,angle)
      }
    }
    const start=xyz.length/3

@@ -19,7 +19,7 @@ const mime={
   '.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
   '.webmanifest':'application/manifest+json','.json':'application/json',
   '.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp',
-  '.woff':'font/woff','.woff2':'font/woff2','.wav':'audio/wav','.glb':'model/gltf-binary'
+  '.woff':'font/woff','.woff2':'font/woff2','.wav':'audio/wav','.mp3':'audio/mpeg','.glb':'model/gltf-binary'
 }
 const mount='/subfolder/'
 const server=createServer((req,res)=>{

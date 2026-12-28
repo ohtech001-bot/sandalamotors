@@ -74,16 +74,26 @@ try{
      expect(Math.abs(clearance(front))<.001&&clearance(rear)>.24,'stoppie pivot')
      position(0)
      scene.add(g);renderer.render(scene,camera);scene.remove(g)
+     expect(rig.pilot.skeleton.boneTexture?.isDataTexture,'GPU skeleton was not uploaded')
      reports.push([bikes[id].name,simple,rig.links.length])
      g.traverse(mesh=>{if(mesh.isMesh){mesh.material.dispose();mesh.geometry.dispose()}})
+     expect(!rig.pilot.skeleton.boneTexture,'GPU skeleton was not released')
    }
    const test=realBike(0)
    pose(test,{frontTravel:.055,rearTravel:-.022,riderLean:.1,acceleration:-13})
    scene.add(test.g);renderer.render(scene,camera)
+   window.bankShot=()=>{
+     camera.position.set(-2.22,1.36,-4.7);camera.lookAt(-.45,.7,-.73)
+     test.g.position.set(0,0,0)
+     pose(test,{frontTravel:.038,rearTravel:.015,riderLean:.19,lean:.68,yawRate:.28,v:36,forkYaw:-.037,acceleration:-7})
+     renderer.render(scene,camera)
+   }
    return reports
  })
  console.log('Pose checks passed',reports)
  await page.screenshot({path:'tools/pose-brake.jpg',quality:89})
+ await page.evaluate(()=>window.bankShot())
+ await page.screenshot({path:'tools/pose-bank.jpg',quality:94})
  assert.deepEqual(errors,[])
 }finally{
  await browser.close()

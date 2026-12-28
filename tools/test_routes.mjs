@@ -2,10 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import world from '../assets/geodata/world.json' with {type:'json'}
 import meta from '../assets/geodata/routes.json' with {type:'json'}
-import {createNetwork,gap,inside,lengthOf} from '../wayfinding.js'
+import {createNetwork,gap,inside,lengthOf,onMap,yaw} from '../wayfinding.js'
 import {integrateStreetData,villageEntries,inbound,locationName,guidance,islandBlocked} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
-import {itinerary} from '../expedition.js'
+import {itinerary,relocate,stepExplore} from '../expedition.js'
+import {bikes} from '../data.js'
+import {bikeSpec} from '../equipment.js'
 
 // Check connectivity using the same venue and terrain definitions as the game.
 import {createServer} from 'vite'
@@ -194,5 +196,67 @@ test('Four island interiors and their collision margins stay separate from every
      const closest=net.project(x,z,[edge])
      assert.ok(closest.distance-edge.r>r+.24,edge.road.id)
    }
+ }
+})
+
+test('Paved lanes keep asphalt grip and their own direction through trail mouths and splitters',()=>{
+ let samples=0
+ for(const s of net.segments){
+   if(s.road.surface!=='asphalt'||s.a.island!==net.largest)continue
+   const n=Math.ceil(s.length/.25)
+   for(const sign of s.road.oneway?[1]:[-1,1]){
+     const offset=s.road.oneway?0:Math.min(1.55,s.r*.46)*sign
+     const a=yaw(sign*s.dx,sign*s.dz)
+     for(let i=0;i<n;i++){
+       const t=(i+.5)/n
+       const x=s.a.x+t*s.dx-offset*s.dz/s.length,z=s.a.z+t*s.dz+offset*s.dx/s.length
+       if(!onMap(g,x,z,1))continue
+       assert.equal(net.contact(x,z)?.edge.road.surface,'asphalt',s.road.id)
+       assert.equal(net.contact(x,z,a)?.edge,s,s.road.id)
+       assert.ok(!h.blocked(x,z,.65)&&!h.sanctuary(x,z,.95)&&!islandBlocked(g.village.circles,x,z))
+       samples++
+     }
+   }
+ }
+ assert.ok(samples>120000)
+})
+
+test('Live GPS approaching a splitter does not snap to an outgoing one-way branch',()=>{
+ const x=364.72,z=-171.76
+ const s=net.segments.find(s=>s.road.id==='w1078517355'&&s.b.x===365.88)
+ const a=yaw(s.dx,s.dz)
+ const goal=net.project(s.b.x,s.b.z,[s])
+ assert.ok(net.route(x,z,goal,a).meters<2)
+ assert.equal(net.contact(x,z,a).edge,s)
+ // On a one-way street, the opposite heading must still report that street.
+ const street=createNetwork({roads:[{surface:'asphalt',oneway:true,width:4,points:[[0,0],[0,40]]}]})
+ assert.equal(street.contact(0,19,0).edge.road.oneway,true)
+ assert.equal(street.route(0,19,{x:0,z:10},0),null)
+})
+
+test('Every pair of roadside stops and entrances has a connected drivable itinerary',()=>{
+ const list=[...route.stops,...entries]
+ for(const a of list)for(const b of list){
+   if(a===b)continue
+   const path=net.route(a.stop.x,a.stop.z,b.stop)
+   assert.ok(path,a.id+' to '+b.id)
+   for(const [x,z] of path.points)assert.ok(onMap(g,x,z,1))
+ }
+})
+
+test('Full throttle settles smoothly on a level, straight village approach',()=>{
+ const spec=bikeSpec(bikes[0],0,{})
+ for(const simulation of [false,true]){
+   const p={distance:0},height=()=>0
+   const state={geo:g,p,net,habitat:h,height,simulation,obstacle:()=>false}
+   relocate(p,arrival,height)
+   let total=0
+   for(let i=0;i<1200;i++){
+     const before=p.throttle
+     assert.equal(stepExplore(state,{gas:1},spec,.01),null)
+     if(i>400)total+=Math.abs(p.throttle-before)
+   }
+   assert.ok(p.v>13&&p.v<13.89)
+   assert.ok(total<.05,'Throttle pumped by '+total)
  }
 })
