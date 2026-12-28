@@ -62,6 +62,11 @@ function migrate(source, defaults) {
   }
   // Career knows its current set of tracks, trophy IDs and achievement keys.
   save.career = record(source.career) ? source.career : structuredClone(defaults.career || {})
+  save.courier={count:0,coins:0,tips:0}
+  for(const key of Object.keys(save.courier)){
+    const value=source.courier?.[key]
+    if(integer(value,Number.MAX_SAFE_INTEGER))save.courier[key]=value
+  }
   const district=source.district
   if(record(district)){
     const valid=(value,items)=>items.includes(value)?value:items[0]

@@ -3,13 +3,15 @@ import './cockpit.css'
 import './showroom.css'
 import './home.css'
 import './pwa.js'
-import {Trophy,RotateCcw} from 'lucide'
+import {Trophy,RotateCcw,Package} from 'lucide'
+import {makeOffers,startOrder,tickOrder,completeOrder} from './dispatch.js'
+import {openOrders,showOrder,deliveryMessage} from './orderDesk.js'
 import {ridePads,walkPads,bindPads} from './ridePads.js'
 import {openPaddock} from './paddock.js'
 import {readSave,writeSave} from './storage.js'
 import {detectPreset,presets} from './graphics.js'
 import {bikeSpec} from './equipment.js'
-import {createControls} from './controls.js'
+import {createControls,guardRideKey} from './controls.js'
 import {stepRide,resetMotion,followGround} from './dynamics.js'
 import {createInstruments} from './instruments.js'
 import {startRun,stepRun,resetRider,gateDistance,STEP,GATES} from './competition.js'
@@ -36,7 +38,7 @@ import transit from './assets/geodata/stops.json'
 import commerce from './assets/geodata/commerce.json'
 const routeTo=navigation(streets,trail)
 const $=s=>document.querySelector(s),dialog=$('dialog'),body=$('article'),icons={Trophy,Rotate3d,Plus,Minus,Scan,ChevronDown,Pipette,Banknote,ArrowRight,Footprints,Camera,Motorbike,ChevronLeft,ChevronRight,Volume2,MapPin,Warehouse,ShoppingBag,Play,ChevronsLeft,Gamepad2,Maximize,Settings,Map,X,Zap}
-createIcons({icons:{...icons,VolumeX,RotateCcw},nameAttr:'data-i'})
+createIcons({icons:{...icons,VolumeX,RotateCcw,Package},nameAttr:'data-i'})
 $('#touch').innerHTML=ridePads('k',ar=>ar)
 $('#walk div').innerHTML=walkPads()
 const menuButtons=[...document.querySelectorAll('#home .launch button')]
@@ -68,7 +70,7 @@ function language(){
  localize(save.lang)
 }
 language()
-let active=false,render,near,page='',timer,keys={},pending=0
+let active=false,render,near,page='',timer,keys={}
 let district
 const blocks=[],p={x:-104.9,z:11,a:.046,v:0,lean:0,tilt:0,boost:false,fuel:100,fall:0,distance:0,steer:0,gear:0,rpm:1200,traffic:[],goal:null,race:null}
 resetMotion(p)
@@ -252,13 +254,31 @@ function tourButtons(){
    button.setAttribute('aria-pressed',String(on))
  }
 }
+const t=(ar,en)=>save.lang==='en'?en:ar
+function classicLeg(job){
+ const site=job.offer.legs[job.index].site
+ p.goal={...site.stop,name:t(site.ar,site.en),job}
+ p.route=null
+}
+function classicOrders(){
+ if(p.race||p.fall||p.goal&&!p.goal.job)return toast(t('أكمل المهمة الحالية أو ألغها من الخريطة','Finish or cancel the current mission first'))
+ const labels=['Showroom','Garage','Rider gear','Delivery office','Hospital','Police station','Mosque','Circuit','Mountain road','Summit']
+ const sites=places.map(([ar,x,z],id)=>({id,ar,en:labels[id],stop:{x,z}}))
+ const job=p.goal?.job
+ const offers=job?[]:makeOffers({start:p,shops:[sites[3]],destinations:[1,2,4,5,7,9].map(i=>sites[i]),
+   route:(a,b)=>routeTo(a.x,a.z,b),round:save.courier.count})
+ if(!job&&!offers.length)return toast(t('عُد إلى طريق متصل','Rejoin the road network'))
+ openOrders({menu:{panel,close,dispose:f=>{dispose=f}},save,offers,job,roads:streets,sound,
+   accept:offer=>classicLeg(startOrder(offer)),
+   cancel:()=>{p.goal=p.route=null;toast(t('أُلغِي الطلب','Order cancelled'))}})
+}
 function action(value){
  if(document.body.classList.contains('loading'))return
  if(p.entry){if(value==='skip')finishCrossing();return}
  const [act,n]=value.split('-'),i=Number(n)
  sound.unlock()
- if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue();return}
- sound.cue()
+ if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue(act);return}
+ sound.cue(act)
  if(visits.mode){visits.command(act);return}
  if(act==='explore'){explore();return}
  if(district){
@@ -267,6 +287,7 @@ function action(value){
    if(act==='zoomradar'){$('#radarZoom').textContent=district.zoomRadar();return}
    if(act==='interact'){district.interact();return}
    if(act==='pickup'){district.pickup();return}
+   if(act==='orders'){district.orders();return}
    if(act==='recover'){district.reset();return}
    if(['home','dealer','shop'].includes(act)){
      district.dispose();district=null;active=false
@@ -292,10 +313,10 @@ function action(value){
  if(act==='home'){active=false;p.race=p.goal=p.route=null;clearKeys();document.body.classList.remove('riding');close();sync()}
  if(act==='help')panel('help','طريقة اللعب',`<p>في «استكشف صندلة» افتح الخريطة بزر M أو الساعة لاختيار الفصل والطقس. اضغط على طريق أو اختر محطة، ثم اختر «ارسم المسار» أو «انتقال» أو «مشاهدة». اسحب لتدوير المنظر. اضغط R للعودة إلى طريق آمن.</p>
  <p>اضغط «جولة من طريق 60» لتبدأ من المدخل الشمالي الغربي واتبع المسار الذهبي نحو وسط القرية. اضغط 1× لتغيير مقياس الخريطة المصغّرة. يعرض تبويب «المداخل» الطرق المعبّدة والمسارات الزراعية.</p>
- <p>قد بهدوء في القرية. السباقات والاستعراضات محصورة بالحلبات والمغامرة الكلاسيكية. مواقع الأنشطة خيالية ومخصصة للعب.</p>
+ <p>افتح الطلبات بزر Q أو زر الطرد. قارن الأجر والوقت والمسار. خفف السرعة عند الاستلام والتسليم، ووصل مبكرًا لزيادة المكافأة.</p>
  <p>استخدم الأسهم أو WASD للقيادة والفرملة والرجوع. على الهاتف استخدم أزرار اللمس.</p>
  <p>غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.</p>
- <p>ارفع العجلة بالمسافة بعد تجاوز 22 كم/س. اضغطها أثناء الفرملة لرفع العجلة الخلفية. أفلِتها قبل مرور 4 ثوانٍ لتجنب السقوط.</p>
+ <p>اضغط المسافة مع التوجيه فوق 18 كم/س للانزلاق. اضغط Ctrl فوق 22 كم/س لرفع العجلة، وأفلته لإنزالها. في المغامرة الكلاسيكية أفلته قبل مرور 4 ثوانٍ لتجنّب السقوط.</p>
  <p>كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.</p>
  <p>افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.</p>`+btn('close','فهمت','primary'))
  if(act==='credits')panel('credits','مصادر صندلة',`<p>الشوارع من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>. مخططات المباني من <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft Global ML Building Footprints</a>.</p>
@@ -344,14 +365,7 @@ function action(value){
  }
  save[i<4?'helmet':'suit']=i;sync();shop()
  }
- if(act==='delivery'){
- if(p.goal)return toast('أكمل المهمة الحالية أو ألغها من الخريطة')
- const j=[1,2,4,5,6,7,9][Math.floor(Math.random()*7)], [name,x,z]=places[j]
- const reward=j===9?550:180
- panel('delivery','مكتب التوصيل','سلّم الطرد عند '+name+' مقابل '+reward+' عملة.'+btn('accept','استلام الطرد','primary'))
- pending={x,z,name,reward}
- }
- if(act==='accept'){p.goal=pending;close()}
+ if((act==='delivery'||act==='orders')&&active)classicOrders()
  if(act==='race'){
  if(p.goal)return toast('لديك مهمة قيد التنفيذ')
  panel('race','حلبة صندلة','تسابق مع ثلاثة درّاجين عبر 12 بوابة. أكمل اللفة لتربح من 150 إلى 400 عملة حسب مركزك.'+(save.best?'<p>أفضل زمن لك '+save.best.toFixed(1)+' ث</p>':'')+btn('start','ابدأ السباق','primary'))
@@ -409,19 +423,20 @@ window.onkeydown=e=>{
      const step=e.code==='ArrowDown'?1:-1,n=menuButtons.length
      const next=current<0?(step>0?0:n-1):(current+n+step)%n
      menuButtons[next].focus({preventScroll:true})
+     if(!e.repeat){sound.unlock();sound.cue('focus')}
    }else if(e.code==='Enter'&&!e.repeat&&!e.target.closest('button,a,input,select')){
      e.preventDefault()
      action('explore')
    }
    return
  }
- if(['Space','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
+ guardRideKey(e)
  if(e.repeat)return
  keys[e.code]=true
  if(e.code==='KeyR'&&p.race)resetRider(p.race)
  if(e.code==='KeyR'&&district)district.reset()
  if(e.code==='KeyF'&&district){e.preventDefault();district.walk();return}
- const act={KeyC:'camera',KeyM:'map',KeyE:'interact',Escape:'settings'}[e.code]
+ const act={KeyC:'camera',KeyM:'map',KeyE:'interact',KeyQ:'orders',Escape:'settings'}[e.code]
  if(act){e.preventDefault();action(act)}
 }
 window.onkeyup=e=>keys[e.code]=false
@@ -567,7 +582,16 @@ function update(dt,input,spec){
    sound.event('land')
    if(save.haptics)navigator.vibrate?.(Math.round(12+24*p.impact))
  }
- if(p.goal&&Math.hypot(p.goal.x-p.x,p.goal.z-p.z)<10){
+ if(p.goal?.job){
+   const job=p.goal.job,result=tickOrder(job,dt,p)
+   if(result){
+     if(job.finished){
+       p.goal=p.route=null
+       completeOrder(save,result);sync()
+     }else classicLeg(job)
+     sound.cue();toast(deliveryMessage(result,t))
+   }
+ }else if(p.goal&&Math.hypot(p.goal.x-p.x,p.goal.z-p.z)<10){
    toast('اكتملت المهمة • +'+p.goal.reward+' عملة')
    save.cash+=p.goal.reward;p.goal=null;sync()
  }
@@ -579,7 +603,8 @@ function hud(){
  $('#road').textContent=p.z<-544?'مرتفعات صندلة':Math.hypot(p.x-cx,p.z-cz)<150?'حلبة صندلة':p.x<-415?'طريق 60':p.x<-75?'صندلة • الحي الغربي':p.z<-110?'صندلة • الحي الشمالي':p.z>138?'صندلة • الحي الجنوبي':'وسط صندلة'
  near=places.find(([,x,z,key])=>Math.hypot(x-p.x,z-p.z)<(['dealer','shop'].includes(key)?12:18))
  $('#action').textContent=near&&!p.race&&!p.fall?(['hospital','dealer','shop'].includes(near[3])?'دخول ':'')+near[0]+'  E':''
- $('#task').textContent=p.fall?'جارٍ نقلك إلى المستشفى':p.race?.wait?'الانطلاق خلال '+Math.ceil(p.race.wait):stunt>0?'×2 • '+Math.max(0,4-stunt).toFixed(1)+' ث':p.race?'المركز '+p.race.position+'/4 • بوابة '+(p.race.player.gates+1)+'/'+GATES+' • '+p.race.time.toFixed(1)+' ث':p.goal?p.goal.name+' • '+Math.round(p.route?.meters??Math.hypot(p.goal.x-p.x,p.goal.z-p.z))+' م':''
+ if(p.goal?.job&&!p.fall)showOrder($('#task'),p.goal.job,p,p.route?.meters,t)
+ else $('#task').textContent=p.fall?'جارٍ نقلك إلى المستشفى':p.race?.wait?'الانطلاق خلال '+Math.ceil(p.race.wait):stunt>0?'×2 • '+Math.max(0,4-stunt).toFixed(1)+' ث':p.race?'المركز '+p.race.position+'/4 • بوابة '+(p.race.player.gates+1)+'/'+GATES+' • '+p.race.time.toFixed(1)+' ث':p.goal?p.goal.name+' • '+Math.round(p.route?.meters??Math.hypot(p.goal.x-p.x,p.goal.z-p.z))+' م':''
  draw($('#radar'))
 }
 let last=performance.now(),gameTime=0,pad=0

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {courierCase} from './courierCase.js'
 import {ShadowMesh} from 'three/addons/objects/ShadowMesh.js'
 import {places,height,opponents,trackY,sites} from './data'
 import {buildTrack} from './track'
@@ -186,6 +187,7 @@ export function createWorld(blocks,settings){
  const grade=Math.atan((height(x-sin(a),z-cos(a))-height(x+sin(a),z+cos(a)))/2)
  const pitch=p.entry||p.fall?grade:p.pitch
  pose(current,{...p,pitch})
+ courierCase(current,goal?.job)
  if(fall){g.rotation.z=1.42;g.position.y+=.21}
  const eye=helmetEye(current,save.camera===3&&!p.entry&&!p.tour&&!fall)
  shadow.position.set(x-.48*sin(a),groundY-.01+.48*grade,z-.48*cos(a));shadow.rotation.set(grade,a,0,'YXZ')

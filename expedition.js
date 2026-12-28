@@ -23,7 +23,7 @@ export function itinerary(geo,net,height,blocked){
  function add(id,ar,en,kind,stop,at){
    if(stop)stops.push({id,ar,en,kind,stop,x:at?.x??stop.x,z:at?.z??stop.z})
  }
- add('centre','بداية الجولة','Start ride','start',start)
+ add('centre','وسط صندلة','Sandala centre','start',start)
  add('garage','الكراج','Garage','garage',access(122,210))
  add('race','الحلبات المغلقة','Closed circuits','race',access(-360,105))
  add('parcel','توصيل الطرود','Deliveries','delivery',access(-148,-88))
@@ -67,19 +67,19 @@ export function stepExplore(state,input,spec,dt){
  const grade=(height(x-dx,z-dz)-height(x+dx,z+dz))*.5
  const wet=weather==='rain'
  const surface=contact?.edge.road.surface||'sand'
- const quiet=habitat.sanctuary(x,z,14)
- const living=surface==='asphalt'&&contact.edge.road.kind!=='trunk'
- const vmax=quiet?5:!contact?8:living?13.88:18
- // Taper torque over the last metre/second. A binary cutoff repeatedly
- // opened and closed the throttle on long, constant-speed approaches.
- const gas=Math.min(+input.gas||0,Math.max(0,vmax-p.v))
- const cmd={...input,boost:false,trick:false,gas}
- if(p.v>vmax+.8)cmd.brake=Math.max(.44,input.brake||0)
- stepRide(p,cmd,spec,dt,{height,grade,surface:wet&&surface==='asphalt'?'wet':surface,rain:wet,simulation,airborne:p.airborne})
+ // Use the same powertrain as classic rides and races. Grip, grade and
+ // the selected machine determine speed, independent of road classification.
+ stepRide(p,input,spec,dt,{height,grade,surface:wet&&surface==='asphalt'?'wet':surface,rain:wet,simulation,airborne:p.airborne})
  const boundary=!onMap(geo,p.x,p.z,1)
- const solid=habitat.blocked(p.x,p.z,.65)||habitat.sanctuary(p.x,p.z,.95)||obstacle(p.x,p.z)
- if(boundary||solid){
-   Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0})
+ // Boosted superbikes can travel more than a metre in one 10 ms step.
+ // Sample the swept path so thin gates and planters still block the rider.
+ const checks=Math.max(1,Math.ceil(Math.hypot(p.x-x,p.z-z)/.45))
+ for(let i=1;i<=checks;i++){
+   const u=x+(p.x-x)*i/checks,w=z+(p.z-z)*i/checks
+   const quiet=habitat.sanctuary(u,w,.95)
+   if(!boundary&&!quiet&&!habitat.blocked(u,w,.65)&&!obstacle(u,w))continue
+   Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0,
+     boost:false,stuntTime:0,tilt:0,frontRateMps:0,rearRateMps:0})
    return boundary?'boundary':quiet?'quiet':'blocked'
  }
  const y=p.rearRay.ground,front=p.frontRay.ground

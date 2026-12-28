@@ -1,0 +1,100 @@
+/* The route ticket shares the ink, amber and type of the riding instruments. */
+#orders{display:none}
+body.exploring:not(.on-foot) #orders{
+ position:absolute;display:flex;align-items:center;gap:8px;top:calc(4% + 58px);
+ left:calc(max(4%,env(safe-area-inset-left)) + 194px);padding:0 12px;
+ min-height:36px;background:#0e1c2deb;color:#ffbd75;border-radius:9px;border-color:#ffb05499;
+ font-size:14px
+}
+#orders svg{width:19px;height:19px}
+#orders kbd{color:#fbfcffb8;font:bold 12px Arial}
+body.exploring #orders:hover{background:#24374b}
+dialog[data-panel=dispatch]{
+ --gold:#ffbb64;--sea:#76e3d8;--ink:#0d1b2a;
+ width:min(835px,96vw);max-height:95dvh;background:var(--ink);
+ border:1px solid #43576b;box-shadow:0 28px 86px #0009;padding:0 22px 21px;
+ font-size:15px;line-height:1.42;letter-spacing:0
+}
+dialog[data-panel=dispatch] .top{top:0;background:var(--ink);padding:13px 0;z-index:2}
+dialog[data-panel=dispatch] .top h2{font-size:24px;font-weight:900}
+dialog[data-panel=dispatch] article{position:relative}
+.order-totals{position:absolute;top:-52px;inset-inline-end:69px;z-index:3;display:flex;gap:18px;font-size:13px;color:#bcd1df}
+.order-totals b{font:bold 16px Arial;color:white;margin-inline-start:4px}
+.order-desk{display:grid;grid-template-columns:1.08fr 1fr;gap:22px}
+.order-list,.order-detail{display:flex;flex-direction:column;gap:10px;min-width:0}
+.order-desk button{margin:0;min-height:44px;border-radius:10px}
+.order-list button[data-offer]{
+ flex:1;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;
+ min-height:84px;padding:12px 16px;text-align:start;color:#fff;background:#192a3c;
+ border:1px solid #33485b;border-inline-start:4px solid transparent
+}
+.order-list button[data-offer]:hover{background:#23394e}
+.order-list button[data-offer][aria-pressed=true]{background:#293644;border-color:#f4ad58}
+.order-type,.order-range{font-size:13px;color:var(--sea)}
+.order-range{justify-self:end;color:#d4e3ef;font-variant-numeric:tabular-nums}
+.order-type.type-1{color:#ffad74}
+.order-type.type-2{color:#c5bcff}
+.order-list button b{font-weight:900;font-size:17px}
+.order-pay{color:#ffcd6e;font:900 17px/1 Arial;justify-self:end}
+.order-totals .order-pay,.order-fare .order-pay{font-size:15px}
+.order-to{grid-column:1/-1;color:#cee0ec;font-size:13px}
+.order-arrow{width:14px;height:14px;vertical-align:middle;color:var(--gold);margin-inline-end:6px}
+[dir=rtl] .order-arrow{transform:scaleX(-1)}
+.order-detail canvas{width:100%;height:0;max-height:none;min-height:0;flex:1 1 100px;border-radius:11px;border:1px solid #385066;object-fit:fill}
+.order-fare{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:13px}
+.order-fare .order-pay{margin-inline-start:3px}
+.order-fare span+span .order-pay{color:var(--sea)}
+.order-desk p{font-size:13px;margin:0;color:#bdcfdf}
+.order-desk .primary{font-size:16px;min-height:48px}
+.order-desk [data-abandon]{color:#ffab9e}
+#hud #task:has(.courier-run){padding:0;overflow:hidden}
+.courier-run{display:flex;align-items:center;gap:12px;line-height:1.4;position:relative;padding:10px 16px 12px}
+.courier-run bdi{font:bold 17px/1.2 Arial;color:#ffcd6e;flex:none}
+.courier-run bdi:first-child{color:#7ce5d7;min-width:40px}
+.courier-run i{position:absolute;bottom:0;left:0;height:3px;background:#70d9ce}
+.courier-run.urgent bdi:first-child{color:#ff9071}
+.courier-run.urgent i{background:#ff7954}
+@media(pointer:coarse),(max-width:900px){
+ body.exploring:not(.on-foot) #orders{
+  top:calc(max(3.2dvh,env(safe-area-inset-top)) + 50px);left:calc(max(4%,env(safe-area-inset-left)) + 167px);
+  min-height:44px;padding:0 10px;border-radius:12px
+ }
+ #orders kbd{display:none}
+ .courier-run{gap:6px;font-size:12px;padding:7px 10px 10px}
+ .courier-run bdi{font-size:14px}
+}
+@media(max-height:510px),(max-width:740px){
+ dialog[data-panel=dispatch]{padding:0 12px 12px;font-size:13px;border-radius:14px}
+ dialog[data-panel=dispatch] .top{padding:6px 0}
+ dialog[data-panel=dispatch] .top button{min-height:40px;width:40px}
+ dialog[data-panel=dispatch] .top h2{font-size:18px}
+ .order-totals{top:-36px;inset-inline-end:54px;font-size:11px;gap:10px}
+ .order-totals b,.order-totals .order-pay{font-size:12px}
+ .order-desk{gap:12px}
+ .order-list,.order-detail{gap:6px}
+ .order-list button[data-offer]{padding:6px 10px;gap:2px 4px;min-height:68px;line-height:1.28}
+ .order-list button b{font-size:14px}
+ .order-to,.order-range,.order-type,.order-fare,.order-desk p{font-size:11px}
+ .order-pay,.order-fare .order-pay{font-size:13px}
+ .order-desk .primary{font-size:14px;min-height:43px}
+ .order-detail canvas{flex-basis:58px}
+}
+@media(max-width:740px){
+ body.exploring #maneuver:not([hidden]){left:55%;max-width:26vw;font-size:11px;padding:3px 6px}
+ #orders span{display:none}
+ body.exploring:not(.on-foot) #orders{width:44px}
+ #hud #task:has(.courier-run){max-width:43%}
+ .order-desk{grid-template-columns:1.24fr 1fr;gap:8px}
+ .order-totals span+span{display:none}
+ .order-list button[data-offer]{padding:5px 7px}
+ .order-list button b{font-size:12px}
+ .order-fare{gap:2px}
+}
+@media(max-width:540px){
+ body.exploring #maneuver:not([hidden]){left:54%}
+ body.exploring:not(.on-foot) #orders{top:max(3.2dvh,env(safe-area-inset-top));left:calc(max(2.7vw,env(safe-area-inset-left)) + 150px)}
+ .courier-run{gap:4px;font-size:11px;padding:5px 6px 8px}
+ .courier-run bdi{font-size:12px;min-width:0}
+ .order-detail p{font-size:10px}
+ .order-type,.order-range,.order-to{font-size:10px}
+}

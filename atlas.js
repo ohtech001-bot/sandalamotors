@@ -1,4 +1,5 @@
-import {gap,pin,onMap} from './wayfinding.js'
+import {gap,pin,onMap,onLine} from './wayfinding.js'
+import {findStreet,streetStopsFor} from './sandalaStreets.js'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const groupColor={farmland:'#46573c',residential:'#34434b',forest:'#214b40',scrub:'#374e40',park:'#326552',pitch:'#488061',industrial:'#474956',school:'#4a5259',parking:'#4d595e'}
 function outline(c,ring){
@@ -70,7 +71,7 @@ const service=s=>['start','race','garage','delivery','lookout','trail'].includes
 const distance=d=>d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m'
 export function createAtlas(state){
  const {geo,p,net,t}=state
- const layers={stops:state.stops,local:state.local,shops:state.shops,entries:state.entries}
+ const layers={stops:state.stops,local:state.local,shops:state.shops,entries:state.entries,streets:streetStopsFor(geo,net)}
  let stops=state.stops
  const label=s=>t(s.ar,s.en)
  const cache=document.createElement('canvas')
@@ -88,6 +89,35 @@ export function createAtlas(state){
    c.scale(cacheScale,cacheScale);c.translate(-l,-u);base(c,geo,cacheScale)
  }
  cacheMap()
+ function streetLabels(c,screen,k,w,h,selected){
+   if(k<.52)return
+   const boxes=[...stops,p].map(s=>[...screen(s.x,s.z),16,16])
+   if(selected){
+     const [x,y]=screen(selected.x,selected.z)
+     boxes.push([x,y-36,78,19])
+   }
+   c.save()
+   c.font='bold '+(k>1.35?14:12)+'px Cairo,Arial'
+   c.strokeStyle='#102030';c.lineWidth=4;c.lineJoin='round';c.fillStyle='#faf4df'
+   for(const s of layers.streets){
+     if(s===selected)continue
+     const text=label(s),half=c.measureText(text).width/2
+     if(s.meters*k<half*2+12)continue
+     for(const u of [.5,.24,.76,.38,.62,.12,.88]){
+       const q=onLine(s.points,s.meters*u)
+       let angle=Math.atan2(-Math.cos(q.a),-Math.sin(q.a))
+       if(Math.abs(angle)>Math.PI/2)angle-=Math.sign(angle)*Math.PI
+       const dx=Math.abs(Math.cos(angle))*half+10,dy=Math.abs(Math.sin(angle))*half+11
+       const [x,y]=screen(q.x,q.z)
+       if(x<dx||x>w-dx||y<dy+35||y>h-dy-27)continue
+       if(boxes.some(([a,b,r,t])=>Math.abs(a-x)<r+dx&&Math.abs(b-y)<t+dy))continue
+       c.save();c.translate(x,y);c.rotate(angle)
+       c.strokeText(text,0,0);c.fillText(text,0,0);c.restore()
+       boxes.push([x,y,dx,dy]);break
+     }
+   }
+   c.restore()
+ }
  function paint(canvas,focus,k,full,selected){
    const c=canvas.getContext('2d')
    const w=full?canvas.clientWidth:canvas.width,h=full?canvas.clientHeight:canvas.height
@@ -100,6 +130,11 @@ export function createAtlas(state){
    c.save();c.translate(w/2,h/2);c.scale(k,k);c.translate(-focus.x,-focus.z)
    if(full)base(c,geo,k)
    else c.drawImage(cache,l,u,cache.width/cacheScale,cache.height/cacheScale)
+   if(full&&selected?.kind==='street'){
+     c.lineCap='round';c.lineJoin='round'
+     road(c,selected,'#0d263e',10/k)
+     road(c,selected,'#46dcef',6/k)
+   }
    if(state.route){
      c.lineCap='round';c.lineJoin='round'
      road(c,state.route,'#19222dd1',7/k)
@@ -108,6 +143,7 @@ export function createAtlas(state){
    c.restore()
    c.textAlign='center';c.textBaseline='middle'
    if(full&&geo.village){
+     streetLabels(c,screen,k,w,h,selected)
      const markers=[]
      for(const s of geo.roads){
        if(s.ref!=='60'||s.roundabout)continue
@@ -204,8 +240,8 @@ export function createAtlas(state){
      button('in','+')+button('out','−')+button('center','◎')+button('fit','⛶')+'</div>'+button('arrival',t('جولة من طريق 60','Ride in from Route 60'),'atlas-arrival')+
      button('walk',state.parked?t('عُد إلى الدراجة','Return to bike'):t('ترجّل وامشِ','Explore on foot'),'atlas-walk')+'<span class="atlas-coords" dir="ltr"></span></div>'+
      '<aside>'+climate+'<div class="atlas-place"></div><div class="atlas-tools">'+button('gps',t('ارسم المسار','Navigate'),'primary')+button('jump',t('انتقال','Go there'))+button('view',t('مشاهدة','View'))+'</div>'+
-     '<div class="atlas-tools">'+button('reset',t('استعادة','Recover'))+button('clear',t('إلغاء المسار','Clear route'))+button('home',t('الرئيسية','Home'))+'</div>'+
-     '<div class="atlas-tools atlas-filter">'+button('stops',t('المحطات','Stops'))+button('entries',t('المداخل','Entries'))+button('local',t('البلد','Local'))+button('shops',t('المحلات','Shops'))+'</div>'+
+     '<div class="atlas-tools">'+button('reset',t('استعادة','Recover'))+button('clear',state.job?t('إلغاء الطلب','Cancel order'):t('إلغاء المسار','Clear route'))+button('home',t('الرئيسية','Home'))+'</div>'+
+     '<div class="atlas-tools atlas-filter">'+button('stops',t('المحطات','Stops'))+button('streets',t('الشوارع','Streets'))+button('entries',t('المداخل','Entries'))+button('local',t('البلد','Local'))+button('shops',t('المحلات','Shops'))+'</div>'+
      '<div class="atlas-list"></div><div class="atlas-legend"><span></span>'+
      ' <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div></aside></div>')
    const el=/** @type {HTMLElement} */ (document.querySelector('.atlas')),canvas=el.querySelector('canvas')
@@ -229,7 +265,20 @@ export function createAtlas(state){
      const path=net.route(p.x,p.z,s.stop,p.a)
      subtitle.textContent=path?'\u2066'+distance(path.meters)+'\u2069 · '+(service(s)?t('نشاط في اللعبة','Game activity'):s.id==='pin'?t('طريق محدد','Road pin'):t('إلى أقرب طريق مناسب','To nearby road')):t('لا يوجد اتصال طرقي','Disconnected road')
      if(s.kind==='entry'&&path)subtitle.textContent='\u2066'+distance(path.meters)+'\u2069 · '+(s.surface==='asphalt'?t('طريق معبّد','Paved road'):t('مسار زراعي','Farm track'))
-     if(s.provisional){
+     if(s.kind==='street'){
+       const {lat,lon}=pin(geo.origin,s.x,s.z)
+       const coord=lat.toFixed(6)+','+lon.toFixed(6)
+       subtitle.textContent=path?distance(path.meters)+' · ':t('غير متصل · ','Disconnected · ')
+       for(const [name,url] of [['Google','https://www.google.com/maps/search/?api=1&query='+coord],['Apple','https://maps.apple.com/?ll='+coord+'&z=18']]){
+         const ref=document.createElement('a')
+         ref.href=url;ref.rel='noopener noreferrer';ref.target='_blank';ref.dir='ltr'
+         ref.textContent=name+' ↗'
+         subtitle.append(ref,' ')
+       }
+     }else if(s.kind==='pin'&&path){
+       const street=findStreet(geo,s.stop)
+       if(street)subtitle.textContent=distance(path.meters)+' · '+label(street)
+     }else if(s.provisional){
        subtitle.textContent=t('موقع مؤقت داخل اللعبة · غير مؤكّد','Temporary game location · Unverified')
      }else if(s.kind==='shop'){
        const ref=document.createElement('a')
@@ -247,6 +296,7 @@ export function createAtlas(state){
    }
    function showLayer(key,first=false){
     stops=layers[key]
+    if(key==='streets')k=Math.max(k,Math.min(1.9,canvas.clientWidth/550))
     list.replaceChildren()
     const ride=el.querySelector('.atlas-arrival')
     ride.setAttribute('data-nav',key==='shops'?'marketride':'arrival')
@@ -254,13 +304,14 @@ export function createAtlas(state){
     el.querySelectorAll('.atlas-filter button').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-nav')===key)))
     el.querySelector('.atlas-legend span').textContent=key==='shops'?
       t('مواقع تقريبية. الواجهات ومهام التوصيل من تصميم اللعبة. اختر مشاهدة لاستلام طلب.','Approximate locations. Facades and deliveries are illustrative. Choose View for an order.'):
+      key==='streets'?t('الأزرق يحدّد مقطع الشارع. حدود المقاطع والوصلات تقديرية.','Blue marks the street section. Extents and links are approximate.'):
       key==='entries'?t('النقاط عند تقاطع الطرق مع حدود القرية المرسومة.','Roads crossing the mapped village boundary.'):
       key==='local'?t('الواجهات تقريبية. المشتل من Overture · Meta · CDLA 2.0.','Illustrative designs. Nursery from Overture · Meta · CDLA 2.0.'):
       t('البرتقالي للأنشطة الخيالية والأزرق للمواقع المرسومة.','Orange game stops and blue mapped sites.')
     stops.forEach((s,i)=>{
      const item=document.createElement('button')
      const id=document.createElement('span'),name=document.createElement('b'),d=document.createElement('bdi')
-     const meters=s.kind==='shop'?net.route(p.x,p.z,s.stop,p.a)?.meters:gap(p,s.stop)
+     const meters=s.kind==='shop'||s.kind==='street'?net.route(p.x,p.z,s.stop,p.a)?.meters:gap(p,s.stop)
      id.textContent=i+1;name.textContent=label(s);d.textContent=meters==null?'—':distance(meters)
      if(service(s))item.className='gamepoint'
      if(s.kind==='shop')item.className='shop-pin'

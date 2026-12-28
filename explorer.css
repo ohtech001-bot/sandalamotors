@@ -11,7 +11,7 @@ body.riding.exploring.survey #osm{top:auto;bottom:3%;left:3%;right:auto}
 #overlook small{font-size:12px;letter-spacing:0}
 .survey #skip{display:flex;bottom:max(4%,env(safe-area-inset-bottom));top:auto;right:4%;left:auto;min-height:40px}
 #home .launch button:not(.play){min-height:clamp(41px,10.6cqw,78px);font-size:clamp(16px,4.12cqw,32px)}
-#skytime,#safeRoad,.exploring #touch [data-k=Space],.exploring #touch [data-k=ShiftLeft]{display:none}
+#skytime,#safeRoad,.exploring.on-foot #touch [data-k=Space],.exploring.on-foot #touch [data-k=ControlLeft],.exploring.on-foot #touch [data-k=ShiftLeft]{display:none}
 .exploring #skytime,.exploring #safeRoad{
  position:absolute;display:flex;top:calc(4% + 58px);left:max(4%,env(safe-area-inset-left));
  min-height:34px;gap:7px;font:bold 14px Arial;color:#f5f8ff;line-height:1;padding:0 12px;background:#0b1525ce;border-radius:7px
@@ -103,7 +103,9 @@ dialog[data-panel=district] .atlas .atlas-arrival{
  direction:rtl;color:#ffda92;background:#101e28f7;border:1px solid #d39850;white-space:nowrap;
  padding-inline:18px;font-weight:900;box-shadow:0 4px 15px #0004
 }
-.atlas .atlas-filter button{padding-inline:2px}
+.atlas .atlas-filter{gap:3px}
+.atlas .atlas-filter button{padding-inline:2px;min-width:0;font-size:clamp(11px,1vw,13px);white-space:nowrap}
+.atlas-place a+a{margin-inline:4px}
 @media(max-width:660px){
  .atlas-coords{display:none}
  dialog[data-panel=district] .atlas .atlas-arrival{padding-inline:5px;font-size:11px}
@@ -129,7 +131,9 @@ dialog[data-panel=district] .atlas .atlas-arrival{
  .atlas button,.atlas select{min-height:34px;font-size:12px}
  .atlas-place{display:flex;align-items:center;gap:10px;margin:1px 0}
  .atlas-place b{font-size:15px}
- .atlas-list{min-height:95px}
+ .atlas aside>.district-env,.atlas aside>.village-now{order:1}
+ .atlas-list{flex:1 0 clamp(105px,calc(100dvh - 236px),204px);min-height:105px}
+ .atlas-legend{order:2}
 }
 @media (max-height:360px) and (min-aspect-ratio:1/1){
  #home main{width:39vw}

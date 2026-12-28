@@ -59,7 +59,8 @@ package('Sandala-Rooms.zip', root, [
 ])
 package('Sandala-Map.zip', root, [
     *world,
-    root / 'wayfinding.js', root / 'villageRoads.js', root / 'shopSites.js',
+    root / 'wayfinding.js', root / 'villageRoads.js', root / 'sandalaStreets.js', root / 'shopSites.js',
+    root / 'streetPlates.js', root / 'homePlots.js', root / 'entryScenery.js',
     root / 'tools/build_houses.py',root / 'tools/check_houses.py',root / 'tools/plan_houses.mjs',root / 'tools/bake_glazing.mjs',
     *root.glob('tools/blender_*.py'),root / 'buildingKit.js',root / 'roomRays.js',
     root / 'assets/streets/README.md',

@@ -9,6 +9,7 @@ import {STEP,stepRun,startRun,lapTime,resetRider,surfaceFor} from './competition
 import {createRaceView} from './raceView.js'
 import {courseMap,createHUD} from './raceHud.js'
 import {bindPads} from './ridePads.js'
+import {guardRideKey} from './controls.js'
 
 const posters=import.meta.glob('./assets/venues/*.jpg',{eager:true,import:'default'})
 const modes={
@@ -231,7 +232,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    modal('paused',`<small>${name(id)} &nbsp; / &nbsp; ${title()}</small>
    <h2>${t('إيقاف مؤقّت','Paused')}</h2>
    <p>${t('مساعدة المقود ونمط القيادة يتغيّران مع الانطلاقة التالية.','Handling changes apply on the next start.')}</p>
-   <small>${t('الأسهم للقيادة، وShift للنايتروس، وSpace لرفع العجلة، وR للعودة إلى المسار.','Arrows to ride, Shift to boost, Space for tricks, R to reset.')}</small>
+   <small>${t('الأسهم للقيادة، وShift للنايتروس، وSpace للانزلاق، وCtrl لرفع العجلة، وR للعودة إلى المسار.','Arrows to ride, Shift to boost, Space to drift, Ctrl for a wheelie, R to reset.')}</small>
    ${button('resume',t('متابعة','Resume'),'hot')}
    ${button('settings',symbol('Settings')+t('الإعدادات','Settings'))}
    ${button('start',t('إعادة المحاولة','Restart'))}
@@ -356,7 +357,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
      return
    }
    if(phase!=='racing')return
-   if(e.code.startsWith('Arrow')||e.code==='Space')e.preventDefault()
+   guardRideKey(e)
    if(e.repeat)return
    keys[e.code]=true
    if(e.code==='KeyR')command('reset')

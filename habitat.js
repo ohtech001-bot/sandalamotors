@@ -7,6 +7,7 @@ import {customModels} from './landmarkModels.js'
 import {filmMaterial} from './fieldRoofs.js'
 import {arch,ribbedCap} from './frontage.js'
 import {contactMesh} from './courtyards.js'
+import {planHomePlots,renderHomePlots} from './homePlots.js'
 import {houseRenderer} from './buildingKit.js'
 
 // Stream one representation per cell. The staged group replaces the old one
@@ -37,7 +38,8 @@ export function createHabitat(scene,data,height,crop){
    }
    return true
  }
- index.clear=(x,z,r=0)=>index.awayFromShops(x,z,r)&&terrainClear(x,z,r)
+ const plots=planHomePlots(data,index)
+ index.clear=(x,z,r=0)=>index.awayFromShops(x,z,r)&&terrainClear(x,z,r)&&!plots.blocked(x,z,r)
  const shapes={
    arch:arch(),
    box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),
@@ -51,12 +53,13 @@ export function createHabitat(scene,data,height,crop){
  const [a,b,c,d]=data.playable
  for(let i=Math.floor(a/size);i<=Math.floor(c/size);i++)for(let j=Math.floor(b/size);j<=Math.floor(d/size);j++){
    const id=key(i,j)
-   cells.set(id,{id,x:i*size,z:j*size,size,buildings:[],landmarks:[],plants:[],lod:0,group:null})
+   cells.set(id,{id,x:i*size,z:j*size,size,buildings:[],landmarks:[],plants:[],beds:[],lod:0,group:null})
  }
  const find=(x,z)=>cells.get(key(Math.floor(x/size),Math.floor(z/size)))
  for(const house of index.buildings)find(house.x,house.z)?.buildings.push(house)
  for(const l of index.landmarks)find(l.x,l.z)?.landmarks.push(l)
  for(const p of data.vegetation||[])find(p.x,p.z)?.plants.push(p)
+ for(const bed of plots.beds)find(bed.x,bed.z)?.beds.push(bed)
  for(const road of data.roads){
    if(!['residential','tertiary','secondary','unclassified'].includes(road.kind))continue
    const rng=generator(road.id)
@@ -167,6 +170,7 @@ export function createHabitat(scene,data,height,crop){
    const shadows=contactMesh(height)
    const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality,shadows,houses}
    districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
+   renderHomePlots(cell.beds,near,ctx)
    plantCell(cell,near,ctx,season,quality)
    shadows.finish(group,contact)
    batch.finish()
@@ -213,7 +217,10 @@ export function createHabitat(scene,data,height,crop){
    houses?.update(x,z,quality)
  }
  return {
-   update,blocked:index.blocked,sanctuary:index.sanctuary,clearance:index.clearance,
+   // Borrow these shared leaf cards for the entrance orchards.
+   foliage:{leaves,olive:shapes.olive,bush:shapes.bush,stalk:shapes.stalk},
+   update,buildingBlocked:index.blocked,blocked:(x,z,r=.8)=>index.blocked(x,z,r)||plots.blocked(x,z,r),
+   sanctuary:index.sanctuary,clearance:index.clearance,
    setShops(places){
      shopFronts.clear()
      reserve.length=0
@@ -224,11 +231,12 @@ export function createHabitat(scene,data,height,crop){
        const side=width*.5+.5,back=standalone?-4.5:0
        reserve.push({x,z,nx,nz,side,front,back,bounds:Math.hypot(side,Math.max(front,-back))})
      }
+     plots.reserveShops(index.awayFromShops)
      for(const cell of cells.values())if(cell.group)cell.dirty=true
      modelChanged=true
    },
    stats:()=>({cells:loaded-unloaded,blender:houses?.stats(),near:[...cells.values()].filter(c=>c.lod===2).length,
-      pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length}),
+      pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length,gardens:plots.beds.filter(b=>b.active).length}),
    dispose(){
      houses?.dispose()
      models.dispose()

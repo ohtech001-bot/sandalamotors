@@ -400,11 +400,7 @@ export function marketAtlas(places){
      for(let i=0;i<5;i++)rect('#261e17',431,164+i*i*4,162,1.5)
    }
    rect(grad(0,240,'#0409116d','#17304412','#07152286'),0,0,1024,240)
-   c.save();c.transform(1,0,-.49,1,0,0)
-   for(const a of [102,197,653,958]){
-     rect('#deedff10',a,0,41,240);rect('#e4faff17',a+55,0,6,240)
-   }
-   c.restore();c.restore()
+   c.restore()
  }
  function region(bounds,width,height,paint){
    const [x,y,w,h]=bounds
@@ -458,8 +454,11 @@ export function marketAtlas(places){
            cup(1022,90,1.07,ink,base)
          }
        }
-       latin(s.en,562,90,pizza?87:91,ink,657,!pizza)
-       text(s.ar,1494,87,pizza?99:114,ink,646)
+       // Shallow dimensional lettering on a lacquered signboard.
+       for(const [offset,col] of [[6,'#0e110fcf'],[3,'#986a3a'],[0,ink]]){
+         latin(s.en,562+offset*.53,90+offset,pizza?87:91,col,657,!pizza)
+         text(s.ar,1494+offset*.53,87+offset,pizza?103:114,col,646)
+       }
        for(const x of [931,1117])rect(accent,x,49,5,75)
      }else{
        for(const y of [5,157])rect(accent,0,y,2048,6)
@@ -497,13 +496,12 @@ export function marketAtlas(places){
    if(cafe||pizza)region(panel,512,128,()=>{
      // Freestanding chalk menu and glazed transom drawn from the same map.
      rect('#191f1d',0,0,128,128)
-     if(pizza)slice(64,30,.38)
-     else cup(62,33,.45,ink,'#191f1d')
-     text(s.ar,64,67,20,ink,113)
-     for(let j=0;j<4;j++){
-       rect('#f5dfb4',17,85+8*j,45+random()*29,2)
-       rect('#d2a874',97,85+8*j,14,2)
-     }
+     if(pizza)slice(64,22,.29)
+     else cup(62,24,.37,ink,'#191f1d')
+     text(s.ar,64,48,20,ink,113)
+     rect('#bf9e70',16,62,96,1)
+     const menu=pizza?['مارغريتا','خضار','أجبان']:piano?['إسبريسو','كابتشينو','كيك']:['قهوة','شاي بالنعناع','ليموناضة']
+     menu.forEach((item,j)=>text(item,64,74+j*19,16,'#f5dfb4',102))
      rect(base,128,0,384,128)
      if(piano)keys(138,8,21,17.3,112,ink,base)
      else if(pizza){

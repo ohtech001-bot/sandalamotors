@@ -2,7 +2,7 @@ import { Mesh, MeshStandardMaterial, RingGeometry, DoubleSide } from 'three'
 
 /**
  * @typedef {[speed:number, acceleration:number, braking:number, agility:number, traction:number, kg:number, damping:number]} HandlingProfile
- * @typedef {{type:string, power:number, profile?:HandlingProfile, electric?:boolean, looseGrip?:number, wheelbase?:number}} Bike
+ * @typedef {{type:string, power:number, stockKph?:number, profile?:HandlingProfile, electric?:boolean, looseGrip?:number, wheelbase?:number}} Bike
  * @typedef {Partial<Record<'levels'|'tires'|'suspension'|'brakes',Record<number,number>>>} Upgrades
  */
 // The ID in an existing collection is its index. Append editions only.
@@ -82,10 +82,13 @@ export function bikeSpec(bike, id, save={}) {
   const tires = save.tires?.[id] || 0
   const suspension = save.suspension?.[id] || 0
   const brakes = save.brakes?.[id] || 0
-  const scale = {'رياضية':17, 'شوارع':14, 'ترابية':7, 'سكوتر':6}[bike.type] || 11
+  const stock = bike.stockKph ? bike.stockKph / 3.6 : speed
+  // Keep small scooters and learner bikes in their own performance band.
+  // A short-geared MX bike can still accelerate hard at a lower top speed.
+  const launch = bike.stockKph ? Math.min(1,bike.stockKph/(bike.type==='ترابية'?110:180)) : 1
   return {
-    top: speed + scale * tier + engine * 1.8,
-    accel: acceleration + 2.9 * tier + engine * .64,
+    top: stock + engine * Math.min(1.8,stock*.04),
+    accel: (acceleration + 2.9 * tier + engine * .64) * launch,
     brake: braking + 1.4 * tier + brakes * 1.1,
     handling: agility - tier * .074 + suspension * .01,
     grip: traction + tier * .055 + tires * .036,

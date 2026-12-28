@@ -1,5 +1,7 @@
 # Local checks
 
+Run `npm run test:orders` after building. The unit tests cover pickup and delivery at mapped stops, timeouts, two-stop jobs, interrupted handoffs, fare calculation and persisted totals. The Chrome test checks the board at several landscape sizes, selection, cancellation, paused timers, classic orders, the pizza counter, wheelies and nitro.
+
 Run `npm run test:rendering` for the bike surfaces, rider pose, flock and lighting tests. The browser checks compare rendered pixels during travel, after a camera cut and with blur disabled. They also check WebGL errors and render-target disposal. Use `node tools/test_district_perf.mjs --high` to sample the high preset at the same drawing-buffer size as the default run.
 
 Run `npm run test:effects` for the suspension probes, two-bone solver, fabric constraints, weather volume, fracture cells, GPU particle buffers, reflection clipping, trail relief, normal maps and mapped props. After a fresh build, `npm run test:effects:web` renders the four weather presets, checks GPU cleanup, and opens the portable game offline to inspect the mirror pass, shelters and a delivery. Use `node tools/test_shop_windows.mjs` for the separate material check. Run `npm run test:touch` for landscape enforcement, map preservation and multi-touch release. Test native lock support on physical devices separately.

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import world from '../assets/geodata/world.json' with {type:'json'}
 import meta from '../assets/geodata/routes.json' with {type:'json'}
-import {createNetwork,gap,inside,lengthOf,onMap,yaw} from '../wayfinding.js'
+import {createNetwork,gap,inside,lengthOf,onLine,onMap,yaw} from '../wayfinding.js'
+import {streetStopsFor,findStreet} from '../sandalaStreets.js'
 import {integrateStreetData,villageEntries,inbound,locationName,guidance,islandBlocked} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
 import {itinerary,relocate,stepExplore} from '../expedition.js'
@@ -68,8 +69,13 @@ test('Street profiles preserve the surveyed centrelines and constrain one-way wi
  assert.equal(g.roads.filter(r=>r.oneway).length,25)
  assert.equal(g.roads.filter(r=>r.roundabout).length,6)
  for(const [i,r] of g.roads.entries()){
+   if(r.estimated){assert.ok(['s1','s2','s3'].includes(r.id));continue}
    const source=world.roads[i]
-   assert.deepEqual(r.points,source.points)
+   const idx={w123803812:5,w123803815:14}[r.id]
+   if(idx){
+     near(lengthOf(r.points),lengthOf(source.points))
+     assert.deepEqual(r.points.filter((_,i)=>i!==idx),source.points)
+   }else assert.deepEqual(r.points,source.points)
    assert.equal(r.width,r.oneway?Math.min(source.width,r.roundabout?6.1:4.45):source.width)
    if(r.roundabout)assert.equal(r.oneway,true)
  }
@@ -118,7 +124,34 @@ function distances(reverse){
  }
  return best
 }
-test('All 855 connected nodes have shortest directed outward and return paths, with no jumps across gaps',()=>{
+test('Street labels, arrival points and links match the playable roads in both directions',()=>{
+ const streets=streetStopsFor(g,net)
+ assert.equal(streets.length,11)
+ for(const s of streets){
+   assert.equal(findStreet(g,s.stop)?.id,s.id,s.ar)
+   assert.ok(route.safe(s.x,s.z)&&net.contact(s.x,s.z),s.ar)
+   assert.ok(net.route(s.x,s.z,arrival)&&net.route(arrival.x,arrival.z,s.stop),s.ar)
+ }
+ const links=g.roads.filter(r=>r.estimated)
+ const west=streets[1].stop
+ const path=net.route(west.x,west.z,streets[4].stop,west.a)
+ const turn=guidance(path,west,{geo:g,net})
+ assert.equal(turn.street?.ar,'شارع جابر بن حيان')
+ assert.equal(turn.direction,'right')
+ assert.equal(links.length,3)
+ for(const r of links){
+   const d=lengthOf(r.points)
+   const a=onLine(r.points,0),b=onLine(r.points,d)
+   near(net.route(a.x,a.z,b).meters,d)
+   near(net.route(b.x,b.z,a).meters,d)
+   for(let m=0;m<d;m+=.5){
+     const {x,z}=onLine(r.points,m)
+     assert.ok(net.contact(x,z)&&!h.blocked(x,z,r.width/2),r.id+' at '+m)
+   }
+ }
+})
+
+test('All 872 connected nodes have shortest directed outward and return paths, with no jumps across gaps',()=>{
  const out=distances(false),back=distances(true)
  let reached=0
  for(const [i,n] of net.nodes.entries()){
@@ -134,7 +167,7 @@ test('All 855 connected nodes have shortest directed outward and return paths, w
    near(from.meters,back[i])
    reached++
  }
- assert.equal(reached,855)
+ assert.equal(reached,872)
  assert.equal(net.nodes.length-reached,5)
 })
 
@@ -163,8 +196,8 @@ test('The northwest arrival faces the village from the right lane, clear of the 
  near((x-snap.x)*Math.cos(a)-(z-snap.z)*Math.sin(a),1.54)
  assert.ok(snap.distance<snap.edge.r)
  assert.ok((x-target.x)*Math.sin(a)+(z-target.z)*Math.cos(a)>0)
- assert.equal(label(arrival),'Sandala approach')
- assert.equal(label(entries[1].stop),'West approach')
+ assert.equal(label(arrival),'Al-Quds St')
+ assert.equal(label(entries[1].stop),'Al-Shuhada St')
  assert.deepEqual(guidance(net.route(x,z,target),arrival),{direction:'ahead',metres:145})
 })
 
@@ -244,19 +277,19 @@ test('Every pair of roadside stops and entrances has a connected drivable itiner
  }
 })
 
-test('Full throttle settles smoothly on a level, straight village approach',()=>{
+test('The village approach allows full throttle past both old speed limits',()=>{
  const spec=bikeSpec(bikes[0],0,{})
  for(const simulation of [false,true]){
    const p={distance:0},height=()=>0
    const state={geo:g,p,net,habitat:h,height,simulation,obstacle:()=>false}
    relocate(p,arrival,height)
    let total=0
-   for(let i=0;i<1200;i++){
+   for(let i=0;i<480;i++){
      const before=p.throttle
      assert.equal(stepExplore(state,{gas:1},spec,.01),null)
-     if(i>400)total+=Math.abs(p.throttle-before)
+     if(i>160)total+=Math.abs(p.throttle-before)
    }
-   assert.ok(p.v>13&&p.v<13.89)
+   assert.ok(p.v>30&&p.v<spec.top)
    assert.ok(total<.05,'Throttle pumped by '+total)
  }
 })

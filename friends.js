@@ -16,7 +16,7 @@ async function send(body){
    return data
  }finally{clearTimeout(timer)}
 }
-const neutral=()=>({turn:0,gas:0,brake:0,boost:false,trick:false,reset:false})
+const neutral=()=>({turn:0,gas:0,brake:0,boost:false,trick:false,drift:false,reset:false})
 function order(racers){
  return racers.map((_,i)=>i).sort((a,b)=>{
    const p=racers[a],q=racers[b]
@@ -209,8 +209,8 @@ export function createRooms({t,root,page,button,options,save,name,enter,finished
    else if(!roster&&$('#room-code'))setup()
  }
  function change(k,v){if(k==='netbike')bike=+v;else if(k==='nettrack')track=+v}
- function frame({turn,gas,brake,boost,trick}){
-   Object.assign(input,{turn,gas,brake,boost,trick})
+ function frame({turn,gas,brake,boost,trick,drift}){
+   Object.assign(input,{turn,gas,brake,boost,trick,drift})
    lastInput=performance.now()
    return alpha()
  }

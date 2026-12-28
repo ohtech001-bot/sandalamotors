@@ -10,7 +10,7 @@ const filename=script.match(/from '\.\/(.+\.wav)\?url'/)[1]
 const wav=readFileSync(new URL(filename,root))
 const browser=await chromium.launch({channel:'chrome'})
 try{
- const page=await browser.newPage()
+ const page=await browser.newPage({hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>errors.push(e.message))
  await page.route('**/*',route=>{
@@ -30,6 +30,7 @@ try{
    const original=AudioNode.prototype.connect
    AudioNode.prototype.connect=function(to,...args){
      if(to instanceof AudioDestinationNode){
+       window.output=this
        const probe=window.probe=this.context.createAnalyser()
        probe.fftSize=8192
        probe.smoothingTimeConstant=0
@@ -51,11 +52,58 @@ try{
      return node
    }
    const audio=window.audio=createAudio()
-   audio.mix(1,0)
+   audio.mix(0,1)
    audio.volume(.75)
-   document.querySelector('button').onclick=()=>audio.unlock()
+   const button=document.querySelector('button')
+   button.onclick=()=>{
+     audio.unlock()
+     const ctx=audio.context,meter=ctx.createAnalyser()
+     meter.fftSize=32768
+     window.output.connect(meter)
+     const end=ctx.currentTime+.24,timeout=performance.now()+4000
+     audio.cue(button.dataset.action)
+     window.clicked=(async()=>{
+       while(ctx.currentTime<end){
+         if(performance.now()>timeout)throw Error('Menu sound clock stalled')
+         await new Promise(done=>setTimeout(done,10))
+       }
+       const samples=new Float32Array(meter.fftSize)
+       meter.getFloatTimeDomainData(samples)
+       window.output.disconnect(meter)
+       return Math.sqrt(samples.reduce((sum,x)=>sum+x*x,0)/samples.length)
+     })()
+   }
  })
- await page.click('button')
+ const button=page.locator('button')
+ const press=async(action,props={})=>{
+   await page.evaluate(async({action,props})=>{
+     document.querySelector('button').dataset.action=action
+     const audio=window.audio
+     audio.mute(!!props.muted)
+     audio.mix(0,props.effects??1)
+     audio.volume(props.volume??.75)
+     // Exercise the cue at a settled slider level, after the short volume ramp.
+     if(props.volume)await new Promise(done=>setTimeout(done,300))
+     if(props.resume)await audio.context.suspend()
+     window.clicked=null
+   },{action,props})
+   if(props.resume)await button.press('Enter')
+   else await button.tap()
+   return page.evaluate(()=>window.clicked)
+ }
+ const launch=await press('explore')
+ assert.ok(launch>.003,'first touch is audible with engine volume at zero')
+ const tap=await press('settings',{resume:true})
+ assert.ok(tap>.003,'keyboard after suspension')
+ const focus=await press('focus')
+ assert.ok(focus>.0005&&focus<tap)
+ for(const action of ['play','events','garage','dealer','shop','help','full']){
+   assert.ok(await press(action)>.003,'audible menu cue for '+action)
+ }
+ assert.ok(await press('settings',{volume:.15})<tap*.65)
+ for(const options of [{effects:0},{volume:0},{muted:true}])assert.equal(await press('play',options),0)
+ assert.ok(await press('audio')>.001)
+ console.log('PASS menu touch, keyboard, resume, FX mix, volume and mute', {launch,tap})
  await page.waitForFunction(()=>window.clips.length===2&&window.probe.context.state==='running')
  const read=props=>page.evaluate(async props=>{
    const {audio,probe}=window

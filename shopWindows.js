@@ -2,6 +2,7 @@ import * as T from 'three'
 import {marketAtlas,palette,panelRects} from './shopArt.js'
 import {shopPlans,shopObstacle} from './shopSites.js'
 import {generator} from './habitatIndex.js'
+import {shopGlass} from './shopGlass.js'
 export {shopPlans}
 
 // Positions and shop interiors are illustrative. Only publish a display for
@@ -28,22 +29,44 @@ export function createShops(scene,geo,height,habitat,net){
      varying vec3 inPorch;
      varying vec4 lightsAt;
      uniform float porchPower;
+     float speckle(vec2 uv){
+       vec3 p=fract(vec3(uv.xyx)*.1031);
+       p+=dot(p,p.yzx+33.33);
+       return fract((p.x+p.y)*p.z);
+     }
      float underLamp(vec3 offset){
        float d2=dot(offset,offset);
        return smoothstep(.3,1.,-offset.y*inversesqrt(.002+d2))/(1.+.32*d2);
      }
-   `+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+   `+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     if(lightsAt.w<-.5){
+       vec2 coords=inPorch.xz/vec2(.62,.34);
+       float aa=max(length(fwidth(coords)),.002);
+       coords.x+=.5*mod(floor(coords.y),2.);
+       vec2 frac=abs(fract(coords)-.5);
+       float edge=1.-smoothstep(.0,.009+aa*.48,.5-max(frac.x,frac.y));
+       float stone=.8+.18*speckle(floor(coords));
+       float ao=.29+.71*smoothstep(.12,2.7,inPorch.z);
+       vec2 ground=vec2(abs(inPorch.x)-lightsAt.x*1.6,inPorch.z-.8);
+       ao*=1.-.59*exp(-dot(ground,ground*vec2(1.,9.)));
+       diffuseColor.rgb*=stone*ao*(1.-edge*.56*(1.-smoothstep(.012,.15,aa)));
+     }else{
+       diffuseColor.rgb*=.68+.32*smoothstep(.0,.165,inPorch.y);
+       diffuseColor.rgb*=.77+.23*smoothstep(.13,1.37,inPorch.z);
+     }
+   `).replace('#include <emissivemap_fragment>',`
      #include <emissivemap_fragment>
      if(lightsAt.y>0.){
        float light=underLamp(inPorch-lightsAt.xyz)+underLamp(inPorch-lightsAt.xyz*vec3(-1.,1.,1.));
-       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.712,.44)*porchPower*(lightsAt.w*3.1+.87*light);
+       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.712,.44)*porchPower*(max(0.,lightsAt.w)*3.1+.87*light);
      }
    `)
  }
  metal.customProgramCacheKey=()=>'shop-porch-v1'
  const sign=new T.MeshStandardMaterial({map,metalness:.08,roughness:.46,emissiveMap:map,emissive:0xffffff})
- const pane=new T.MeshStandardMaterial({map,metalness:.14,roughness:.22,envMapIntensity:.72,emissiveMap:map,emissive:0xffe4c3})
- const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0)
+ const pane=shopGlass(map,power)
+ const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0),round=new T.CylinderGeometry(1,1,1,16)
  const helper=new T.Object3D(),tone=new T.Color(),bundles=[]
  const slate='#22292a',aluminium='#aaa9a0',ivory='#ebe4ce'
  places.forEach((site,i)=>{
@@ -59,23 +82,39 @@ export function createShops(scene,geo,height,habitat,net){
    const part=new T.Group()
    part.name=site.id;part.position.set(x,base,z);part.rotation.y=Math.atan2(nx,nz)
    bundles.push(part);group.add(part)
-   const labels=[],glass=[],boxes=[],fruit=[]
+   const labels=[],glass=[],boxes=[],fruit=[],discs=[]
    function box(color,u,y,d,width,h,l,tilt=0,roll=0){
      helper.position.set(u,y,d);helper.scale.set(width,h,l)
      helper.rotation.set(tilt,0,roll);helper.updateMatrix()
      boxes.push([helper.matrix.clone(),color])
    }
-   function quad(batch,u,y,d,width,h,region,tilt=0){
-     batch.push([u,y,d,width,h,...region,tilt])
+   function disc(color,u,y,d,r,h,tilt=0){
+     helper.position.set(u,y,d);helper.scale.set(r,h,r)
+     helper.rotation.set(tilt,0,0);helper.updateMatrix()
+     discs.push([helper.matrix.clone(),color])
+   }
+   function bud(color,u,y,d,r,h,roll=0){
+     helper.position.set(u,y,d);helper.scale.set(r,h,r)
+     helper.rotation.set(.18,0,roll);helper.updateMatrix()
+     fruit.push([helper.matrix.clone(),color])
+   }
+   function quad(batch,u,y,d,width,h,region,tilt=0,side=0){
+     batch.push([u,y,d,width,h,...region,tilt,side])
    }
    if(standalone){
-     box('#ccbea2',0,1.45,-2.05,w+.3,3.99,4.1)
+     // The plot behind a road can drop more than half a metre. Extend
+     // the plinth to the lowest measured corner without tilting the room.
+     const bottom=Math.min(-.545,...[-.5,0,.5].flatMap(k=>
+       [0,-2.05,-4.1].map(d=>floor(k*w,d)-base-.12)))
+     box('#ccbea2',0,1.658,-2.05,w+.3,3.574,4.1)
+     box('#786e61',0,(bottom-.1)/2,-2.05,w+.322,-.1-bottom,4.104)
      for(let j=0;j<22;j++)box('#b6b7af',w*((j+.5)/22-.5),3.52,-1.87,w/22+.005,.095,4.93)
      box(slate,0,3.43,-1.85,w+.55,.13,5)
      for(const s of [-1,1])box('#afa28a',s*(w/2+.1),1.58,0,.24,3.47,.32)
    }
    // Door sill and display stock sit level. Individual paving strips meet
    // the sloping verge, including streets with a strong transverse slope.
+   const paving=boxes.length
    box('#948a79',0,-.524,landing/2,w+.12,1.044,landing)
    box('#c6bdab',0,-.046,landing/2,w+.13,.092,landing+.012)
    if(!wash){
@@ -88,9 +127,10 @@ export function createShops(scene,geo,height,habitat,net){
        if(run<=.1)continue
        const tilt=-Math.atan2(delta,run)
        box(k%3?'#aaa395':'#afa99b',u,delta/2-.44,(apron+landing)/2-.44*Math.sin(tilt),
-         tile-.009,.88,Math.hypot(run,delta),tilt)
+         tile,.88,Math.hypot(run,delta),tilt)
      }
    }
+   const endPaving=boxes.length
    const skin=wash?.045:.18
    box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
    quad(glass,0,1.25,skin,w-.06,2.49,window)
@@ -119,7 +159,7 @@ export function createShops(scene,geo,height,habitat,net){
          for(const y of [.406,2.194])box(accent,center,y,.31,span,.026,.024)
          const end=side*w*.466
          for(let j=0;j<4;j++)box(j%2?tint:accent,end+j*side*.059,1.26,.319,.043,2.51,.095)
-         for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
+         if(piano)for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
            [panel[0]+128,panel[1],384,128])
        }else{
          box(accent,center,.36,.244,span,.18,.06)
@@ -127,7 +167,7 @@ export function createShops(scene,geo,height,habitat,net){
        }
      }
    }
-   const depth=wash?.07:Math.min(grocery?2.14:1.83,setback)
+   const depth=wash?.07:Math.min(grocery?2.14:pizza?1.15:1.83,setback)
    const boardHeight=grocery?.86:.72,y=grocery?3.18:2.87
    const top=y+.5*boardHeight
    box(tint,0,y,depth-.03,w+.03,boardHeight,.08)
@@ -139,7 +179,7 @@ export function createShops(scene,geo,height,habitat,net){
      for(const f of [-.489,-.192,.18,.49]){
        const u=w*f
        box(aluminium,u,underside-.051,depth*.51,.073,.11,depth)
-       box(aluminium,u,underside-.39,depth*.347,.062,.061,depth*.65,-.57)
+       if(!cafe&&!pizza)box(aluminium,u,underside-.39,depth*.347,.062,.061,depth*.65,-.57)
        if(Math.abs(f)>.4){
          box(ivory,u,underside/2,.29,.094,underside,.093)
          box(slate,u,underside-.136,depth*.73,.29,.064,.265)
@@ -149,6 +189,42 @@ export function createShops(scene,geo,height,habitat,net){
        const u=w*.49*side
        box(cafe||pizza?tint:'#cfcebd',u,y,depth/2,.058,boardHeight,depth)
        box('#fff0c8',u*.45,underside-.12,depth*.56,1.12,.034,.17)
+     }
+   }
+   if(pizza){
+     // Scalloped canvas over the takeaway counter, stitched in alternate
+     // linen and oxblood widths. Rounded valance and aluminium end rails.
+     const cloth=w/29,run=.64,slope=.214
+     for(let i=0;i<29;i++){
+       const u=(i-14)*cloth,ink=i%2?'#e4d2b0':'#9e3424'
+       box(ink,u,2.46,depth+run*.5,cloth+.002,.035,run+.054,slope)
+       box(ink,u,2.33,depth+run,cloth+.002,.147,.043)
+       disc(ink,u,2.273,depth+run,cloth*.5,.041,Math.PI/2)
+     }
+     for(const s of [-1,1]){
+       box(slate,s*(w*.5+.009),2.435,depth+run*.5,.052,.061,.71,slope)
+       box(slate,s*(w*.5+.009),2.191,depth+.014,.035,.045,1.22,-.291)
+     }
+   }
+   if(standalone){
+     // The side elevations are visible up and down the street. Inset
+     // illuminated name boards above bands of ventilated cedar cladding.
+     const plank=generator(site.id+'slats')
+     for(const s of [-1,1]){
+       const u=s*(w*.5+.163)
+       box(slate,u,1.601,-1.984,.043,3.241,4.09)
+       for(let j=0;j<32;j++){
+         const tone=plank()
+         box(tone>.72?'#855533':tone>.34?'#79543d':'#80563d',u+s*.044,1.682,-4.008+(j+.5)*.127,
+           .064,3.054,.114)
+       }
+       box(slate,u+s*.076,.166,-1.984,.132,.342,4.12)
+       box(tint,u+s*.099,2.113,-2.05,.128,.655,3.84)
+       quad(labels,u+s*.166,2.113,-2.05,3.735,.542,fascia,0,s)
+       for(const d of [-3.36,-.74]){
+         box(slate,u+s*.178,2.635,d,.365,.043,.176)
+         box('#fff0c8',u+s*.308,2.594,d,.092,.037,.168)
+       }
      }
    }
    if(trade==='produce'){
@@ -196,6 +272,62 @@ export function createShops(scene,geo,height,habitat,net){
      for(let j=0;j<12;j++)box('#747372',w*.33,.2+j*.027,1.166,1.89,.009,.018)
    }else if(cafe||pizza){
      const wood=piano?'#513228':'#995f3d',frame=piano?'#b58b49':'#352923'
+     // Mullions, outdoor pendant lights and independent shop trims.
+     const gold=pizza?'#b18558':accent
+     if(cafe){
+       const pitch=w*.193
+       for(const side of [-1,1]){
+         if(!piano){
+           for(const ix of [-.5,.5]){
+             const u=side*w*.274+ix*pitch
+             const radius=pitch*.49
+             for(let i=0;i<16;i++){
+               const a=(i+.5)*Math.PI/16
+               box(gold,u+radius*Math.cos(a),1.395+radius*Math.sin(a),.331,
+                 .057,.202*radius,.072,0,a)
+             }
+             for(const k of [-1,1])box(gold,u+radius*k,.9,.331,.049,1.017,.073)
+           }
+         }else{
+           // Brass marquee and vertical lighting strips echo the keys.
+           for(let j=0;j<9;j++){
+             const x=side*(w*.092+j*.459)
+             box(gold,x,2.393,depth-.03,.094,.071,.105)
+             bud('#fff0c8',x,2.329,depth-.03,.046,.05)
+           }
+         }
+         const edge=side*(w*.5-.117)
+         for(let i=0;i<5;i++)box(i%2?frame:wood,edge-side*.052*i,1.266,.421,.044,2.525,.085)
+         box(gold,edge-side*.105,.145,.422,.295,.285,.154)
+         box(gold,edge-side*.105,2.35,.422,.295,.065,.154)
+       }
+       for(let i=-3;i<=3;i++){
+         const x=i*w*.145,z=depth*.841
+         const y=2.142+Math.abs(i%2)*.087
+         disc(frame,x,(2.467+y)/2,z,.011,2.467-y)
+         disc(gold,x,y+.032,z,.04,.066)
+         bud('#fdd78f',x,y-.054,z,.09,.115)
+         if(!piano){
+           for(const k of [-1,1])disc(gold,x,y-.045+k*.076,z,.086,.028)
+           for(let j=0;j<6;j++)box(gold,x+.087*Math.cos(j*1.047),y-.042,z+.087*Math.sin(j*1.047),.013,.169,.013)
+         }
+       }
+     }
+     // Planters inside the existing furniture bands. Each stem follows
+     // a different arc with clustered elliptical leaves and flowers.
+     const foliage=generator(site.id+'terrace')
+     for(const s of [-1,1]){
+       const edge=s*w*.465,z=1.219
+       disc(piano?'#4c3831':'#98513a',edge,.226,z,.199,.442)
+       disc(piano?gold:'#bd7350',edge,.427,z,.222,.075)
+       disc('#382824',edge,.467,z,.198,.018)
+       for(let j=0;j<33;j++){
+         const a=j*2.39996,h=foliage()*.53+.27,r=(.84-h)*.45+.058
+         const dx=Math.sin(a),x=edge+dx*r,d=z+Math.cos(a)*r
+         bud(['#294331','#637331','#3f612e','#819745'][j%4],x,.378+h*.77,d,.079,.237,-dx*r*2.6)
+         if(j%4===0)bud(pizza?'#b53d2e':piano?'#daa38b':'#e9d3b7',x,.584+h*.77,d,.043,.057)
+       }
+     }
      // Keep furniture in the two outer setback bands already reserved by
      // the collision index. The centre remains open to the footpath.
      const u=w*.305
@@ -235,13 +367,16 @@ export function createShops(scene,geo,height,habitat,net){
      }else{
        // Two cafe tables, brass edge or timber trim, paired seats and cups.
        for(const [x,d] of [[-w*.354,.845],[w*.402,.876]]){
-         box(frame,x,.028,d,.404,.056,.391)
-         box(frame,x,.371,d,.067,.695,.067)
-         box(frame,x,.713,d,.621,.049,.617)
-         box(piano?'#d3c7b3':wood,x,.754,d,.61,.036,.607)
-         box('#dcd5be',x,.78,d,.159,.012,.159)
-         box('#fff3db',x,.841,d,.096,.113,.096)
-         box('#523429',x,.899,d,.078,.005,.078)
+         disc(frame,x,.028,d,.223,.056)
+         disc(frame,x,.371,d,.046,.695)
+         disc(frame,x,.713,d,.353,.049)
+         disc(piano?'#d3c7b3':wood,x,.754,d,.342,.036)
+         for(const k of [-1,1]){
+           disc('#dcd5be',x+k*.133,.78,d,.089,.015)
+           disc('#fff3db',x+k*.133,.832,d,.051,.091)
+           disc('#523429',x+k*.133,.879,d,.043,.005)
+           disc('#fff3db',x+k*.197,.836,d,.025,.021,Math.PI/2)
+         }
          for(const side of [-1,1]){
            if(x>0&&side<0)continue
            const a=x+side*.563
@@ -251,9 +386,6 @@ export function createShops(scene,geo,height,habitat,net){
            box(piano?'#7b3432':'#376652',a,.477,d,.401,.067,.425)
            box(wood,a+side*.187,.694,d,.052,.503,.433,0,-side*.12)
          }
-         box(slate,x,2.236,d,.017,.371,.017)
-         box(frame,x,2.046,d,.232,.102,.232)
-         box('#fdd78f',x,1.981,d,.207,.047,.207)
        }
      }
    }else{
@@ -261,25 +393,31 @@ export function createShops(scene,geo,height,habitat,net){
      for(let j=0;j<6;j++)box('#777b78',0,2.48-j*.022,.091,w-.2,.015,.042)
    }
    for(const [data,material] of [[labels,sign],[glass,pane]]){
-     const pos=[],uv=[],idx=[]
-     for(const [u,y,d,width,h,a,t,W,H,tilt] of data){
+     const pos=[],uv=[],idx=[],size=[]
+     for(const [u,y,d,width,h,a,t,W,H,tilt,side] of data){
        const n=pos.length/3
        for(const [l,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-         pos.push(u+l*width*.5,y+v*h*.5*Math.cos(tilt),d+v*h*.5*Math.sin(tilt))
+         if(side)pos.push(u,y+v*h*.5,d-side*l*width*.5)
+         else pos.push(u+l*width*.5,y+v*h*.5*Math.cos(tilt),d+v*h*.5*Math.sin(tilt))
+         size.push(width,h,wash?0:1)
          uv.push((a+(l>0?W-3:3))/2048,1-(t+(v<0?H-3:3))/2048)
        }
        idx.push(n,n+1,n+2,n,n+2,n+3)
      }
      const geom=new T.BufferGeometry()
      geom.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+     if(material===pane)geom.setAttribute('baySize',new T.Float32BufferAttribute(size,3))
      geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
      const mesh=new T.Mesh(geom,material);mesh.receiveShadow=true;part.add(mesh)
    }
-   for(const [items,geom] of [[boxes,cube],[fruit,sphere]]){
+   for(const [items,geom] of [[boxes,cube],[fruit,sphere],[discs,round]]){
      if(!items.length)continue
      const batch=geom.clone(),fixture=[]
-     for(const [,ink] of items)fixture.push(w*.49*.45,wash?0:y-boardHeight/2-.12,depth*.56,
-       ink==='#fff0c8'||ink==='#fdd78f'?1:0)
+     items.forEach(([,ink],j)=>{
+       const apron=geom===cube&&j>=paving&&j<endPaving
+       fixture.push(w*.49*.45,wash?0:y-boardHeight/2-.12,depth*.56,
+         apron?-1:ink==='#fff0c8'||ink==='#fdd78f'?1:0)
+     })
      batch.setAttribute('fixture',new T.InstancedBufferAttribute(new Float32Array(fixture),4))
      const inst=new T.InstancedMesh(batch,metal,items.length)
      items.forEach(([m,c],j)=>{inst.setMatrixAt(j,m);inst.setColorAt(j,tone.set(c))})
@@ -293,7 +431,6 @@ export function createShops(scene,geo,height,habitat,net){
    const night=1-T.MathUtils.smoothstep(options.sun?.y??Math.sin(((options.hour??12)-6)*Math.PI/12),-.1,.24)
    power.value=night
    sign.emissiveIntensity=.21+night*.63
-   pane.emissiveIntensity=.24+night*.7
    pane.roughness=options.weather==='rain'?.115:.22
  }
  return {places,update,blocked:(x,z,r)=>shopObstacle(places,x,z,r),dispose(){
@@ -302,6 +439,6 @@ export function createShops(scene,geo,height,habitat,net){
      if(m.isInstancedMesh)m.dispose()
      m.geometry.dispose()
    }
-   for(const resource of [cube,sphere,metal,pane,sign,map])resource.dispose()
+   for(const resource of [cube,sphere,round,metal,pane,sign,map])resource.dispose()
  }}
 }

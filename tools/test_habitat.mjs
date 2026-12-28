@@ -61,7 +61,7 @@ try{
        for(let k=0;k<m.count;k++){
          if(!Number.isFinite(arr[16*k+13]))throw Error('Invalid vegetation height')
          const x=arr[16*k+12],z=arr[16*k+14]
-         if(layer.blocked(x,z,.4)||layer.sanctuary(x,z,.4))throw Error('Vegetation intersects a building')
+         if(layer.buildingBlocked(x,z,.4)||layer.sanctuary(x,z,.4))throw Error('Vegetation intersects a building')
          if(!m.name.startsWith('stalk'))plants.push([x,z])
        }
      })

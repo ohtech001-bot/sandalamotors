@@ -56,6 +56,7 @@ try{
  await shot('bakery')
  const before=await balance()
  await ui('pickup')
+ await p.locator('[data-confirm]').tap()
  await p.locator('#task:not(:empty)').waitFor()
  await p.waitForFunction(()=>window.passes>2)
  await shot('rain')

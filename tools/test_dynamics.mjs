@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import {stepRide,maxYaw} from '../dynamics.js'
-import {createControls} from '../controls.js'
+import {stepRide,maxYaw,resetMotion} from '../dynamics.js'
+import {createControls,guardRideKey} from '../controls.js'
 import {createRaceCamera} from '../raceCamera.js'
 import {circuits,circuit} from '../circuits.js'
 
@@ -25,7 +25,12 @@ assert.ok(ride(rider(),gas,5,{},{...bike,mass:280}).v<normal.v)
 assert.ok(ride(rider(),gas,5,{surface:'dirt'}).v<normal.v)
 const nitro=ride(rider(),{...gas,boost:true},5)
 assert.ok(nitro.v>normal.v&&nitro.fuel<10&&nitro.fuel>=0)
+assert.equal(ride(nitro,{...gas,boost:true},3).fuel,0)
+assert.equal(nitro.boost,false)
 assert.equal(ride(nitro,gas,13).fuel,100)
+assert.equal(ride(rider(),{boost:true},.5).fuel,100)
+assert.equal(ride(rider(12),{boost:true,brake:1},.5).fuel,100)
+assert.ok(ride(rider(bike.top),{...gas,boost:true},2).v>bike.top+5)
 const stoppage=surface=>ride(rider(25),{brake:1},5,{surface,simulation:true,allowReverse:false})
 const dry=stoppage('asphalt'),wet=stoppage('wet'),ice=stoppage('ice')
 assert.ok(dry.distance<wet.distance&&wet.distance<ice.distance)
@@ -54,6 +59,27 @@ const skid=ride(rider(28),{brake:1,turn:1},.5,{simulation:true,surface:'ice'})
 assert.ok(skid.slip>.3&&skid.frontTravel>0&&skid.rearTravel<0)
 const wheelie=ride(rider(10),{...gas,trick:true},1)
 assert.ok(wheelie.tilt>.5&&wheelie.rearTravel>0)
+for(const simulation of [false,true]){
+  const opts={simulation}
+  const input={gas:1,turn:1,drift:true}
+  const left=ride(rider(24),input,.55,opts)
+  const right=ride(rider(24),{...input,turn:-1},.55,opts)
+  const usual=ride(rider(24),{...input,drift:false},.55,opts)
+  const wetDrift=ride(rider(24),input,.55,{...opts,surface:'wet'})
+  assert.ok(left.v<usual.v&&left.slip>.8&&left.slide>.3)
+  assert.ok(left.rearSpin<left.frontSpin*.65&&left.forkYaw<0)
+  assert.ok(left.x<0&&left.a>0&&right.x===-left.x&&right.slide===-left.slide)
+  assert.ok(wetDrift.slide>left.slide&&left.tilt===0)
+  const straight=ride(rider(24),{drift:true,boost:true,trick:true},.5,opts)
+  assert.ok(straight.v<22&&!straight.boost&&!straight.stuntTime&&straight.x===0)
+  assert.equal(ride(rider(4),{drift:true},.2,opts).rearLock,0)
+  assert.equal(ride(rider(-6),{drift:true},.2,opts).rearLock,0)
+  assert.equal(ride(rider(18),input,.35,{...opts,airborne:true}).slide,0)
+  ride(left,gas,1,opts)
+  assert.ok(Math.abs(left.slide)<.01&&left.rearLock===0)
+  resetMotion(right)
+  assert.ok(!right.rearLock&&!right.driftAngle&&!right.slide)
+}
 const jump=ride(rider(20),{brake:1,turn:1},.5,{airborne:true})
 assert.equal(jump.v,20)
 assert.equal(jump.a,0)
@@ -95,8 +121,18 @@ const inputs=createControls(save)
 assert.equal(inputs.read({KeyA:true}).turn,1)
 assert.equal(inputs.read({ArrowRight:true}).turn,-1)
 assert.equal(inputs.read({KeyW:true}).gas,1)
-assert.equal(inputs.read({Space:true}).trick,true)
+assert.equal(inputs.read({Space:true}).drift,true)
+assert.equal(inputs.read({Space:true}).trick,false)
+assert.equal(inputs.read({ControlLeft:true}).trick,true)
+assert.equal(inputs.read({ControlRight:true}).trick,true)
+assert.equal(inputs.read({ControlLeft:true}).drift,false)
+for(const [code,ctrlKey,expected] of [['Space',false,true],['KeyA',true,true],['KeyA',false,false],['KeyP',true,false]]){
+  let prevented=false
+  guardRideKey({code,ctrlKey,preventDefault(){prevented=true}})
+  assert.equal(prevented,expected)
+}
 assert.equal(inputs.read({ShiftLeft:true}).boost,true)
+assert.equal(inputs.read({ShiftRight:true}).boost,true)
 save.autoGas=true
 assert.equal(inputs.read().gas,1)
 assert.equal(inputs.read({KeyS:true}).gas,0)

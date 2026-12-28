@@ -88,8 +88,10 @@ for(const [id,b] of [...new Set([...bikes,...fictional])].entries()){
   for(const stat of ['top','accel','brake','handling','grip','suspension']) {
     assert.ok(upgraded[stat] > stock[stat], b.name+' '+stat)
   }
-  assert.ok(stock.top >= 36 && upgraded.top <= 65)
-  assert.ok(stock.accel >= 10 && upgraded.accel <= 17)
+  if(b.profile)assert.equal(stock.top,b.profile[0])
+  else assert.ok(b.stockKph>0&&Math.abs(stock.top*3.6-b.stockKph)<1e-6,b.name)
+  assert.ok(upgraded.top<=stock.top*1.201&&upgraded.top-stock.top<=9.0001)
+  assert.ok(stock.accel>0&&upgraded.accel<=17)
   assert.ok(stock.brake >= 16 && upgraded.brake <= 24)
   assert.ok(stock.mass > 0 && upgraded.mass === stock.mass)
   assert.equal(upgraded.electric,!!b.electric)

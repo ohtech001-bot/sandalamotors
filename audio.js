@@ -1,6 +1,13 @@
 import engineURL from './music-5s-bb1afbd80acd.wav?url'
 import {districtAudio} from './districtAudio.js'
 
+// Resonance of each menu switch in Hz. Keep the attack audible on a phone
+// even when the low end of the heavier ignition switches drops out.
+const switchHz={
+ focus:690,explore:285,play:316,events:377,garage:235,dealer:420,shop:480,
+ settings:535,help:615,full:455,audio:570
+}
+
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
 export function createAudio(){
@@ -33,7 +40,7 @@ export function createAudio(){
    node.type=type;node.frequency.value=hz;node.connect(level);node.start()
    return {source:node,level:level.gain}
  }
- function oneShot(type,hz,endHz,len,level,delay=0,to=bus){
+ function oneShot(type,hz,endHz,len,level,delay=0,to=bus,attack=.008){
    if(!ctx)return
    const t=ctx.currentTime+delay,out=gain(0,to),source=type==='noise'?ctx.createBufferSource():ctx.createOscillator()
    let node=source
@@ -47,9 +54,27 @@ export function createAudio(){
      }
    }else source.type=type
    if(hz){node.frequency.setValueAtTime(hz,t);node.frequency.exponentialRampToValueAtTime(endHz,t+len)}
-   out.gain.setValueAtTime(.0001,t);out.gain.linearRampToValueAtTime(level,t+.008)
+   out.gain.setValueAtTime(.0001,t);out.gain.linearRampToValueAtTime(level,t+attack)
    out.gain.exponentialRampToValueAtTime(.0001,t+len)
    node.connect(out);source.start(t);source.stop(t+len+.02)
+ }
+ function cue(action){
+   if(!ctx||muted||!volume||!effectLevel)return
+   if(!Object.hasOwn(switchHz,action)){
+     oneShot('sine',520,390,.062,.072)
+     return
+   }
+   // A short detent, the body of the switch, then the spring snapping back.
+   // Synthesize immediately on the FX bus, without waiting for engine decode.
+   const hz=switchHz[action],focus=action==='focus'
+   const launch=action==='explore'||action==='play'||action==='events'
+   // Leave a few render quanta for a newly opened context or an unmuting bus.
+   const delay=action==='audio'?.035:.012
+   oneShot('noise',2250+hz*2,720,.041,focus?.078:.23,delay,bus,.0015)
+   oneShot('triangle',hz*1.34,hz*.56,focus?.045:.105,focus?.078:.21,delay,bus,.003)
+   if(focus)return
+   oneShot('sine',hz*2.9,hz*2.37,.075,.084,delay+(launch?.043:.021),bus,.002)
+   if(launch)oneShot('noise',320,1950,.245,.225,delay+.01,bus,.025)
  }
  function event(name){
    // Short physical transients and timing signals, with independent envelopes.
@@ -85,11 +110,15 @@ export function createAudio(){
    }
    return loop(part)
  }
+ function resume(){
+   if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{})
+ }
  function unlock(){
-   if(ctx){if(ctx.state==='suspended')ctx.resume();return}
+   if(ctx){resume();return}
    const Context=window.AudioContext||window.webkitAudioContext
    if(!Context)return
    ctx=new Context()
+   resume()
    const comp=ctx.createDynamicsCompressor()
    comp.threshold.value=-14;comp.ratio.value=6;comp.connect(ctx.destination)
    master=gain(muted?0:volume,comp)
@@ -252,7 +281,7 @@ export function createAudio(){
        src.start(t,Math.random()*2,len)
      }
    },
-   cue(){oneShot('sine',520,390,.062,.072)},
+   cue,
    throttle(pitch,electric=false){
      if(!ctx)return
      if(electric){

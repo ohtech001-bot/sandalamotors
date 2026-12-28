@@ -66,6 +66,8 @@ try{
  await page.locator('#pickup:visible').waitFor()
  await shot('window')
  await button('pickup')
+ assert.equal(await page.locator('[data-offer]').count(),3)
+ await page.locator('[data-confirm]').tap()
  await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('توصيل'))
  assert.deepEqual(errors,[])
  console.log('Nine shop views, mapped and provisional businesses, ride, cancellation and pickup passed offline')

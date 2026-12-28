@@ -1,4 +1,5 @@
 import {inside,gap,onLine,yaw} from './wayfinding.js'
+import {connectVillage,streetSections,findStreet} from './sandalaStreets.js'
 
 // Draw, ride and route over one road profile. Widths are estimates, not a
 // survey. Keep the underlying clipped centreline and the original way ID.
@@ -28,7 +29,8 @@ export function integrateStreetData(geo,data){
    }
    if(inner>2)circles.push({x,z,r:inner-.4})
  }
- geo.village={...data,circles}
+ connectVillage(geo)
+ geo.village={...data,circles,streets:streetSections(geo)}
  return geo
 }
 function gap2(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
@@ -64,15 +66,15 @@ export function locationName(geo,rider,t){
  const contact=rider.edge?.road
  if(contact?.roundabout)return t('دوّار','Roundabout')
  if(contact?.ref==='60')return t('طريق 60','Route 60')
- if(contact?.id===geo.village.entries[0].way)return t('مدخل صندلة','Sandala approach')
- if(contact?.id===geo.village.entries[1].way)return t('مدخل الغرب','West approach')
+ const street=findStreet(geo,rider)
+ if(street)return t(street.ar,street.en)
  if(inside(geo.village.ring,rider.x,rider.z))return t('صندلة','Sandala')
  return t('سهل صندلة','Sandala plain')
 }
 
 // Look through minor bends and short junction segments before announcing
 // a turn. Positive yaw in the three.js world is a left turn.
-export function guidance(path,p){
+export function guidance(path,p,district=null){
  if(!path||path.meters<10)return null
  const pts=path.points
  let dist=0,prev=p.a
@@ -83,7 +85,13 @@ export function guidance(path,p){
    const heading=yaw(dx,dz)
    const angle=Math.atan2(Math.sin(heading-prev),Math.cos(heading-prev))
    if(Math.abs(angle)>.66&&dist<145&&(d>2||Math.abs(angle)>1.4)){
-     return {direction:Math.abs(angle)>2.46?'back':angle>0?'left':'right',metres:Math.round(dist)}
+     const turn={direction:Math.abs(angle)>2.46?'back':angle>0?'left':'right',metres:Math.round(dist)}
+     if(!district||turn.direction==='back')return turn
+     // Sample along the outgoing edge, away from the shared junction.
+     const u=Math.min(.5,5/d)
+     const exit=district.net.contact(x+u*dx,z+u*dz,heading)
+     const street=exit&&findStreet(district.geo,exit)
+     return street?{...turn,street}:turn
    }
    dist+=d;prev=heading
    if(dist>=145)break

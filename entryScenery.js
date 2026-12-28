@@ -39,7 +39,17 @@ function boards(){
  b.font='bold 124px Arial';b.fillText('סנדלה',512,136)
  b.font='900 145px Cairo,Arial';b.fillText('صندلة',512,300)
  b.direction='ltr';b.font='bold 125px Arial';b.fillText('Sandala',512,452)
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+ // Reuse the lettering for the tapered direction panel at the roundabout.
+ const atlas=document.createElement('canvas')
+ atlas.width=1024;atlas.height=1024
+ const paint=atlas.getContext('2d')
+ paint.drawImage(c,0,0);paint.translate(0,512)
+ paint.fillStyle='#efeee4';paint.fillRect(0,0,1024,512)
+ paint.lineWidth=12;paint.strokeStyle='#17231d';paint.beginPath()
+ paint.moveTo(26,256);paint.lineTo(227,16);paint.lineTo(1006,16)
+ paint.lineTo(1006,496);paint.lineTo(227,496);paint.closePath();paint.stroke()
+ paint.drawImage(c,61,30,902,450,231,26,765,460)
+ const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  return map
 }
 export function entryScenery(scene,geo,height,habitat,net,local){
@@ -51,6 +61,12 @@ export function entryScenery(scene,geo,height,habitat,net,local){
  const white=new T.MeshStandardMaterial({roughness:.8}),green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
  const sign=new T.MeshStandardMaterial({map:boards(),roughness:.51,metalness:.12})
  const panel=new T.PlaneGeometry()
+ const uv=panel.attributes.uv
+ for(let k=0;k<uv.count;k++)uv.setY(k,.5+.5*uv.getY(k))
+ const pointer=new T.BufferGeometry()
+ pointer.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,-.29,-.5,0,.5,-.5,0,.5,.5,0,-.29,.5,0],3))
+ pointer.setAttribute('uv',new T.Float32BufferAttribute([0,.25,.21,0,1,0,1,.5,.21,.5],2))
+ pointer.setIndex([0,1,2,0,2,3,0,3,4]);pointer.computeVertexNormals()
  const temp=new T.Object3D(),batches=new Map(),stems=[],clusters=[]
  // Group instances by access road or roundabout, so only nearby palms
  // and planters need to render or participate in the shadow pass.
@@ -59,7 +75,8 @@ export function entryScenery(scene,geo,height,habitat,net,local){
    for(const [geometry,{m,objects}] of batches){
      const inst=new T.InstancedMesh(geometry,m,objects.length)
      for(const [i,[matrix,color]] of objects.entries()){inst.setMatrixAt(i,matrix);inst.setColorAt(i,color)}
-     inst.receiveShadow=true;inst.castShadow=geometry===crown||geometry===trunk
+     inst.receiveShadow=true
+     inst.castShadow=geometry===crown||geometry===trunk||geometry===habitat.foliage.olive
      part.add(inst);all.add(inst)
    }
    batches.clear();group.add(part);clusters.push({part,x,z,r})
@@ -75,6 +92,56 @@ export function entryScenery(scene,geo,height,habitat,net,local){
    put(trunk,x,base+h*.5-.05,z,scale,h+.18,scale,a,0x796449)
    for(let k=0;k<8;k++)put(sphere,x,base+h-.58+k*.072,z,.225*scale,.127,.23*scale,k,k%2?0x695030:0x8a6c44)
    put(crown,x,base+h,z,scale,scale,scale,a,0xffffff,green)
+ }
+ // Al-Quds runs between cultivated strips. The old Route 60 panorama
+ // informs the palm cluster and low pergolas, not the current road layout.
+ function alQuds(position,clear){
+   const {leaves,olive,bush,stalk}=habitat.foliage
+   const {x,z,a}=position(6,1,5.9)
+   if(clear(x,z,1.7)){
+     const direction=a-.95,y=height(x,z)+2.05
+     for(const d of [-.56,.96])put(box,x+d*cos(direction),y-1.04,z-d*sin(direction),.067,2.54,.067,direction,0x969792)
+     put(pointer,x+.06*sin(direction),y,z+.06*cos(direction),3.06,1.53,1,direction,0xffffff,sign)
+   }
+   for(const [d,r,size] of [[8,10,.83],[13,6,.96],[19,11,.79],[24,4.5,1.1],[30,8,.91],[33,3.4,.82],[46,5,.89]]){
+     const v=position(d,1,r)
+     if(clear(v.x,v.z,2.1))palm(v.x,v.z,height(v.x,v.z),size,d*.65)
+   }
+   // Short vines with a shared top rail. Keep each bay independent so
+   // the planting can break at a driveway, a bus bay or a mapped building.
+   for(const start of [10,48,118,159]){
+     for(let row=0;row<2;row++)for(let i=0;i<8;i++){
+       const d=start+3*i,edge=position(d,1,6.3+row*4.7)
+       const {x,z,a}=edge
+       if(!clear(x,z,1.8))continue
+       const y=height(x,z)
+       put(box,x,y+.8,z,.094,1.95,.094,a,0x83705a)
+       put(box,x,y+1.67,z,.073,.061,2.96,a,0x645840)
+       for(let j=-1;j<=1;j++){
+         const tone=(d+j+row)%3===0?0xbcd582:0xddec94
+         put(bush,x+j*sin(a),y+1.03+.14*cos(5*d+j),z+j*cos(a),2.3,1.14,2.3,d+j,tone,leaves)
+       }
+     }
+   }
+   for(const start of [10,79,198]){
+     for(let row=0;row<2;row++)for(let i=0;i<6;i++){
+       const d=start+5.2*i
+       const {x,z}=position(d,-1,4.4+row*5.6)
+       if(!clear(x,z,2.15))continue
+       const y=height(x,z),h=3.5+.48*sin(d+row)
+       stems.push({x,z})
+       put(trunk,x,y+h*.15,z,.7,h*.36,.7,d,0x63503e)
+       put(olive,x,y-.06,z,h*1.08,h,h*1.08,d,0xd8e8af,leaves)
+     }
+   }
+   // Narrow wild margins soften the edge of the plastic tunnels.
+   for(const side of [-1,1])for(let j=0;j<110;j++){
+     const d=3+1.96*j
+     const {x,z,a}=position(d,side,1.46+.69*sin(j*49+side))
+     if(!clear(x,z,.64))continue
+     const h=.48+.17*cos(68*j)
+     put(stalk,x,height(x,z)-.06,z,2.55,h,2.55,a+j*.8,j%3?0xefd086:0xbdd47e,leaves)
+   }
  }
  for(const {x,z,r} of geo.village.circles){
    const y=height(x,z)
@@ -104,6 +171,7 @@ export function entryScenery(scene,geo,height,habitat,net,local){
    }
    const clear=(x,z,r)=>habitat.clearance(x,z,7)>r&&!habitat.blocked(x,z,r)&&
       !habitat.sanctuary(x,z,4)&&!local.blocked(x,z,r)&&!net.contact(x,z)
+   if(!i)alQuds(position,clear)
    for(const distance of i?[264,244,229,214,193]:[39,47,57,73,122]){
      const {x,z,a}=position(distance,1,2.35)
      if(!clear(x,z,1.45))continue
@@ -130,7 +198,7 @@ export function entryScenery(scene,geo,height,habitat,net,local){
  },dispose(){
    group.removeFromParent()
    for(const mesh of all)mesh.dispose()
-   for(const g of [trunk,cylinder,box,crown,sphere,panel])g.dispose()
+   for(const g of [trunk,cylinder,box,crown,sphere,panel,pointer])g.dispose()
    white.dispose();green.dispose();sign.map.dispose();sign.dispose()
  }}
 }

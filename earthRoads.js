@@ -6,7 +6,7 @@ import {surfaceRepairs,sealAsphalt,streetAtlas,pavers,sequence,ironUV,clearUV,fa
 
 const {sin,cos,PI,min,max,hypot}=Math
 const roadDeck=road=>road.surface==='asphalt'
-const frontage=e=>e.village&&!e.road.oneway&&!e.road.roundabout&&
+const frontage=e=>e.village&&!e.road.estimated&&!e.road.oneway&&!e.road.roundabout&&
   (e.road.kind==='residential'||e.road.kind==='tertiary')&&roadDeck(e.road)
 const route60=road=>road.ref==='60'||road.kind==='trunk'
 

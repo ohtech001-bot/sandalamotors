@@ -1,0 +1,81 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import geo from '../assets/geodata/world.json' with {type:'json'}
+import meta from '../assets/geodata/routes.json' with {type:'json'}
+import {integrateStreetData,islandBlocked} from '../villageRoads.js'
+import {neighborhood} from '../habitatIndex.js'
+import {createNetwork,lengthOf} from '../wayfinding.js'
+import {itinerary} from '../expedition.js'
+import {sampleGrid} from '../data.js'
+import {streetStops} from '../streetStops.js'
+import {businessStops,shopPlans} from '../shopSites.js'
+import {makeOffers,startOrder,tickOrder,tipNow,completeOrder,clockText} from '../dispatch.js'
+import {readSave,writeSave} from '../storage.js'
+
+integrateStreetData(geo,meta)
+const h=neighborhood(geo),net=createNetwork(geo)
+const route=itinerary(geo,net,(x,z)=>sampleGrid(geo.grid,x,z),(x,z,r)=>
+ h.blocked(x,z,r)||h.sanctuary(x,z,r)||islandBlocked(geo.village.circles,x,z))
+const local=streetStops(null,geo,()=>0,h,net,route)
+const shops=businessStops(shopPlans(geo,h,net),local.places)
+const destinations=route.stops.filter(q=>['race','garage','delivery','lookout','trail'].includes(q.kind))
+const get=(start,stores=shops,round=0)=>makeOffers({start,shops:stores,destinations,round,
+  route:(a,b)=>net.route(a.x,a.z,b,a===start?a.a:undefined)})
+const offers=get(route.start)
+const stopped=leg=>({...leg.site.stop,v:0})
+
+test('All nine shops and the parcel office have three distinct, connected jobs',()=>{
+ assert.equal(shops.length,9)
+ for(const shop of [...shops,route.stops.find(s=>s.id==='parcel')]){
+   const local=get(shop.stop,[shop])
+   assert.deepEqual(local.map(o=>o.tier),[0,1,2],shop.ar)
+   assert.equal(new Set(local.map(o=>o.legs[0].site.id)).size,3,shop.ar)
+   for(const o of local){
+     assert.equal(o.shop,shop)
+     assert.equal(o.legs.length,o.tier===2?2:1)
+     assert.ok(o.limit>=30&&o.tip>0&&o.base>o.tip)
+     assert.ok(Math.abs(o.meters-o.legs.reduce((m,l)=>m+lengthOf(l.path.points),0))<1)
+     for(const leg of o.legs)assert.equal(leg.pickup,false)
+   }
+ }
+ assert.equal(offers.length,3)
+ assert.equal(new Set(offers.map(o=>o.shop.id)).size,3)
+ assert.notEqual(offers[1].shop,get(route.start,shops,1)[1].shop)
+ assert.deepEqual(get(route.start,[]),[])
+})
+test('A double order requires pickup and both destinations, and pays just once',()=>{
+ const offer=offers[2],job=startOrder(offer)
+ const [pickup,first,second]=offer.legs.map(stopped)
+ assert.equal(tickOrder(job,.1,second),null)
+ assert.equal(tickOrder(job,.1,{...pickup,v:30}),null)
+ assert.equal(tickOrder(job,.1,pickup,false),null)
+ assert.equal(tickOrder(job,.1,{...pickup,airborne:true}),null)
+ assert.equal(tickOrder(job,1,pickup).type,'collected')
+ assert.equal(tickOrder(job,1,first).type,'next')
+ assert.equal(tickOrder(job,1,first),null)
+ const paid=tickOrder(job,1,second)
+ assert.equal(paid.paid,offer.base+offer.tip)
+ assert.equal(tickOrder(job,1,second),null)
+ const items=new Map()
+ globalThis.localStorage={getItem:k=>items.get(k),setItem:(k,v)=>items.set(k,v)}
+ const defaults={cash:500,id:0,owned:[0],items:[0,4],helmet:0,suit:4}
+ const save=readSave(defaults)
+ completeOrder(save,paid)
+ assert.ok(writeSave(save))
+ const copy=readSave(defaults)
+ assert.deepEqual(copy.courier,{count:1,coins:paid.paid,tips:paid.tip})
+ assert.equal(copy.cash,500+paid.paid)
+ assert.ok(!Object.hasOwn(copy,'job'))
+})
+test('An early delivery pays more. A missed deadline pays nothing even at the destination',()=>{
+ const offer=get(shops[0].stop,[shops[0]])[1]
+ const late=startOrder(offer),expired=startOrder(offer),rider=stopped(offer.legs[0])
+ const result=tickOrder(late,offer.limit-3,rider)
+ assert.equal(result.paid,offer.base+tipNow(late))
+ assert.ok(result.tip<offer.tip)
+ assert.equal(clockText(60.01),'1:01')
+ const missed=tickOrder(expired,offer.limit,rider)
+ assert.deepEqual(missed,{type:'expired',paid:0,tip:0})
+ assert.equal(tickOrder(expired,0,rider),null)
+ assert.equal(clockText(expired.remaining),'0:00')
+})

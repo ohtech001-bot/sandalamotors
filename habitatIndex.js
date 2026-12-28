@@ -101,7 +101,9 @@ export function neighborhood(data){
      }
      area=Math.abs(area)*.5
      if(area>340&&16*area>perimeter**2*.61)h.fieldRoof='greenhouse'
-     else if(area<115||area>280||clearance(x,z)>48)h.fieldRoof='shed'
+     // At the Route 60 end of Al-Quds the small roof sits in an open
+     // agricultural yard in the map views. Its use and height are inferred.
+     else if(b.id==='m825f8e771dda'||area<115||area>280||clearance(x,z)>48)h.fieldRoof='shed'
    }
    buildings.push(h)
    houses.add(box,h,12)

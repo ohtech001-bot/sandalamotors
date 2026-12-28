@@ -22,7 +22,7 @@ const race=k=>page.locator('#series [data-e="'+k+'"]:visible').first().tap()
 function inspect({selector,keys}){
  const visible=Array.from(document.querySelectorAll(selector)).filter(b=>b.getClientRects().length)
  const issues=[],points={}
- const utilities=selector.startsWith('#series')?'.race-buttons button':'header nav button,#mini,#skytime,#safeRoad'
+ const utilities=selector.startsWith('#series')?'.race-buttons button':'header nav button,#mini,#skytime,#safeRoad,#orders'
  for(const b of document.querySelectorAll(utilities)){
    if(!b.getClientRects().length)continue
    const {x,y,width,height}=b.getBoundingClientRect()
@@ -35,6 +35,7 @@ function inspect({selector,keys}){
    if(!control){issues.push('Missing '+key);continue}
    const {x,y,width,height,right,bottom}=control.getBoundingClientRect()
    if(width<43.5||height<43.5)issues.push(key+' smaller than 44px')
+   if(getComputedStyle(control).position==='static')issues.push(key+' face may cover other buttons')
    if(x<-.5||y<-.5||right>innerWidth+.5||bottom>innerHeight+.5)issues.push(key+' clipped')
    const center={x:x+width/2,y:y+height/2}
    if(!control.contains(document.elementFromPoint(center.x,center.y))||control.disabled)issues.push(key+' blocked')
@@ -55,7 +56,7 @@ async function drive(mode){
  const racing=mode==='race'
  const selector=racing?'#series [data-hold]':'#touch [data-k]'
  const keys=['KeyA','KeyD','KeyS','KeyW']
- if(mode!=='explore')keys.push('Space','ShiftLeft')
+ keys.push('Space','ControlLeft','ShiftLeft')
  await page.locator(selector).first().waitFor()
  for(const [width,height] of [[320,568],[390,844],[541,960],[768,1024],[480,320],[568,320],[844,390]]){
    await page.setViewportSize({width,height})

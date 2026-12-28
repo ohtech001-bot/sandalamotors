@@ -26,12 +26,13 @@ try{
    const shops=createShops(scene,geo,height,habitat,net)
    const renderer=new T.WebGLRenderer({preserveDrawingBuffer:true,antialias:true})
    renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement)
-   window.viewShop=async(i,hour)=>{
+   window.viewShop=async(i,hour,angle=0)=>{
      options.hour=hour
      const q=shops.places[i]
      const {x,z,nx,nz,width}=q
      const d=Math.min(width*.94+1,net.project(x,z).distance+2.6)
-     cam.position.set(x+nx*d,height(x,z)+q.sill+1.85,z+nz*d)
+     cam.position.set(x+(nx*Math.cos(angle)+nz*Math.sin(angle))*d,height(x,z)+q.sill+1.85,
+       z+(nz*Math.cos(angle)-nx*Math.sin(angle))*d)
      cam.lookAt(x,height(x,z)+q.sill+1.73,z)
      for(let j=0;j<3;j++){
        habitat.update(x,z,0,1,'spring',.02,1)
@@ -43,9 +44,10 @@ try{
    return new Set(shops.places.map(q=>q.id)).size
  })
  assert.equal(count,8)
- for(const [i,hour] of [[0,9],[1,10],[2,12],[3,16],[4,11],[5,10],[6,12],[7,10],[0,21],[7,21]]){
-   await page.evaluate(([i,hour])=>window.viewShop(i,hour),[i,hour])
-   await page.screenshot({path:'tools/frontage-'+i+(hour>20?'-night':'')+'.jpg',quality:93})
+ for(const [i,hour,angle=0] of [[0,9],[1,10],[2,12],[3,16],[4,11],[5,10],[6,12],[7,10],
+   [0,21],[7,21],[5,21,.73],[6,10,-.86]]){
+   await page.evaluate(([i,hour,a])=>window.viewShop(i,hour,a),[i,hour,angle])
+   await page.screenshot({path:'tools/frontage-'+i+(hour>20?'-night':'')+(angle?'-side':'')+'.jpg',quality:93})
  }
  assert.deepEqual(await page.evaluate(()=>window.clearShops()),{geometries:0,textures:0})
  assert.deepEqual(errors,[])
