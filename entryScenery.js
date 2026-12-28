@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {onLine,gap} from './wayfinding.js'
+import {onLine,gap,lengthOf} from './wayfinding.js'
+import {generator} from './habitatIndex.js'
 
 const {sin,cos,PI}=Math
 // Fronds curve in their own vertical plane. Split leaflets cast broken shadows.
@@ -190,7 +191,45 @@ export function entryScenery(scene,geo,height,habitat,net,local){
    const mid=position(i?216:126,1,3)
    flush(mid.x,mid.z,108)
  }
- return {markers,update(p,quality){
+ // Palms and olive crowns seen over courtyard walls on the local drive.
+ // Evaluate after shop and parking placement. Preserve the approach signs.
+ function streetTrees(clear){
+   const trees=[],groups=new Map(),{leaves,olive}=habitat.foliage
+   for(const road of geo.roads){
+     if(!road.section||road.section==='yard')continue
+     const len=lengthOf(road.points),rng=generator('garden'+road.id)
+     for(let d=7+rng()*11;d<len-4;d+=14+rng()*22){
+       const p=onLine(road.points,d)
+       for(let j=0;j<6;j++){
+         const offset=(j%2?-1:1)*(road.width*.5+3.5+3.8*rng())
+         const x=p.x+cos(p.a)*offset,z=p.z-sin(p.a)*offset
+         if(!clear(x,z)||habitat.clearance(x,z,5)<2.7||habitat.blocked(x,z,2.43)||
+           habitat.sanctuary(x,z,5)||trees.some(t=>(x-t.x)**2+(z-t.z)**2<90))continue
+         const tree={x,z,date:rng()<.42,size:.85+.44*rng()}
+         trees.push(tree)
+         const key=Math.floor(x/108)*4096+Math.floor(z/108)
+         if(!groups.has(key))groups.set(key,[])
+         groups.get(key).push(tree)
+         break
+       }
+     }
+   }
+   for(const group of groups.values()){
+     for(const {x,z,date,size} of group){
+       const y=height(x,z)
+       if(date)palm(x,z,y,size*1.29,x+.72*z)
+       else{
+         stems.push({x,z})
+         const h=size*5.28
+         put(trunk,x,y+h*.21,z,1.12,h*.46,1.12,z,0x655341)
+         put(olive,x,y-.06,z,h*1.18,h,h*1.18,x,0xb3d08b,leaves)
+       }
+     }
+     flush(group[0].x,group[0].z,120)
+   }
+   habitat.reservePlanting((x,z,r)=>!trees.some(t=>Math.abs(t.x-x)<r+1.6&&(t.x-x)**2+(t.z-z)**2<(r+1.6)**2))
+ }
+ return {markers,streetTrees,update(p,quality){
    const distance=quality===0?185:quality===1?295:460
    for(const c of clusters)c.part.visible=gap(c,p)<distance+c.r
  },blocked(x,z){

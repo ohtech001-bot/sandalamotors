@@ -6,7 +6,7 @@ import {greenery,plantCell} from './groves.js'
 import {customModels} from './landmarkModels.js'
 import {filmMaterial} from './fieldRoofs.js'
 import {arch,ribbedCap} from './frontage.js'
-import {contactMesh} from './courtyards.js'
+import {contactMesh,fieldstone} from './courtyards.js'
 import {planHomePlots,renderHomePlots} from './homePlots.js'
 import {houseRenderer} from './buildingKit.js'
 
@@ -89,7 +89,7 @@ export function createHabitat(scene,data,height,crop){
  let facades
  function stone(quality){
    if(facades)return facades
-   facades=elevations(generator('limestone'),quality<=1?1024:2048)
+   facades=elevations(generator('limestone'),quality<=1?1024:2048,fieldstone)
    facades.onBeforeCompile=s=>{
      s.uniforms.lamps=night
      s.fragmentShader='uniform float lamps;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
@@ -168,9 +168,10 @@ export function createHabitat(scene,data,height,crop){
    group.name='Cell '+cell.id
    const batch=batches(group,near,cell,quality)
    const shadows=contactMesh(height)
-   const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality,shadows,houses}
-   districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
+   const shell={xyz:[],uv:[],rgb:[],faces:[]}
+   const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality,shadows,houses,shell}
    renderHomePlots(cell.beds,near,ctx)
+   districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
    plantCell(cell,near,ctx,season,quality)
    shadows.finish(group,contact)
    batch.finish()
@@ -221,6 +222,13 @@ export function createHabitat(scene,data,height,crop){
    foliage:{leaves,olive:shapes.olive,bush:shapes.bush,stalk:shapes.stalk},
    update,buildingBlocked:index.blocked,blocked:(x,z,r=.8)=>index.blocked(x,z,r)||plots.blocked(x,z,r),
    sanctuary:index.sanctuary,clearance:index.clearance,
+   reservePlanting(clear){
+     const original=index.awayFromShops
+     index.awayFromShops=(x,z,r=0)=>clear(x,z,r)&&original(x,z,r)
+     plots.reserveShops(index.awayFromShops)
+     for(const cell of cells.values())if(cell.group)cell.dirty=true
+     modelChanged=true
+   },
    setShops(places){
      shopFronts.clear()
      reserve.length=0

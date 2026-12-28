@@ -3,7 +3,7 @@ import {height} from './data'
 
 // One atlas of local stone, render, doors and window bays. The second,
 // lower-resolution atlas lets the sky reflect in the glass only.
-export function elevations(random,pixels=2048){
+export function elevations(random,pixels=2048,wallTile=null){
   function canvas(side){
     const el=document.createElement('canvas')
     el.width=el.height=side
@@ -150,6 +150,7 @@ export function elevations(random,pixels=2048){
     c.beginPath();c.rect(0,0,256,256);c.clip()
     rough.fillStyle='#ebebeb';rough.fillRect(0,0,256,256)
     stone(row)
+    if(wallTile&&row===6&&tile===7)wallTile(c)
     if(tile===6)portal(row)
     else if(tile<6)glazing(tile,row)
     c.restore();rough.restore()

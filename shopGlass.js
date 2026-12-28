@@ -10,7 +10,7 @@ export function shopGlass(atlas,power){
  probe.wrapS=T.RepeatWrapping
  const pane=new T.MeshStandardMaterial({map:atlas,metalness:.18,roughness:.23,envMapIntensity:.51})
  pane.addEventListener('dispose',()=>probe.dispose())
- pane.customProgramCacheKey=()=>'shop-bay-v1'
+ pane.customProgramCacheKey=()=>'shop-bay-v2'
  pane.onBeforeCompile=shader=>{
    shader.uniforms.districtReflection={value:probe}
    shader.uniforms.afterDark=power
@@ -22,7 +22,7 @@ export function shopGlass(atlas,power){
    `+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      displaySize=baySize;
-     glassPoint=position-vec3(0.,1.25,position.z);
+     glassPoint=position-vec3(0.,2.495-.5*baySize.y,position.z);
      localEye=(cameraPosition-modelMatrix[3].xyz)*mat3(modelMatrix)-position;
    `)
    shader.fragmentShader=`

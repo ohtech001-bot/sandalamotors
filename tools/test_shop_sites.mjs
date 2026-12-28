@@ -8,6 +8,8 @@ import {createNetwork,gap,onLine,pin} from '../wayfinding.js'
 import {itinerary} from '../expedition.js'
 import {streetStops} from '../streetStops.js'
 import {businessArea,businessStops,marketOrder,shopPlans,shopObstacle} from '../shopSites.js'
+import {projectingBlade,shopRamp} from '../shopStreetDetails.js'
+import {sampleGrid} from '../data.js'
 
 integrateStreetData(geo,meta)
 const h=neighborhood(geo),net=createNetwork(geo)
@@ -62,6 +64,33 @@ test('The market ride connects all nine distinct stops from the northwest',()=>{
    position=next
  }
  assert.ok(total>1900&&total<2050)
+})
+test('Apron corners meet on both axes and projecting signs stay out of the lanes',()=>{
+ for(const site of sites){
+   const {x,z,nx,nz,trade,width}=site
+   const world=(u,d)=>[x+u*nz+d*nx,z-u*nx+d*nz]
+   const floor=(u,d)=>sampleGrid(geo.grid,...world(u,d))
+   const base=Math.max(...[-.5,0,.5].flatMap(k=>[floor(k*width,0),floor(k*width,1.56)]))+.064
+   const strips=shopRamp(site,net,floor,base,1.56)
+   if(trade==='wash'){assert.equal(strips.length,0);continue}
+   assert.ok(strips.length>=8,trade)
+   let last
+   for(const {u,tile,ends:[a,b,left,right]} of strips){
+     if(last){
+       assert.ok(Math.abs(last.u-u+tile*.5)<1e-6)
+       assert.equal(last.h,a);assert.equal(last.run,left)
+     }
+     assert.ok(!net.contact(...world(u+tile*.5,1.56+right)),trade)
+     last={u:u+tile*.5,h:b,run:right}
+   }
+   const depth=Math.min(trade==='bakery'?2.14:trade==='pizza'?1.15:1.83,site.setback)
+   const faces=[]
+   projectingBlade(site,()=>{},(u,y,d,size,side)=>{
+     assert.ok(!net.contact(...world(u,d+size*.5))&&y-size*.5>2.4,trade)
+     faces.push(side)
+   },depth,3.23)
+   assert.deepEqual(faces,[-1,1])
+ }
 })
 test('Business props leave road centres and both lane edges clear',()=>{
  for(const e of net.segments)for(let i=0;i<=Math.ceil(e.length);i++){

@@ -1,5 +1,7 @@
 # Local checks
 
+Run `node --test tools/test_street_margins.mjs tools/test_traffic_calming.mjs tools/test_residential.mjs` to check street clearance, vehicle bounds, the six continuous tour legs, yard collision and the match between hump meshes and wheel height. After building, use `node tools/test_street_ride.mjs` to exercise starting and cancelling the new tour, street and store views, rain, and walking on a small landscape screen. `node tools/test_district_perf.mjs --streets` measures WebGL submissions during the first straight in Marj Ibn Amer, with either desktop controls or emulated touch on the same GPU. It does not benchmark a physical phone.
+
 Run `npm run test:orders` after building. The unit tests cover pickup and delivery at mapped stops, timeouts, two-stop jobs, interrupted handoffs, fare calculation and persisted totals. The Chrome test checks the board at several landscape sizes, selection, cancellation, paused timers, classic orders, the pizza counter, wheelies and nitro.
 
 Run `npm run test:rendering` for the bike surfaces, rider pose, flock and lighting tests. The browser checks compare rendered pixels during travel, after a camera cut and with blur disabled. They also check WebGL errors and render-target disposal. Use `node tools/test_district_perf.mjs --high` to sample the high preset at the same drawing-buffer size as the default run.

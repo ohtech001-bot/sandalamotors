@@ -133,7 +133,7 @@ export function sealAsphalt(e,tile,paint,height,colours){
  }
  for(const {points} of e.repairs){
    for(let i=0;i<points.length;i++){
-     const w=.009+.022*random()
+     const w=.005+.014*random()
      if(w>.012)joint(points[i],points[(i+1)%points.length],w,colours.pitch)
    }
  }

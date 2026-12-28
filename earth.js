@@ -105,6 +105,7 @@ function terrainStream(group,mirror,clearFront){
    active.set(key,{key,tile,level,mesh,objects})
  }
  function refresh(player,settings){
+   detail.wet(settings.weather==='rain')
    const {x,z,a=0,v=0}=player
    const preset=settings.graphics??1
    const distance=hypot(x-lastX,z-lastZ)

@@ -54,7 +54,7 @@ export function streetStops(scene,geo,height,habitat,net,route){
  atlas.width=768;atlas.height=128*places.length
  const ctx=atlas.getContext('2d'),signs=[],uv=[]
  const boxes=[],pots=[],leaves=[],temp=new T.Object3D(),base=new T.Object3D()
- const steel=0x233844,wood=0xae7043,slate=0x275969,pine=0x254d39
+ const steel=0x233844,wood=0xae7043,slate=0x21513f,pine=0x254d39
  places.forEach(({decor,kind,ar,he},i)=>{
    const {x,z,nx,nz,width:w}=decor,half=w/2
    base.position.set(x,height(x,z)+.075,z)
@@ -65,7 +65,7 @@ export function streetStops(scene,geo,height,habitat,net,route){
      batch.push([base.matrix.clone().multiply(temp.matrix),new T.Color(c)])
    }
    const box=(...args)=>add(boxes,...args)
-   const nursery=kind==='nursery',accent=nursery?pine:slate,frame=nursery?wood:steel
+   const nursery=kind==='nursery',accent=nursery?pine:slate,frame=nursery?wood:0xc1c7bd
    box(0x92928a,0,.02,0,w,.15,1.32)
    for(const s of [-1,1]){
      box(frame,s*(half-.09),1.34,-.46,.107,2.66,.115)
@@ -102,9 +102,15 @@ export function streetStops(scene,geo,height,habitat,net,route){
        }
      }
    }else{
-     box(steel,0,2.67,.03,w,.122,1.55)
-     box(0xf5b331,0,2.64,.81,w,.065,.039)
-     for(let j=-half+.21;j<half-.17;j+=.145)box(slate,j,1.31,-.51,.093,2.05,.058)
+     box(accent,0,2.67,.03,w+.14,.124,1.55)
+     box(0x91ae8c,0,2.7,.81,w+.14,.032,.039)
+     for(let j=-half+.18;j<half-.15;j+=.14)box(frame,j,.64,-.51,.032,1.12,.042)
+     for(const h of [.12,1.2])box(frame,0,h,-.51,w,.047,.056)
+     box(0xe4e1ce,0,1.65,-.48,w*.36,1.36,.11)
+     box(0xf4b430,half-.15,2.98,.31,.27,.52,.12)
+     box(steel,half-.15,2.86,.34,.066,.57,.065)
+     box(0xfff1bf,0,2.55,.064,w*.5,.035,.18)
+     for(let j=-half+.13;j<half;j+=.21)box(0x87a692,j,2.745,.04,.041,.034,1.48)
      for(let j=0;j<4;j++){
        box(wood,0,.59,-.13+j*.135,w-.24,.07,.115)
        box(wood,0,.78+j*.132,-.273,w-.24,.102,.048)
@@ -112,7 +118,7 @@ export function streetStops(scene,geo,height,habitat,net,route){
    }
    const W=Math.min(w-.12,nursery?3.65:2.95),H=nursery?.68:.48,Y=2.23
    box(accent,0,Y,.37,W,H,.076)
-   ctx.fillStyle=nursery?'#16432e':'#114155'
+   ctx.fillStyle=nursery?'#16432e':'#1c4b3e'
    ctx.fillRect(0,128*i,768,128)
    ctx.fillStyle='#f6bb37';ctx.fillRect(0,128*i+120,768,7)
    ctx.fillStyle='#fff';ctx.textAlign='center';ctx.direction='rtl'

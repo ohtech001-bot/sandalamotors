@@ -6,7 +6,7 @@ import {surfaceRepairs,sealAsphalt,streetAtlas,pavers,sequence,ironUV,clearUV,fa
 
 const {sin,cos,PI,min,max,hypot}=Math
 const roadDeck=road=>road.surface==='asphalt'
-const frontage=e=>e.village&&!e.road.estimated&&!e.road.oneway&&!e.road.roundabout&&
+const frontage=e=>e.village&&!e.road.estimated&&!['lane','yard'].includes(e.road.section)&&!e.road.oneway&&!e.road.roundabout&&
   (e.road.kind==='residential'||e.road.kind==='tertiary')&&roadDeck(e.road)
 const route60=road=>road.ref==='60'||road.kind==='trunk'
 
@@ -38,7 +38,7 @@ export function indexStreets(){
  for(const road of geo.roads){
    const points=visualPath(road,geo.village),width=road.width,run=[]
    const seed=sequence(Number(road.id.slice(1)))
-   const value=Math.round((route60(road)?196:193)+seed()*39)
+   const value=Math.round((route60(road)?185:road.section==='lane'?223:199)+seed()*30)
    const tone='rgb('+value+',0,0)',wear='rgb('+(value-26)+',0,0)'
    let distance=0
    for(let i=1;i<points.length;i++){
@@ -174,12 +174,22 @@ export function roadMask(tile,resolution){
      stroke(e,.19,gravel?'#00dad6':'#00c900',offset)
    }
  }
- for(const e of edges)if(roadDeck(e.road))stroke(e,e.road.width,'#a20000')
+ // A continuous pale yard at the southern bend, retaining two accesses.
+ // The mask's green channel selects the local pale aggregate finish.
+ for(const e of edges)if(e.road.section==='yard'){
+   c.beginPath()
+   for(const [a,b] of e.road.points)c.lineTo(a,b)
+   c.closePath();c.fillStyle=c.strokeStyle='#dbf000';c.lineWidth=7.3;c.fill();c.stroke()
+   break
+ }
+ for(const e of edges)if(roadDeck(e.road)&&e.road.section!=='yard')stroke(e,e.road.width,'#a20000')
  for(const e of edges)if(roadDeck(e.road)){
+   if(e.road.section==='yard')continue
    stroke(e,e.road.width-.51,e.tone)
    for(const turn of e.corners)paveCorner(c,turn,e.tone)
  }
  if(resolution>=256)for(const e of edges)if(roadDeck(e.road)){
+   if(e.road.section==='yard')continue
    if(!e.road.roundabout){
      const n=!e.road.oneway&&e.half>2.8?2:1
      for(let i=0;i<n;i++)for(const side of [-1,1]){
@@ -244,10 +254,10 @@ function materialBatch(textured=false,paint=false){
 }
 const tint=h=>new T.Color(h),white=tint(0xe3dbc5),yellow=tint(0xe5ab32),kerb=tint(0xb1a28f)
 const red=tint(0xb74236),pale=tint(0xbdae9c),cream=tint(0xddd6c8),gutter=tint(0x696055)
+const rail=tint(0x225747),charcoal=tint(0x464646)
 const steel=tint(0x57595d),metal=tint(0x889099),shell=tint(0x40434b),signal=tint(0xffd592)
-const post=tint(0xb6ab96),rubber=tint(0x372e26)
 const blue=tint(0x154c9d),ink=tint(0x29272a),drain=tint(0x49444a)
-const walk=tint(0xc5bbae),lip=tint(0x837d75),lid=tint(0xf5f1eb),pitch=tint(0x474442)
+const walk=tint(0xcbb6a7),lip=tint(0x837d75),lid=tint(0xf5f1eb),pitch=tint(0x625d58)
 
 function beam(batch,a,b,r,tone,n=6){
  const direction=new T.Vector3().subVectors(new T.Vector3(...b),new T.Vector3(...a)).normalize()
@@ -266,7 +276,7 @@ function beam(batch,a,b,r,tone,n=6){
 
 export function streetMaterials(){
  const map=streetAtlas()
- const body=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide})
+ const body=new T.MeshStandardMaterial({map,vertexColors:true,roughness:.88,side:T.DoubleSide})
  const marking=new T.MeshLambertMaterial({map,alphaTest:.47,vertexColors:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
  const glow=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending})
  const pool=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:0xffc989})
@@ -280,6 +290,9 @@ export function streetMaterials(){
    glow.visible=pool.visible=brightness>.012
    glow.opacity=brightness
    pool.opacity=brightness*.48
+ },wet(rain){
+   body.roughness=rain?.53:.88
+   body.color.setScalar(rain?.76:1)
  },dispose(){map.dispose();body.dispose();marking.dispose();glow.dispose();pool.map.dispose();pool.dispose()}}
 }
 export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:number)=>boolean} */(()=>true),close=true){
@@ -326,7 +339,7 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    }
  }
  for(const e of tile.edges){
-   if(!roadDeck(e.road))continue
+   if(!roadDeck(e.road)||e.road.section==='yard')continue
    const {distance,l,half,road}=e,urban=frontage(e),highway=route60(road)
    const inset=urban?0:highway&&!road.oneway?.58:.28
    const corner=(f,d,h=.011)=>{
@@ -391,7 +404,7 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
         }
      }
    }
-   if(urban&&close){
+   if((urban||road.section==='lane')&&close){
      const rnd=sequence(e.x*2371+e.z*712)
      // Covers follow the service run, with varied position and spacing.
      for(let t=5+rnd()*19;t<l-2;t+=23+19*rnd()){
@@ -470,8 +483,21 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
          const [x,z]=pos(e,m,s*half)
          if(tile.within(x,z)&&!junction(tile,e,x,z,.15,true)){
            const crossing=cross&&Math.abs(m-cross)<4.06
-           const colour=crossing?(block%2?red:cream):block%3?kerb:pale
+           const mosque=s===1&&road.id==='w123803818'&&z>11&&z<42||
+             s===1&&road.id==='w123803810'&&x>22&&x<55
+           const school=road.id==='w123803809'&&s===-1&&x> -80&&x< -10
+           const painted=road.section==='centre'||road.id==='w123803822'
+           const colour=crossing||mosque||school?(block%2?red:cream):painted?(block%2?charcoal:cream):block%3?kerb:pale
            slab(at(t),at(u),colour,block)
+           if(close&&(mosque||school)&&!crossing&&u-t>.7&&clearFront(x,z)){
+             const pt=(f,h)=>corner(t+(u-t)*f,s*(half+.19),h+.11)
+             beam(body,pt(0,-.07),pt(0,1.02),.038,rail)
+             beam(body,pt(1,-.07),pt(1,1.02),.038,rail)
+             for(const h of [.36,.79])for(let k=0;k<5;k++){
+               const p=f=>pt(f,h+.24*4*f*(1-f))
+               beam(body,p(k/5),p((k+1)/5),.024,rail,4)
+             }
+           }
          }
          t=u
        }
@@ -498,34 +524,6 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
       lenses.quad(...pane,signal)
       const [lx,lz]=pos(e,t,d-side*2.6)
       lightPatch(lx,lz,point(1.63,6.61))
-   }
-   if(road.kind!=='residential'||l<34)continue
-   // Span utilities only along a continuous residential frontage.
-   let previous=null
-   for(let t=9;t<l-4;t+=38){
-     const [x,z]=pos(e,t,-half-1.61)
-     const lamp=Math.abs((distance+t-11+spacing*.5)%spacing-spacing*.5)
-     if(!tile.clear(x,z)||!clearFront(x,z)||!clearApproach(x,z)||junction(tile,e,x,z,1.5)||
-       lamp<5||e.cross&&Math.abs(t-e.cross)<4.7){previous=null;continue}
-     const y=height(x,z)
-     const pole=(s,h)=>[x+s*e.dz,y+h,z-s*e.dx]
-     const fixture=pole(0,8.18)
-     if(tile.within(x,z)){
-       beam(body,pole(0,-.24),pole(0,8.32),.109,post)
-       beam(body,pole(-.69,8.18),pole(.69,8.18),.058,steel,4)
-       if(previous){
-         for(const side of [-.52,.52]){
-           let prior
-           for(let j=0;j<=4;j++){
-             const f=j/4,pt=fixture.map((v,k)=>previous[k]*(1-f)+v*f)
-             pt[0]+=e.dz*side;pt[2]-=e.dx*side;pt[1]-=1.77*f*(1-f)
-             if(prior)beam(body,prior,pt,.014,rubber,3)
-             prior=pt
-           }
-         }
-       }
-     }
-     previous=fixture
    }
  }
  const objects=[body.exportMesh(materials.body),paint.exportMesh(materials.marking),lenses.exportMesh(materials.glow)]

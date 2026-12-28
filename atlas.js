@@ -1,5 +1,6 @@
 import {gap,pin,onMap,onLine} from './wayfinding.js'
-import {findStreet,streetStopsFor} from './sandalaStreets.js'
+import {findStreet} from './sandalaStreets.js'
+import {yardFootprint} from './liwanYard.js'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const groupColor={farmland:'#46573c',residential:'#34434b',forest:'#214b40',scrub:'#374e40',park:'#326552',pitch:'#488061',industrial:'#474956',school:'#4a5259',parking:'#4d595e'}
 function outline(c,ring){
@@ -30,8 +31,13 @@ function base(c,geo,k){
    road(c,{points:geo.village.ring},'#ffcd8aab',1.4/k)
    c.setLineDash([])
  }
- for(const s of geo.roads)road(c,s,'#17212a',Math.max(1.6/k,s.width)+1.7/k)
+ for(const s of geo.roads)if(s.section==='yard'){
+   c.fillStyle='#85887c';polygon(c,s);road(c,s,'#85887c',7.3)
+   c.fillStyle='#c0c3b9';polygon(c,yardFootprint)
+ }
+ for(const s of geo.roads)if(s.section!=='yard')road(c,s,'#17212a',Math.max(1.6/k,s.width)+1.7/k)
  for(const s of geo.roads){
+   if(s.section==='yard')continue
    const paved=s.surface==='asphalt'
    road(c,s,paved?'#d5e2e5':s.surface==='path'?'#84918c':'#d69e61',Math.max((paved?1.65:1.2)/k,s.width))
  }
@@ -71,7 +77,7 @@ const service=s=>['start','race','garage','delivery','lookout','trail'].includes
 const distance=d=>d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m'
 export function createAtlas(state){
  const {geo,p,net,t}=state
- const layers={stops:state.stops,local:state.local,shops:state.shops,entries:state.entries,streets:streetStopsFor(geo,net)}
+ const layers={stops:state.stops,local:state.local,shops:state.shops,entries:state.entries,streets:state.streets}
  let stops=state.stops
  const label=s=>t(s.ar,s.en)
  const cache=document.createElement('canvas')
@@ -249,7 +255,7 @@ export function createAtlas(state){
    const min=()=>Math.min(canvas.clientWidth/(r-l+90),canvas.clientHeight/(b-u+90))
    let k=Math.max(min(),Math.min(canvas.clientWidth/850,canvas.clientHeight/680)),focus={x:p.x,z:p.z},drag
    const active=state.goal?.site
-   const initial=Object.keys(layers).find(key=>layers[key].includes(active))||'stops'
+   const initial=active?.kind==='street'?'streets':Object.keys(layers).find(key=>layers[key].includes(active))||'stops'
    let selected=active||state.stops.find(s=>s.id==='fields')||state.stops[0]
    const repaint=()=>{
      paint(canvas,focus,k,true,selected)
@@ -299,8 +305,8 @@ export function createAtlas(state){
     if(key==='streets')k=Math.max(k,Math.min(1.9,canvas.clientWidth/550))
     list.replaceChildren()
     const ride=el.querySelector('.atlas-arrival')
-    ride.setAttribute('data-nav',key==='shops'?'marketride':'arrival')
-    ride.textContent=key==='shops'?t('جولة المحلات','Market ride'):t('جولة من طريق 60','Ride in from Route 60')
+    ride.setAttribute('data-nav',key==='shops'?'marketride':key==='streets'?'streetride':'arrival')
+    ride.textContent=key==='shops'?t('جولة المحلات','Market ride'):key==='streets'?t('جولة شوارع صندلة','Street ride'):t('جولة من طريق 60','Ride in from Route 60')
     el.querySelectorAll('.atlas-filter button').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-nav')===key)))
     el.querySelector('.atlas-legend span').textContent=key==='shops'?
       t('مواقع تقريبية. الواجهات ومهام التوصيل من تصميم اللعبة. اختر مشاهدة لاستلام طلب.','Approximate locations. Facades and deliveries are illustrative. Choose View for an order.'):

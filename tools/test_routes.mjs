@@ -76,7 +76,11 @@ test('Street profiles preserve the surveyed centrelines and constrain one-way wi
      near(lengthOf(r.points),lengthOf(source.points))
      assert.deepEqual(r.points.filter((_,i)=>i!==idx),source.points)
    }else assert.deepEqual(r.points,source.points)
-   assert.equal(r.width,r.oneway?Math.min(source.width,r.roundabout?6.1:4.45):source.width)
+   if(r.section){
+     assert.ok(!r.oneway&&r.kind==='residential'&&r.surface==='asphalt')
+     assert.ok(r.width>4.3&&r.width<=source.width)
+     assert.ok(r.section!=='lane'||r.width<=5.2)
+   }else assert.equal(r.width,r.oneway?Math.min(source.width,r.roundabout?6.1:4.45):source.width)
    if(r.roundabout)assert.equal(r.oneway,true)
  }
  assert.equal(label({edge:net.segments.find(s=>s.road.roundabout)}),'Roundabout')

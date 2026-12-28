@@ -1,5 +1,25 @@
 import {lengthOf,onLine} from './wayfinding.js'
 
+// Approximate clear carriageways within the original road corridors. The
+// source treats all residential ways as 6.8 m. Retain mapped coordinates,
+// but separate single-lane alleys, older residential streets and collectors.
+// Repeated motifs from the resident's drive are visual types, not GPS fixes.
+const profiles=new Map([
+ [804,[4.45,'lane']],[805,[4.9,'lane']],[806,[5.15,'lane']],
+ [807,[5.7,'local']],[808,[4.85,'lane']],[809,[6.15,'local']],
+ [810,[6.45,'centre']],[811,[5.1,'yard']],[813,[5.7,'local']],[814,[5.45,'local']],
+ [815,[6.2,'local']],[816,[5.1,'lane']],[818,[6.6,'centre']],
+ [819,[5.65,'local']],[820,[4.95,'lane']],[821,[5.55,'local']],
+ [822,[6.3,'local']]
+])
+export function villageProfile(road){
+ if(!road.id.startsWith('w123803'))return
+ const profile=profiles.get(Number(road.id.slice(7)))
+ if(!profile||road.oneway||road.surface!=='asphalt'||road.kind!=='residential')return
+ const [width,section]=profile
+ return {width:Math.min(road.width,Number(width)),section}
+}
+
 // Short, hand-built gameplay links across gaps in the original network.
 // Endpoints snap to original local-metre ways. Middle control points follow
 // available space between existing building polygons, not survey readings.
@@ -15,7 +35,7 @@ export function connectVillage(geo){
    list.splice(i,0,node)
    return node
  }
- const link=(id,width,points)=>roads.push({id,kind:'residential',surface:'asphalt',width,points,estimated:true})
+ const link=(id,width,points)=>roads.push({id,kind:'residential',surface:'asphalt',width,points,estimated:true,section:'lane'})
  const north=join(123803812,5,-166.7)
  const south=join(123803815,14,-172.5)
  link('s1',4.55,[north,[-165.6,108],[-167.1,121],[-170.3,141],[-170.6,159],[-170.9,181],south])
@@ -61,6 +81,19 @@ export function streetStopsFor(geo,net){
    stop.a=s.a
    return {...s,stop}
  })
+}
+// A continuous, playable route showcasing the contrasting street profiles.
+// The recording is a visual reference, not a turn-by-turn GPS track.
+export function villageRide(streets,shops,net){
+ const entry=onLine(streets[3].points,13)
+ const start={...net.project(entry.x,entry.z),a:entry.a}
+ const fromShop=trade=>shops.find(q=>q.trade===trade)
+ // Pass the checkpoint before the eastbound turn onto Ibn al-Haytham.
+ // Stopping at the atlas midpoint would send riders back up the same road.
+ const fatih=streets[6],at=onLine(fatih.points,32)
+ const checkpoint={...fatih,...at,stop:net.project(at.x,at.z)}
+ const stops=[fromShop('piano'),checkpoint,streets[7],fromShop('pizza'),fromShop('produce'),fromShop('liwan')].filter(Boolean)
+ return {start,stops}
 }
 export function findStreet(geo,point){
  const way=point.edge?.road?.id

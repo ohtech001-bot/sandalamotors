@@ -60,6 +60,46 @@ function fieldAtlas(){
  return {atlas,ndvi,bounds:new T.Vector4(x0,z0,1/w,1/d)}
 }
 
+// One world-aligned mask across the village. R is soft enclosure near
+// existing house footprints, G the extent of paved door yards and B the
+// parallel concrete strips along narrow streets. No external image tiles.
+function streetGround(){
+ const n=1536,canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+ ctx.setTransform(2,0,0,2,768,628)
+ ctx.lineJoin=ctx.lineCap='round'
+ ctx.globalCompositeOperation='lighten'
+ const houses=new Path2D(),yards=Array.from({length:5},()=>new Path2D())
+ for(const w of geo.roads){
+   if(!w.section||w.section==='yard')continue
+   ctx.beginPath()
+   for(const [x,z] of w.points)ctx.lineTo(x,z)
+   ctx.lineWidth=w.width+(w.section==='lane'?2.4:4.3)
+   ctx.strokeStyle=w.section==='lane'?'#0000fe':'#00375b';ctx.stroke()
+ }
+ for(const b of geo.buildings){
+   const [x,z]=b.points[0]
+   if(x< -421||x>421||z< -349||z>490)continue
+   const cov=Math.floor(Math.abs(137*x+61*z))%5
+   const path=yards[cov]
+   path.moveTo(x,z)
+   for(const xy of b.points)path.lineTo(xy[0],xy[1])
+   path.closePath()
+ }
+ for(const [cov,path] of yards.entries()){
+   ctx.lineWidth=3.4+cov*1.86;ctx.strokeStyle='rgb(0,'+(110+cov*33)+',0)';ctx.stroke(path)
+   houses.addPath(path)
+ }
+ for(const [width,tone] of [[9,16],[5,47],[2.5,100],[1.1,174]]){
+   ctx.lineWidth=width;ctx.strokeStyle='rgb('+tone+',0,0)';ctx.stroke(houses)
+ }
+ ctx.fillStyle='#cd0000';ctx.fill(houses)
+ const map=new T.CanvasTexture(canvas)
+ map.flipY=false
+ return map
+}
+
 // Generate a seamless aggregate texture once. Pigment, large aggregate and
 // tangent-space slope share one mip chain, independent of terrain resolution.
 function aggregate(){
@@ -133,6 +173,9 @@ const layers=`
   vec3 zone=texture2D(fields,chart).rgb;
   vec3 obs=texture2D(vegetation,chart).rgb;
   vec3 road=texture2D(map,vMapUv).rgb;
+  vec2 plotUV=(xy+vec2(384.,314.))/768.;
+  float village=1.-smoothstep(.46,.5,max(abs(plotUV.x-.5),abs(plotUV.y-.5)));
+  vec3 frontage=texture2D(doorYards,plotUV).rgb*village;
   vec4 flecks=texture2D(aggregate,xy*.237);
   vec4 coarse=texture2D(aggregate,xy*.023);
   float grain=texture2D(aggregate,xy*.76).a;
@@ -166,7 +209,8 @@ const layers=`
     vec3 facing=textureGrad(paving,xy/1.8,dx/1.8,dz/1.8).rgb;
     vec3 tiles=facing*vec3(1.48,1.43,1.39);
     stone=mix(stone,tiles,closeSurface*.67);
-    cover=mix(cover,tiles,built*closeSurface*.16);
+    float doorstep=frontage.g*(.83+.17*flecks.a);
+    cover=mix(cover,tiles,built*closeSurface*(.16+.62*doorstep));
   }
   cover=mix(cover,stone,curb);
   vec3 loam=mix(vec3(.447,.261,.137),vec3(.36,.319,.253),gravel);
@@ -176,6 +220,9 @@ const layers=`
     loam*=mix(vec3(1.),clods,(.66-.19*gravel)*closeSurface);
   }
   cover=mix(cover,loam*(.24+.79*road.g)*(1.+(flecks.b-.389)*1.13),earth);
+  float shoulder=frontage.b*smoothstep(.3,.8,built);
+  vec3 cement=mix(vec3(.202,.183,.158),vec3(.359,.329,.281),coarse.a);
+  cover=mix(cover,cement,shoulder*(.72+.2*flecks.a));
   // Vary the wetness in metre-scale patches. A long, low-frequency read
   // of the existing noise breaks up the repeating rows of puddles.
   float pool=0.;
@@ -212,17 +259,23 @@ const layers=`
       asphaltSlope=(axes*tangent)*pavement*.62;
     }
   }
-  tar*=clamp(1.42*road.r-.17,.49,1.24);
+  // Weathered, pale aggregate over a cooler binder.
+  float dust=smoothstep(.32,.79,coarse.a*.58+flecks.b*.21+road.r*.28);
+  tar*=clamp(1.23*road.r+.039,.58,1.26);
+  tar=tar*vec3(1.23,1.19,1.09)+vec3(.028,.024,.018)*dust+vec3(.022,.021,.018)*village;
+  float apron=asphalt*smoothstep(.57,.86,road.g);
+  tar=mix(tar,vec3(.368,.313,.232)*(.72+.51*coarse.a),apron);
   cover=mix(cover,tar,asphalt);
+  cover*=1.-.69*frontage.r;
   diffuseColor.rgb=cover*mix(grit,1.,pavement*.46*tileReady.x)*(1.-wet*.32);
 `
 
 export function groundMaterials(mirror){
- const {atlas,ndvi,bounds}=fieldAtlas(),stone=aggregate()
+ const {atlas,ndvi,bounds}=fieldAtlas(),stone=aggregate(),yards=streetGround()
  const streets=streetTiles()
  const parameters={
    ...streets.uniforms,
-   fields:{value:atlas},vegetation:{value:ndvi},terrainBounds:{value:bounds},
+   fields:{value:atlas},vegetation:{value:ndvi},terrainBounds:{value:bounds},doorYards:{value:yards},
    aggregate:{value:stone},season:{value:new T.Vector4()},rainfall:{value:0}
  }
  const palettes={
@@ -244,7 +297,7 @@ export function groundMaterials(mirror){
        varying vec2 metricPosition;
        uniform vec4 terrainBounds,season;
        uniform float rainfall;
-       uniform sampler2D fields,vegetation,aggregate;
+       uniform sampler2D fields,vegetation,aggregate,doorYards;
        uniform sampler2D bitumen,bitumenSlope,fieldMud,paving;
        uniform vec4 tileReady;
      `+shader.fragmentShader.replace('#include <map_fragment>',layers)
@@ -258,5 +311,5 @@ export function groundMaterials(mirror){
    }
    return mat
  }
- return {surface,update,dispose(){streets.dispose();atlas.dispose();ndvi.dispose();stone.dispose()}}
+ return {surface,update,dispose(){streets.dispose();atlas.dispose();ndvi.dispose();stone.dispose();yards.dispose()}}
 }

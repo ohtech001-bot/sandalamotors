@@ -4,6 +4,10 @@ This report describes the geographic exploration area in dataset 1.0.0. All geog
 
 ## Runtime street layer
 
+The new village appearance uses [Apple satellite view](https://maps.apple.com/?ll=32.52312,35.32377&z=17&t=k) and [Google aerial view at the southern bend](https://www.google.com/maps/@32.5204132,35.3233585,236m/data=!3m1!1e3) for visual comparison. The pale roof in the yard has an estimated size, orientation and height. The service area is represented by the original routable paths over continuous ground. The observed roof has no assigned tenant. The original Liwan and Pizza pins are unchanged.
+
+Owner-provided driving footage informed curb paint, loop railings, bus shelters, bump markings, overhead lines, residential stone finishes and curbside activity. The 768 m street ride is a game itinerary. Lane widths, parked vehicles, hump and pole locations, roof fixtures, olive rows, yards and storefront designs are illustrative. No video frames, audio, identifiers, photographs or map tiles from these references are shipped.
+
 The packaged base dataset is unchanged. `sandalaStreets.js` joins three gaps (about 197 m in total) using existing road nodes, interpolated intersections and clearance between mapped buildings. These are estimated in-game links with approximate widths. The OSM-derived network remains under ODbL 1.0. The street layer is included with the map archive.
 
 Visual checks used [Apple Maps](https://maps.apple.com/?ll=32.52312,35.32377&z=17) for local street names and alignment, [Google Maps aerial view](https://www.google.com/maps/@32.5229526,35.3240221,362m/data=!3m1!1e3) for the street pattern and field edges, and the [2012 road-level view](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=32.526184,35.3189829&heading=114) for the approach. Street name extents, lettering, planting, yard walls and agricultural structures are visual interpretations. No Google or Apple tiles or photographs are packaged. The game uses local geometry and only opens external map links on request.

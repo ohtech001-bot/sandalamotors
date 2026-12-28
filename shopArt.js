@@ -13,10 +13,11 @@ export const palette={
 }
 
 // Eight sign rows above four pairs of full-resolution shop windows.
-// The narrow column beside the signs holds menus and transoms.
+// The narrow column beside the signs holds menus, transoms and the
+// perpendicular street signs. No additional sampler on the mobile path.
 export function panelRects(i){
  return {
-   fascia:[0,128*i,1536,128],panel:[1536,128*i,512,128],
+   fascia:[0,128*i,1536,128],panel:[1536,128*i,384,128],blade:[1920,128*i,128,128],
    window:[i%2*1024,1024+Math.floor(i/2)*256,1024,256]
  }
 }
@@ -420,7 +421,35 @@ export function marketAtlas(places){
    const [base,ink,accent]=palette[s.trade]
    const grocery=s.trade==='bakery',pizza=s.trade==='pizza',piano=s.trade==='piano'
    const cafe=piano||s.trade==='liwan'
-   const {fascia,panel,window}=panelRects(i)
+   const {fascia,panel,window,blade}=panelRects(i)
+   // Small sign legible from an approaching bike, perpendicular to the
+   // pavement. Use the business names from the atlas and original motifs.
+   region(blade,192,192,()=>{
+     const shop=s.trade
+     rect(base,0,0,192,192)
+     rect(grad(0,192,'#ffffff0b','#02040530','#08060536'),0,0,192,192)
+     c.beginPath();c.roundRect(10,10,172,172,12)
+     c.lineWidth=4;c.strokeStyle=accent;c.stroke()
+     if(pizza)slice(96,65,.78)
+     else if(piano)keys(43,34,8,13.3,62,ink,base)
+     else if(cafe)cup(93,76,.99,ink,base)
+     else if(shop==='produce'){
+       for(const [x,y] of [[78,74],[115,75]]){
+         disc(x<96?'#bd4134':'#e68322',x,y,25,27)
+         disc('#2f6335',x+10,y-35,9,19,.92)
+       }
+     }else if(shop==='deli'){
+       poly(ink,44,45,124,45,124,96,46,96)
+       rect(ink,122,45,27,13)
+       disc(base,59,58,4,4)
+     }else{
+       for(const k of [-1,1])line(ink,96+k*29,33,96+k*12,66,7)
+       poly(ink,43,61,149,61,135,102,57,102)
+       for(const x of [74,96,118])rect(base,x-3,70,6,23)
+     }
+     const short={bakery:'أبناء مصطفى قاسم',market:'الريم',produce:'مهند العمري',deli:s.ar}[shop]||s.ar
+     text(short,96,140,shop==='bakery'?30:38,ink,154)
+   })
    region(fascia,2048,168,()=>{
      rect(base,0,0,2048,168)
      rect(grad(0,168,'#ffffff1d','#00000000','#11121612'),0,0,2048,168)
@@ -493,7 +522,38 @@ export function marketAtlas(places){
      rect(grad(0,128,'#55231975','#f9e3bc33','#1d122378'),0,0,512,128)
      for(let j=0;j<4;j++)rect('#3c2925',j*162+8,6,6,116)
    })
-   if(cafe||pizza)region(panel,512,128,()=>{
+   if(s.trade==='market')region(panel,384,128,()=>{
+     const colours=['#b0d7d5','#c9e2e2','#cc8332','#99b245','#67342f','#0d7252']
+     rect('#102429',0,0,384,128)
+     for(let i=0;i<3;i++){
+       const start=i*128
+       for(let j=0;j<8;j++){
+         const dye=colours[i*2+(j>3?1:0)],u=start+10+j*15.3,y=33+(2-i)*8
+         rect(dye,u-3,y-19,6,19)
+         rect('#c3d0dc',u-4,y-22,8,7)
+         disc(dye,u,y,6,10)
+         rect(dye,u-6,y,12,114-y)
+         rect(i===2?'#a52e16':'#226b8f',u-6,64,12,25)
+         rect('#ebddbc',u-4,70,8,5)
+         rect('#ffffff6a',u-4,y,2,108-y)
+       }
+       poly('#c8eaff21',start+75,0,start+110,0,start+44,128,start+10,128)
+       rect('#cee9f6',start+5,7,118,4)
+       rect('#b6c1c5',start+4,114,120,5)
+     }
+   })
+   if(s.trade==='deli')region(panel,384,128,()=>{
+     rect(grad(0,128,'#718275','#302b28','#292e2b'),0,0,384,128)
+     for(let j=0;j<9;j++){
+       const u=6+41*j
+       rect('#e8dcd4',u,42,38,72)
+       for(let k=0;k<4;k++)disc(j%3?'#974941':'#d6947b',u+9+6*k,79,6,29,-.14)
+       rect('#d1b470',u+8,46,23,17)
+     }
+     rect('#ffedc4',4,9,376,7)
+     for(let j=0;j<4;j++)poly('#fff7e42f',80+j*91,0,106+j*91,0,40+j*91,128,14+j*91,128)
+   })
+   if(cafe||pizza)region(panel,384,128,()=>{
      // Freestanding chalk menu and glazed transom drawn from the same map.
      rect('#191f1d',0,0,128,128)
      if(pizza)slice(64,22,.29)
@@ -502,11 +562,11 @@ export function marketAtlas(places){
      rect('#bf9e70',16,62,96,1)
      const menu=pizza?['مارغريتا','خضار','أجبان']:piano?['إسبريسو','كابتشينو','كيك']:['قهوة','شاي بالنعناع','ليموناضة']
      menu.forEach((item,j)=>text(item,64,74+j*19,16,'#f5dfb4',102))
-     rect(base,128,0,384,128)
-     if(piano)keys(138,8,21,17.3,112,ink,base)
+     rect(base,128,0,256,128)
+     if(piano)keys(137,8,14,17,112,ink,base)
      else if(pizza){
-       for(let j=0;j<3;j++)slice(192+127*j,65,.91)
-     }else for(let j=0;j<5;j++){
+       for(let j=0;j<2;j++)slice(192+127*j,65,.91)
+     }else for(let j=0;j<3;j++){
        const x=170+j*75
        arch(x,8,64,115,accent);arch(x,12,57,106,base)
        poly(ink,x,30,x+17,68,x,104,x-17,68)

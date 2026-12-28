@@ -110,6 +110,15 @@ async function profile(mobile){
      assert.ok(report.frames>2&&report.callsPerFrame>0&&report.trianglesPerFrame>1000)
      assert.ok(report.movingPct>=90&&report.meanKph>=8)
    }
+   if(process.argv.includes('--streets')){
+     await page.locator('[data-a=map]:visible').first().click()
+     await page.locator('[data-nav=streets]').click()
+     await page.locator('[data-nav=streetride]').click()
+     await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('1/6'))
+     await ride('marj-street',2150)
+     assert.deepEqual(errors,[])
+     return
+   }
    await ride('village',2150)
    await page.locator('[data-a=map]:visible').first().click()
    await page.locator('.atlas-list button').nth(4).click()

@@ -1,5 +1,5 @@
 import {inside,gap,onLine,yaw} from './wayfinding.js'
-import {connectVillage,streetSections,findStreet} from './sandalaStreets.js'
+import {connectVillage,streetSections,findStreet,villageProfile} from './sandalaStreets.js'
 
 // Draw, ride and route over one road profile. Widths are estimates, not a
 // survey. Keep the underlying clipped centreline and the original way ID.
@@ -8,6 +8,7 @@ export function integrateStreetData(geo,data){
  for(const way of geo.roads){
    const extra=data.profiles[way.id]
    if(extra)Object.assign(way,extra)
+   Object.assign(way,villageProfile(way))
    if(way.oneway)way.width=Math.min(way.width,way.roundabout?6.1:4.45)
    if(way.roundabout)arcs.push(way.points.slice())
  }

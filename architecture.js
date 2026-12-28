@@ -2,15 +2,16 @@ import * as T from 'three'
 import {contains,generator} from './habitatIndex.js'
 
 import {greenhouse} from './fieldRoofs.js'
-import {opening,balconyRail,terrace,recess} from './frontage.js'
+import {opening,balconyRail,recess} from './frontage.js'
 import {garden} from './courtyards.js'
+import {residence,roofLife} from './residential.js'
 
 // Each streamed cell has one stone-and-glass shell mesh and a few batched
 // trim meshes. The same survey ring drives its entire facade and foundation.
 export function districts(group,buildings,near,ctx){
  const {facades,height,index,batch}=ctx
- const xyz=[],uv=[],rgb=[],faces=[]
- const shell={xyz,uv,rgb,faces}
+ const shell=ctx.shell??{xyz:[],uv:[],rgb:[],faces:[]}
+ const {xyz,uv,rgb,faces}=shell
  const contact=ctx.shadows
  const quality=ctx.quality??1
  const film={pos:[],uv:[],colors:[],faces:[]}
@@ -71,17 +72,20 @@ export function districts(group,buildings,near,ctx){
        front:sides.indexOf(front),sides:sides.map(s=>({...s,store:!!shop&&Math.hypot(s.mx-shop.x,s.mz-shop.z)<.1}))})
      continue
    }
+   const look=home&&!shop&&!b.custom?residence(b.id,b.x,b.z):null
    for(const s of sides){
      const {x,z,dx,dz,length,bays,size,edge,mx,mz}=s
      const main=s===front,angle=Math.atan2(-dz,dx)
      const display=shop&&Math.hypot(mx-shop.x,mz-shop.z)<.1
-     const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display)
      const detailed=near&&(mosque||(publicHall&&quality>0)||(s.facesStreet&&s.clear<(quality===0?5:12))||(main&&s.clear<8))
      const px=(u,d)=>mx+dx*u+dz*d,pz=(u,d)=>mz+dz*u-dx*d
      const at=(u,d)=>height(px(u,d),pz(u,d))-base
      const solid=(color,u,y,d,w,H,D)=>add('box',color,px(u,d),base+y,pz(u,d),w,H,D,angle)
      const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&
        index.awayFromShops(px(u,d),pz(u,d),.45)&&!index.occupied(px(u,d),pz(u,d),.45,b)
+     const facade=near&&look?{look,size,length,step,floors,solid,room,px,pz,base,angle,add,quality,wood,
+       detailed:main||detailed,hasAir:false}:null
+     const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display,facade)
      function bay(j,low,high,tile,tint=1,portion=1,finish=style){
        const a=xyz.length/3
        const x1=x+dx*j*size,z1=z+dz*j*size,x2=x1+dx*size,z2=z1+dz*size
@@ -289,7 +293,6 @@ export function districts(group,buildings,near,ctx){
    for(const [i,j,k] of T.ShapeUtils.triangulateShape(shape,[]))faces.push(start+i,start+k,start+j)
    if(!landing)continue
    const {x,z}=b,y=base+h
-   const {dx,dz}=front,yaw=Math.atan2(-dz,dx)
    if(mosque){
      // The earlier regional model provides the proportions and colour
      // reference. Its domes and minaret now sit on the actual public ring.
@@ -336,37 +339,11 @@ export function districts(group,buildings,near,ctx){
      add('cap',cream,x+u,y+13.45,z+v,1.11,1.27,1.11)
      tower(0xa68045,15.12,.047,1.078)
      add('crescent',0xc28d32,x+u,y+15.98,z+v,.37,.37,.37,-1.27)
+   }else if(look&&Math.abs(area)>65){
+     roofLife(b,front,Math.abs(area),y,look,near,quality,add)
    }else if(near&&!shed&&Math.abs(area)>65){
-     add('drum',pick([0x262429,0x36373e,0x3a3c3e,cream]),x,y+.625,z,.575,1.25,.575)
+     add('drum',cream,x,y+.625,z,.575,1.25,.575)
      add('drum',iron,x,y+1.26,z,.418,.116,.418)
-     if(quality>0)for(const level of [.25,.54,.84])add('drum',0x484743,x,y+level,z,.593,.048,.593)
-     const a=x+dx*1.51,c=z+dz*1.51
-     if([-1,1].every(k=>[-1,1].every(l=>contains(ring,a+k*dx*.75+l*dz*1.18,c+k*dz*.75-l*dx*1.18)))){
-       add('box',cream,a,y+.566,c,1.245,.14,1.94,yaw,.51)
-       add('box',0x143f54,a,y+.64,c,1.139,.058,1.845,yaw,.51)
-       add('drum',0xf4eee3,a+dz*.82,y+1.37,c-dx*.82,.29,1.45,.29,yaw+Math.PI/2,Math.PI/2)
-       for(const k of [-1,1])add('box',iron,a+dz*.75+k*dx*.485,y+.57,c-dx*.75+k*dz*.485,.06,1.14,.06,yaw)
-     }
-     if(Math.abs(area)>111&&home&&variant<2){
-       terrace(add,ring,x,y,z,dx,dz,trim,wood)
-     }else if(Math.abs(area)>130&&rng()>.33&&[-1.35,1.35].every(k=>
-       [-1.39,1.39].every(l=>contains(ring,x+(l-2.63)*dx+k*dz,z+(l-2.63)*dz-k*dx)))){
-       add('box',trim,x-2.63*dx,y+.876,z-2.63*dz,2.67,1.81,2.48,yaw)
-       add('box',cream,x-2.63*dx,y+1.82,z-2.63*dz,2.87,.13,2.75,yaw)
-       add('box',wood,x-2.63*dx+dz*1.26,y+.849,z-2.63*dz-dx*1.26,.89,1.72,.059,yaw)
-       if(home&&variant===4){
-         const X=x-2.63*dx,Z=z-2.63*dz
-         for(let j=0;j<3;j++)add('box',trim,X,y+1.931+j*.146,Z,2.68,.163,2.31-j*.66,yaw)
-         for(const k of [-1,1]){
-           add('box',0xa04930,X-dz*.75*k,y+2.14,Z+dx*.75*k,3.01,.116,1.66,yaw,k*.391)
-           if(quality>0)for(let j=-6;j<=6;j++){
-             const u=j*.228
-             add('box',j%3?0xbe5c38:0xd2764e,X-dz*.75*k+dx*u,y+2.21,Z+dx*.75*k+dz*u,.073,.063,1.66,yaw,k*.391)
-           }
-         }
-         add('box',0xb65b3b,X,y+2.49,Z,3.09,.14,.181,yaw)
-       }
-     }
    }
  }
  if(film.faces.length){

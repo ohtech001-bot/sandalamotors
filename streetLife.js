@@ -9,7 +9,7 @@ export function sidewalkRoutes(geo,net,habitat,blocked){
    .map(l=>({points:l.points,box:bounds(l.points)}))
  const sensitive=geo.landmarks.filter(l=>['school','mosque','playground'].includes(l.kind))
  for(const {road,a,b,length,r} of net.segments){
-   if(road.kind!=='residential'||road.surface!=='asphalt'||road.oneway||road.roundabout||
+   if(road.kind!=='residential'||road.surface!=='asphalt'||road.oneway||road.roundabout||['lane','yard'].includes(road.section)||
       road.access==='private'||length<19||a.island!==net.largest||
       !contains(geo.village.ring,(a.x+b.x)/2,(a.z+b.z)/2))continue
    const dx=(b.x-a.x)/length,dz=(b.z-a.z)/length

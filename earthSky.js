@@ -174,7 +174,7 @@ export function valleySky(scene,group,settings){
    if(settings.sun)direction.copy(settings.sun)
    else sunVector(hour,season,direction)
    const day=smoothstep(direction.y,-.155,.185),lamps=1-smoothstep(direction.y,-.085,.145)
-   const gold=smoothstep(direction.y,-.16,.045)*(1-smoothstep(direction.y,.12,.53))
+   const gold=smoothstep(direction.y,-.16,.045)*(1-smoothstep(direction.y,.095,.41))*(1-.72*clouds)
    uniforms.day.value=day
    uniforms.evening.value=gold
    uniforms.overcast.value=clouds

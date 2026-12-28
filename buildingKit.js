@@ -10,6 +10,7 @@ import stuccoN from './assets/masonry/plaster-n.jpg'
 import concreteN from './assets/masonry/concrete-n.jpg'
 import glassProbe from './assets/masonry/street.jpg'
 import {roomRays} from './roomRays.js'
+import {dressBay,windowBay} from './residential.js'
 
 const surfaces={stone:1,travertine:1,ashlar:1,plaster:2,cement:3,soffit:3,basalt:3,
  coping:3,sill:3,timber:4,walnut:4,glass:5,smoke:5,light:6,iron:7,bronze:7,brass:7,graphite:7}
@@ -85,7 +86,10 @@ function stonework(images,night){
      surfaceKind=finish;
      wallPoint=position;
      vNormalMapUv*=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
-     panelOrigin=vec4(instanceMatrix[3].xyz,fract(instanceColor.r*12.83));
+     panelOrigin=vec4(instanceMatrix[3].xyz,fract(instanceColor.g*31.71));
+     // Continue masonry courses and rain streaks across window bays.
+     vNormalMapUv+=vec2(dot(panelOrigin.xyz,normalize(instanceMatrix[0].xyz)),panelOrigin.y)/2.1;
+     if(finish.x<.5||finish.x>3.5)vColor.rgb=color.rgb;
      vec3 offsetToEye=cameraPosition-panelOrigin.xyz;
      mat3 basis=mat3(instanceMatrix);
      eyeInBay=(offsetToEye*basis)/vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
@@ -102,19 +106,19 @@ function stonework(images,night){
      float category=surfaceKind.x;
      float roomSeed=fract(dot(panelOrigin.xyz,vec3(.1543,.2573,.1831)));
      vec2 wallUv=vNormalMapUv;
-     wallUv.x+=floor(roomSeed*5.)*.21;
      vec3 detailNormal=vec3(0.,0.,1.);
+     float weathering=0.;
      if(category>.5&&category<3.5){
        vec3 rock;
-       if(category<1.5&&panelOrigin.w>.16){
+       if(category<1.5&&panelOrigin.w>.34){
          rock=texture2D(stoneColor,wallUv).rgb;
          float luminance=dot(rock,vec3(.2126,.7152,.0722));
          rock=mix(rock,vec3(luminance),.32+panelOrigin.w*.59);
-         rock*=mix(vec3(.86,.93,1.02),vec3(1.,1.14,1.29),panelOrigin.w);
+         rock*=mix(vec3(1.,1.13,1.28),vec3(1.18,1.31,1.49),panelOrigin.w);
          detailNormal=texture2D(normalMap,wallUv).rgb*2.-1.;
-         detailNormal.xy*=.36;
+         detailNormal.xy*=.49;
        }else if(category<2.5){
-         rock=texture2D(stuccoColor,wallUv*1.16).rgb*mix(vec3(1.11,1.22,1.32),vec3(1.63,1.58,1.44),panelOrigin.w);
+         rock=texture2D(stuccoColor,wallUv*1.16).rgb*mix(vec3(1.44,1.54,1.64),vec3(1.84,1.85,1.81),panelOrigin.w);
          detailNormal=texture2D(stuccoNormal,wallUv*1.16).rgb*2.-1.;
          detailNormal.xy*=.62;
        }else{
@@ -124,7 +128,13 @@ function stonework(images,night){
        }
        float toe=.65+.35*smoothstep(0.,.32,wallPoint.y);
        float trim=1.-.28*smoothstep(2.93,3.2,wallPoint.y);
-       diffuseColor.rgb*=rock*toe*trim;
+       // The same concrete scan drives the mottling and the roughness of
+       // runoff below the coping. No new texture units or extra passes.
+       vec3 wash=texture2D(castColor,wallUv*vec2(.78,.128)).rgb;
+       float streak=1.-smoothstep(.20,.414,wash.g);
+       weathering=streak*(.1+.22*smoothstep(1.87,3.2,wallPoint.y)+
+         .24*(1.-smoothstep(.0,.64,wallPoint.y)))*(.46+panelOrigin.w);
+       diffuseColor.rgb*=rock*toe*trim*(1.-weathering*vec3(.64,.71,.73));
      }else if(abs(category-4.)<.5){
        vec2 grain=wallUv*vec2(8.,.43);
        diffuseColor.rgb*=texture2D(stuccoColor,grain).rgb*2.28;
@@ -133,7 +143,7 @@ function stonework(images,night){
        diffuseColor.rgb*=1.+.44*folds*step(.37,roomSeed);
      }
    `)
-   .replace('#include <roughnessmap_fragment>','float roughnessFactor=surfaceKind.y;')
+   .replace('#include <roughnessmap_fragment>','float roughnessFactor=min(.98,surfaceKind.y+weathering*.24);')
    .replace('#include <metalnessmap_fragment>','float metalnessFactor=surfaceKind.z;')
    .replace('#include <normal_fragment_maps>',`
      normal=normalize(tbn*detailNormal);
@@ -161,7 +171,7 @@ function stonework(images,night){
      if(abs(category-6.)<.5)totalEmissiveRadiance+=twilight*vec3(3.5,2.18,1.32);
    `)
  }
- material.customProgramCacheKey=()=>'blender-house-rays-v2'
+ material.customProgramCacheKey=()=>'blender-house-rays-v3'
  return {material,dispose(){for(const t of textures)t.dispose();material.dispose()}}
 }
 
@@ -173,30 +183,32 @@ export function houseRenderer(parent,night){
  const {material,dispose}=stonework(images,night)
  const root=new T.Group()
  root.name='Blender houses';parent.add(root)
- const units=new Map(),active=new Map(),dummy=new T.Object3D(),tint=new T.Color()
+ const units=new Map(),active=new Map(),dummy=new T.Object3D()
  for(const [name,geometry] of meshes)units.set(name,{geometry:geometry.clone(),list:[],mesh:null})
  let dirty=true,lastX=Infinity,lastZ=Infinity,lastQ=-1,instances=0,close=0
- function register(owner,building,side,index,base,step,floors,parapet,display){
+ function register(owner,building,side,index,base,step,floors,parapet,display,facade){
    const slots=layout.houses[building.id]?.[index]
    const {bays,size,dx,dz,x,z,mx,mz}=side
    if(!slots||slots.length!==bays*floors)return false
    if(!active.has(owner))active.set(owner,[])
    const items=[]
-   const seed=Number.parseInt(building.id.slice(-3),16)||0
+   const paint=facade?new T.Color(facade.look.paint).multiplyScalar(1.19-.15*facade.look.age):new T.Color()
    const band=(y,height,name)=>{
      dummy.position.set(mx,y,mz)
      dummy.rotation.set(0,Math.atan2(dz,-dx),0)
      dummy.scale.set(side.length/3.4,height/3.2,1);dummy.updateMatrix()
      const m=dummy.matrix.clone()
-     items.push({name,far:name,m,low:m,tone:1})
+     items.push({name,far:name,m,low:m,tone:paint})
    }
    band(base+step*floors,parapet,'Base')
    if(!display&&slots.includes('.'))band(base,step,'Render')
    for(let i=0;i<slots.length;i++){
-     const name=layout.names[slots.charCodeAt(i)-65]
+     const name=windowBay(layout.names[slots.charCodeAt(i)-65],facade?.look)
      if(!name)continue
      const span=slots[i+1]==='~'?2:1,u=(i%bays+.5*span)*size
-     dummy.position.set(x+dx*u,base+step*Math.floor(i/bays),z+dz*u)
+     const floor=Math.floor(i/bays)
+     const depth=dressBay(facade,name,u-side.length/2,floor)
+     dummy.position.set(x+dx*u+dz*depth,base+step*floor,z+dz*u-dx*depth)
      dummy.rotation.set(0,Math.atan2(dz,-dx),0)
      dummy.scale.set(size/3.4,step/3.2,1);dummy.updateMatrix()
      const plain=name==='Pier'||name==='Render'
@@ -205,7 +217,7 @@ export function houseRenderer(parent,night){
      const m=dummy.matrix.clone()
      if(span===2)dummy.scale.x*=2
      dummy.updateMatrix()
-     items.push({name,far,m,low:span===1?m:dummy.matrix.clone(),tone:.81+(seed%43)*.007})
+     items.push({name,far,m,low:span===1?m:dummy.matrix.clone(),tone:paint})
    }
    active.get(owner).push({mx,mz,items,near:false})
    dirty=true
@@ -240,7 +252,7 @@ export function houseRenderer(parent,night){
      m.castShadow=q>0&&!name.startsWith('Far')
      for(let k=0;k<count;k++){
        m.setMatrixAt(k,unit.list[k*2])
-       m.setColorAt(k,tint.setScalar(unit.list[k*2+1]))
+       m.setColorAt(k,unit.list[k*2+1])
      }
      m.boundingSphere=null
      m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true

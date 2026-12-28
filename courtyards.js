@@ -1,4 +1,84 @@
 import * as T from 'three'
+import {generator} from './habitatIndex.js'
+
+// The approach video shows uncut pale fieldstone behind the roadside
+// olives. One repeatable tile in the existing facade atlas serves every
+// retaining wall. Build irregular cells by clipping against neighbouring
+// stone centres, then bevel the mortar edges before baking the normal map.
+export function fieldstone(c){
+ const rng=generator('quarry')
+ const seeds=[]
+ for(let row=0;row<8;row++)for(let col=0;col<7;col++){
+   seeds.push([(col+.08+.84*rng())*256/7,(row+.08+.84*rng())*32])
+ }
+ c.fillStyle='#736b5d';c.fillRect(0,0,256,256)
+ c.lineJoin='round'
+ for(const [x,y] of seeds){
+   let p=[[-69,-69],[69,-69],[69,69],[-69,69]]
+   for(const [a,b] of seeds){
+     let u=a-x,v=b-y
+     u-=Math.round(u/256)*256;v-=Math.round(v/256)*256
+     const d=(u*u+v*v)/2
+     if(!d||d>3100)continue
+     const edge=[]
+     let [l,h]=p.at(-1),start=u*l+v*h-d
+     for(const [s,t] of p){
+       const end=u*s+v*t-d
+       if((start>0)!==(end>0)){
+         const m=start/(start-end)
+         edge.push([l+m*(s-l),h+m*(t-h)])
+       }
+       if(end<=0)edge.push([s,t])
+       l=s;h=t;start=end
+     }
+     p=edge
+   }
+   const value=Math.floor(178+68*rng()),hue=Math.floor(10+18*rng())
+   const outline=p.flatMap(([u,v],i)=>{
+     const [a,b]=p[(i+1)%p.length]
+     return [.095,.43,.89].map(t=>{
+       const k=.86+rng()*.092
+       return [k*((1-t)*u+t*a),k*((1-t)*v+t*b)]
+     })
+   })
+   for(const i of [-256,0,256])for(const j of [-256,0,256]){
+     if(x+i< -52||x+i>308||y+j< -52||y+j>308)continue
+     c.save();c.translate(x+i,y+j);c.beginPath()
+     for(const [u,v] of outline)c.lineTo(u,v)
+     c.closePath()
+     const tint=c.createLinearGradient(-14,-15,10,14)
+     tint.addColorStop(0,'#eee8d9')
+     tint.addColorStop(.4,'rgb('+value+','+(value-6)+','+(value-hue)+')')
+     tint.addColorStop(1,'rgb('+(value-27)+','+(value-31)+','+(value-21-hue)+')')
+     c.fillStyle=tint;c.fill()
+     c.strokeStyle='#62584865';c.lineWidth=1.35;c.stroke()
+     c.restore()
+   }
+ }
+}
+
+export function stoneStrip(shell,px,pz,base,d,u,width,floor,lip,kind){
+ const {xyz,rgb,faces,uv}=shell
+ const panels=Math.max(1,Math.round(width/3.1))
+ for(let i=0;i<panels;i++){
+   const edge=u-width/2+width*i/panels
+   const ys=[floor,lip-.18,lip-.025]
+   const n=xyz.length/3
+   for(let j=0;j<3;j++){
+     const light=[.4,1,.72][j]
+     for(const k of [0,1]){
+       const a=edge+k*width/panels
+       xyz.push(px(a,d),base+ys[j],pz(a,d))
+       rgb.push(light,light,light)
+       uv.push((7.012+k*.976)/8,1-(kind+.032+Math.min(.93,(lip-ys[j])*.323))/8)
+     }
+     if(j<2){
+       const a=n+2*j
+       faces.push(a,a+2,a+3,a,a+3,a+1)
+     }
+   }
+ }
+}
 
 // Ground contact for walls, also visible on devices without shadow maps.
 // A single transparent mesh per near cell fades out across the pavement.
@@ -61,39 +141,19 @@ export function garden({shell,length,entry,room,at,px,pz,solid,trim,wood,rail,va
  const cream=0xf2e8d4
  const stone=[0xd8c4a8,0xe4decf,0xc0b19b,0xc2aea0,0xe7e1d9,0xd1c2b1][variant]
  const grade=at(entry,d),doorWidth=variant===4?1.26:1.02
- const cap=grade+.96+(variant%3)*.16
- const high=grade+1.67+(variant%2)*.18
+ const cap=grade+[1.62,1.16,1.52,1.28,1.85,.97][variant]
+ const high=Math.max(cap+.086,grade+1.75+(variant%2)*.18)
  contact.strip(px,pz,-end,end,d,.62,.5)
  for(const k of [-1,1]){
    const post=entry+doorWidth*k,u=(post+k*end)*.5,width=Math.abs(end*k-post)
    const floor=Math.min(at(k*end,d),at(post,d))-.33
-   const lip=Math.max(cap,at(k*end,d)+.68)
+   const lip=Math.max(cap,at(k*end,d)+.81)
    const foot=Math.min(at(k*end,0)-.29,floor)
    solid(stone,u,(lip+floor)/2,d,width,lip-floor,.23)
    solid(cream,u,lip,d,width+.06,.086,.32)
    // Masonry returns use the same limestone courses as the house. Fade
    // near the soil and below the projecting cap without extra draw calls.
-   const {xyz,rgb,faces,uv}=shell
-   const panels=Math.ceil(width/3.35)
-   const kind=[0,1,7,2,0,1][variant]
-   for(let i=0;i<panels;i++){
-     const edge=u-width/2+width*i/panels
-     const ys=[floor,lip-.245,lip-.037]
-     const n=xyz.length/3
-     for(let j=0;j<3;j++){
-       const light=[.33,.88,.52][j]
-       for(const k of [0,1]){
-         const a=edge+k*width/panels
-         xyz.push(px(a,d+.122),base+ys[j],pz(a,d+.122))
-         rgb.push(light,light,light)
-         uv.push((7.012+k*width/panels*.273)/8,1-(kind+.032+Math.min(.93,(lip-ys[j])*.281))/8)
-       }
-       if(j<2){
-         const a=n+2*j
-         faces.push(a,a+2,a+3,a,a+3,a+1)
-       }
-     }
-   }
+   stoneStrip(shell,px,pz,base,d+.122,u,width,floor,lip,[6,1,6,2,3,1][variant])
    solid(stone,k*end,(lip+foot)/2,d/2,.216,lip-foot,d)
    solid(cream,k*end,lip,d/2,.29,.086,d)
    solid(trim,post,(high+floor)/2,d,.33,high-floor,.386)
@@ -102,10 +162,19 @@ export function garden({shell,length,entry,room,at,px,pz,solid,trim,wood,rail,va
    solid(rail,post,high+.08,d,.21,.086,.218)
    solid(0xe2d1aa,post,high+.19,d,.168,.153,.168)
    solid(rail,post,high+.303,d,.226,.064,.226)
-   if(variant%2){
+   if(variant===3){
+     // Timber privacy infill over a pale retaining course, as on the
+     // uphill corner in the reference drive.
+     const height=.73
+     solid(0x494338,u,lip+height/2,d,width,height,.082)
+     const n=quality?Math.ceil(width/.193):4
+     for(let j=0;j<n;j++)solid(wood,post+width*k*(j+.5)/n,lip+height/2,d+.046,width/n-.017,height-.059,.052)
+     solid(rail,u,lip+height,d,width+.085,.046,.127)
+   }else if(variant%2){
      solid(rail,u,lip+.335,d,width,.05,.059)
      const n=Math.ceil(width/1.42)
-     for(let i=1;i<n;i++)solid(rail,post+width*k*i/n,lip+.174,d,.04,.34,.04)
+     const uprights=variant===5&&quality?Math.ceil(width/.153):n
+     for(let i=1;i<uprights;i++)solid(rail,post+width*k*i/uprights,lip+.174,d,.031,.34,.031)
      solid(rail,u,lip+.162,d,width,.045,.048)
    }else if(width>3.55){
      const n=Math.ceil(width/3.29)
@@ -117,15 +186,15 @@ export function garden({shell,length,entry,room,at,px,pz,solid,trim,wood,rail,va
    const tall=k===(variant%2?1:-1)&&width>2.27&&d>2.11
    const x=px(u,v),z=pz(u,v),y=base+at(u,v)
    if(tall)add('pine',0x829966,x,y-.055,z,2.32,4.8+.24*variant,2.1,angle+.32)
-   if(!tall||quality>0)add('bush',0x86a14f,x,y-.135,z,Math.min(width*.91,3.8),1.72+.16*(variant%3),1.48,angle)
+   if(!tall||quality>0)add('bush',0x66784a,x,y-.135,z,Math.min(width*.96,4.1),2.18+.26*(variant%3),1.53,angle)
    if(!tall&&quality>0&&variant%2===0){
-     add('planter',0xfacbe2,px(u,v+.51),y+.67,pz(u,v+.51),Math.min(3,width),1.145,.95,angle)
+     add('planter',0xffdfdf,px(u,v+.51),base+lip-.34,pz(u,v+.51),Math.min(3,width),1.145,.95,angle)
    }
  }
  const h=high-grade-.16
  solid(rail,entry,grade+h*.5,d,doorWidth*2-.23,h,.065)
  if(variant%2)for(let j=-4;j<=4;j++)solid(wood,entry+j*.19,grade+h*.5,d+.048,.157,h-.136,.058)
- else for(let j=0;j<8;j++)solid(variant===0?wood:0x70675e,entry,grade+h*(j+.5)/8,d+.042,doorWidth*2-.34,h*.098,.051)
+ else for(let j=0;j<8;j++)solid(variant===0?wood:variant===4?0xe5e5de:0x585961,entry,grade+h*(j+.5)/8,d+.042,doorWidth*2-.34,h*.111,.051)
  solid(rail,entry,grade+h*.5,d+.095,.074,h,.052)
  solid(0xc8a46c,entry+.116,grade+.96,d+.12,.036,.305,.065)
  // Intercom and metal letter slot.

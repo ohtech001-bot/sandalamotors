@@ -3,6 +3,7 @@ import {marketAtlas,palette,panelRects} from './shopArt.js'
 import {shopPlans,shopObstacle} from './shopSites.js'
 import {generator} from './habitatIndex.js'
 import {shopGlass} from './shopGlass.js'
+import {projectingBlade,shopRamp,shopStreetDetails} from './shopStreetDetails.js'
 export {shopPlans}
 
 // Positions and shop interiors are illustrative. Only publish a display for
@@ -13,22 +14,32 @@ export function createShops(scene,geo,height,habitat,net){
  const metal=new T.MeshStandardMaterial({metalness:.17,roughness:.62})
  // Shade the porch in shop-local coordinates. The same instanced draw
  // includes the canopy lights, the paving, chairs and display stands.
- const power={value:0}
+ const power={value:0},wet={value:0}
  metal.onBeforeCompile=shader=>{
    shader.uniforms.porchPower=power
+   shader.uniforms.porchWet=wet
    shader.vertexShader=`
      attribute vec4 fixture;
+     attribute vec4 rampEnds;
      varying vec3 inPorch;
      varying vec4 lightsAt;
    `+shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
-     inPorch=(instanceMatrix*vec4(position,1.)).xyz;
+     if(rampEnds.z>0.){
+       // All apron strips meet their neighbour at both corners even on
+       // a steep crossfall. The back edge remains flush with the sill.
+       vec2 graded=mix(rampEnds.xz,rampEnds.yw,position.x+.5);
+       transformed.y+=(position.z+.5)*graded.x/instanceMatrix[1][1];
+       transformed.z+=(position.z+.5)*(graded.y/instanceMatrix[2][2]-1.);
+     }
+     inPorch=(instanceMatrix*vec4(transformed,1.)).xyz;
      lightsAt=fixture;
    `)
    shader.fragmentShader=`
      varying vec3 inPorch;
      varying vec4 lightsAt;
      uniform float porchPower;
+     uniform float porchWet;
      float speckle(vec2 uv){
        vec3 p=fract(vec3(uv.xyx)*.1031);
        p+=dot(p,p.yzx+33.33);
@@ -40,21 +51,35 @@ export function createShops(scene,geo,height,habitat,net){
      }
    `+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
+     float wetStone=0.;
      if(lightsAt.w<-.5){
        vec2 coords=inPorch.xz/vec2(.62,.34);
        float aa=max(length(fwidth(coords)),.002);
        coords.x+=.5*mod(floor(coords.y),2.);
        vec2 frac=abs(fract(coords)-.5);
        float edge=1.-smoothstep(.0,.009+aa*.48,.5-max(frac.x,frac.y));
-       float stone=.8+.18*speckle(floor(coords));
-       float ao=.29+.71*smoothstep(.12,2.7,inPorch.z);
+       float stone=.77+.22*speckle(floor(coords));
+       stone+=(speckle(floor(inPorch.xz*112.))-.5)*.13*(1.-smoothstep(.018,.085,aa));
+       float ao=.27+.73*smoothstep(.12,2.7,inPorch.z);
+       float exposure=smoothstep(.72,1.28,inPorch.z/lightsAt.z*.56);
+       wetStone=porchWet*exposure*(.62+.38*speckle(floor(coords)+3.7));
+       stone*=1.-.39*wetStone;
+       ao*=.67+.33*smoothstep(.19,.83,max(abs(inPorch.z-.89),abs(abs(inPorch.x)-lightsAt.x*1.58)));
        vec2 ground=vec2(abs(inPorch.x)-lightsAt.x*1.6,inPorch.z-.8);
        ao*=1.-.59*exp(-dot(ground,ground*vec2(1.,9.)));
+       ao*=.64+.36*smoothstep(.0,.29,abs(inPorch.z-1.49));
+       // Coarse, rubbed aggregate at each entry and a border of darker
+       // half tiles where the paved approach meets the packed earth.
+       float edgeRow=abs(inPorch.x)-lightsAt.x*2.807;
+       stone*=1.-.36*smoothstep(-aa*.28,.012+aa*.28,edgeRow);
        diffuseColor.rgb*=stone*ao*(1.-edge*.56*(1.-smoothstep(.012,.15,aa)));
      }else{
        diffuseColor.rgb*=.68+.32*smoothstep(.0,.165,inPorch.y);
        diffuseColor.rgb*=.77+.23*smoothstep(.13,1.37,inPorch.z);
      }
+   `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(roughnessFactor,.111,wetStone);
    `).replace('#include <emissivemap_fragment>',`
      #include <emissivemap_fragment>
      if(lightsAt.y>0.){
@@ -63,17 +88,17 @@ export function createShops(scene,geo,height,habitat,net){
      }
    `)
  }
- metal.customProgramCacheKey=()=>'shop-porch-v1'
+ metal.customProgramCacheKey=()=>'shop-porch-v3'
  const sign=new T.MeshStandardMaterial({map,metalness:.08,roughness:.46,emissiveMap:map,emissive:0xffffff})
  const pane=shopGlass(map,power)
  const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0),round=new T.CylinderGeometry(1,1,1,16)
  const helper=new T.Object3D(),tone=new T.Color(),bundles=[]
  const slate='#22292a',aluminium='#aaa9a0',ivory='#ebe4ce'
  places.forEach((site,i)=>{
-   const {x,z,nx,nz,width:w,trade,clearance,setback,standalone}=site
+   const {x,z,nx,nz,width:w,trade,setback,standalone}=site
    const [tint,,accent]=palette[trade],grocery=trade==='bakery',wash=trade==='wash'
    const piano=trade==='piano',pizza=trade==='pizza',cafe=piano||trade==='liwan'
-   const {fascia,panel,window}=panelRects(i)
+   const {fascia,panel,window,blade}=panelRects(i)
    const floor=(u,d)=>height(x+u*nz+d*nx,z-u*nx+d*nz)
    const landing=wash?.19:1.56
    const high=Math.max(...[-.5,0,.5].map(k=>Math.max(floor(k*w,0),floor(k*w,landing))))
@@ -82,7 +107,7 @@ export function createShops(scene,geo,height,habitat,net){
    const part=new T.Group()
    part.name=site.id;part.position.set(x,base,z);part.rotation.y=Math.atan2(nx,nz)
    bundles.push(part);group.add(part)
-   const labels=[],glass=[],boxes=[],fruit=[],discs=[]
+   const labels=[],glass=[],boxes=[],fruit=[],discs=[],grades=new Map()
    function box(color,u,y,d,width,h,l,tilt=0,roll=0){
      helper.position.set(u,y,d);helper.scale.set(width,h,l)
      helper.rotation.set(tilt,0,roll);helper.updateMatrix()
@@ -115,27 +140,23 @@ export function createShops(scene,geo,height,habitat,net){
    // Door sill and display stock sit level. Individual paving strips meet
    // the sloping verge, including streets with a strong transverse slope.
    const paving=boxes.length
-   box('#948a79',0,-.524,landing/2,w+.12,1.044,landing)
-   box('#c6bdab',0,-.046,landing/2,w+.13,.092,landing+.012)
    if(!wash){
-     const strips=Math.ceil(w/.97),tile=(w+.1)/strips
-     for(let k=0;k<strips;k++){
-       const u=(k+.5-strips/2)*tile
-       const road=net.project(x+u*nz,z-u*nx)
-       const apron=Math.min(11.7,clearance,road.distance-road.edge.r)-.36
-       const delta=floor(u,apron)-base+.074,run=apron-landing
-       if(run<=.1)continue
-       const tilt=-Math.atan2(delta,run)
-       box(k%3?'#aaa395':'#afa99b',u,delta/2-.44,(apron+landing)/2-.44*Math.sin(tilt),
-         tile,.88,Math.hypot(run,delta),tilt)
+     box('#948a79',0,-.524,landing/2,w+.12,1.044,landing)
+     box('#c6bdab',0,-.046,landing/2,w+.13,.092,landing)
+     const ramp=shopRamp(site,net,floor,base,landing)
+     for(const {u,tile,run,ends} of ramp){
+       grades.set(boxes.length,ends)
+       box('#b9b0a1',u,-.44,landing+.5*run,tile,.88,run)
      }
    }
    const endPaving=boxes.length
    const skin=wash?.045:.18
-   box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
+   if(!wash)box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
+   const bottomAt=u=>wash?floor(u,.135)+.135-base:0
    quad(glass,0,1.25,skin,w-.06,2.49,window)
    for(const side of [-1,1]){
-     box(wash?'#457c91':cafe?tint:ivory,side*(w/2-.04),1.25,skin,.138,2.7,wash?.07:.21)
+     const lift=bottomAt(side*w*.5)
+     box(wash?'#457c91':cafe?tint:ivory,side*(w/2-.04),1.25+.5*lift,skin,.138,2.7-lift,wash?.07:.21)
      if(!wash){
        const center=side*w*(grocery?.245:cafe||pizza?.274:.23)
        const span=w*(grocery?.48:cafe||pizza?.386:.436)
@@ -160,7 +181,7 @@ export function createShops(scene,geo,height,habitat,net){
          const end=side*w*.466
          for(let j=0;j<4;j++)box(j%2?tint:accent,end+j*side*.059,1.26,.319,.043,2.51,.095)
          if(piano)for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
-           [panel[0]+128,panel[1],384,128])
+           [panel[0]+128,panel[1],256,128])
        }else{
          box(accent,center,.36,.244,span,.18,.06)
          box(aluminium,center,1.8,.245,span,.023,.03)
@@ -246,7 +267,24 @@ export function createShops(scene,geo,height,habitat,net){
      }
    }else if(grocery||trade==='market'){
      // Pallets of wrapped bottles, a chest freezer and stacked open crates.
-     for(let j=0;j<3;j++)for(let k=0;k<2;k++){
+     if(!grocery){
+       const u=-w*.346
+       box('#263836',u,1.02,.791,1.232,2.038,.766)
+       box('#b5c3bc',u,1.937,.791,1.28,.102,.81)
+       box('#182623',u,1.092,1.178,1.152,1.61,.023)
+       for(let i=0;i<3;i++){
+         const y=.568+.522*i
+         quad(labels,u,y,1.193,1.087,.501,[panel[0]+i*128,panel[1],128,128])
+         box(aluminium,u,y-.252,1.22,1.147,.024,.068)
+       }
+       for(const side of [-1,1]){
+         box('#486965',u+side*.554,1.105,1.219,.044,1.595,.083)
+         box('#fff0c8',u+side*.527,1.105,1.245,.017,1.552,.021)
+         box(aluminium,u+side*.046,1.025,1.256,.022,.466,.049)
+       }
+       box('#1f312f',u,1.108,1.235,.032,1.598,.094)
+       for(let j=0;j<4;j++)box('#0d1917',u,.096+j*.04,1.195,1.073,.019,.045)
+     }else for(let j=0;j<3;j++)for(let k=0;k<2;k++){
        const u=-w*.326+.69*k
        box('#674e32',u,.067,.86,.675,.11,.93)
        box(j===1?'#60799a':'#6b8199',u,.25+j*.305,.86,.64,.291,.76)
@@ -260,7 +298,12 @@ export function createShops(scene,geo,height,habitat,net){
      box('#dde2dc',u,.52,.755,1.49,.97,.798)
      box('#5b88a2',u,.51,1.158,1.36,.673,.02)
      box('#f6f9ef',u,1.04,.76,1.54,.09,.829)
-     for(let j=0;j<5;j++)box('#bdd7de',u+.059*j,.365+j*.065,1.174,.856-.107*j,.025,.014)
+     for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+       box('#bdd7de',u+(j-1)*.412,.495,1.174,.283,.025,.014,0,k*Math.PI/3)
+     for(const k of [-1,1]){
+       box('#a7bdbe',u+k*.357,1.091,.752,.698,.019,.735)
+       box('#49616b',u+k*.071,1.12,.752,.039,.054,.27)
+     }
      for(let j=0;j<3;j++){
        const a=u+1.046
        box('#355072',a,.127+.222*j,.86,.476,.21,.63)
@@ -269,6 +312,8 @@ export function createShops(scene,geo,height,habitat,net){
    }else if(trade==='deli'){
      box('#c8c4af',w*.33,.59,.737,1.97,1.08,.852)
      box('#373e43',w*.33,.91,1.17,1.89,.38,.025)
+     quad(labels,w*.33,.916,1.19,1.846,.337,panel)
+     for(const k of [-1,1])box(aluminium,w*.33+k*.304,.914,1.207,.019,.369,.043)
      for(let j=0;j<12;j++)box('#747372',w*.33,.2+j*.027,1.166,1.89,.009,.018)
    }else if(cafe||pizza){
      const wood=piano?'#513228':'#995f3d',frame=piano?'#b58b49':'#352923'
@@ -392,14 +437,18 @@ export function createShops(scene,geo,height,habitat,net){
      for(const a of [-.497,.497])box('#658487',w*a,1.25,.079,.145,2.5,.034)
      for(let j=0;j<6;j++)box('#777b78',0,2.48-j*.022,.091,w-.2,.015,.042)
    }
+   projectingBlade(site,box,(u,y,d,size,side)=>quad(labels,u,y,d,size,size,blade,0,side),depth,top)
+   const extrasAt=[boxes.length,fruit.length,discs.length]
+   shopStreetDetails(site,{box,disc,bud},depth,top)
    for(const [data,material] of [[labels,sign],[glass,pane]]){
      const pos=[],uv=[],idx=[],size=[]
      for(const [u,y,d,width,h,a,t,W,H,tilt,side] of data){
        const n=pos.length/3
        for(const [l,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+         const lift=material===pane?bottomAt(u+l*width*.5):0
          if(side)pos.push(u,y+v*h*.5,d-side*l*width*.5)
-         else pos.push(u+l*width*.5,y+v*h*.5*Math.cos(tilt),d+v*h*.5*Math.sin(tilt))
-         size.push(width,h,wash?0:1)
+         else pos.push(u+l*width*.5,y+v*h*.5*Math.cos(tilt)+(v<0?lift:0),d+v*h*.5*Math.sin(tilt))
+         size.push(width,h-lift,wash?0:1)
          uv.push((a+(l>0?W-3:3))/2048,1-(t+(v<0?H-3:3))/2048)
        }
        idx.push(n,n+1,n+2,n,n+2,n+3)
@@ -410,7 +459,7 @@ export function createShops(scene,geo,height,habitat,net){
      geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
      const mesh=new T.Mesh(geom,material);mesh.receiveShadow=true;part.add(mesh)
    }
-   for(const [items,geom] of [[boxes,cube],[fruit,sphere],[discs,round]]){
+   for(const [items,geom,medium] of [[boxes,cube,extrasAt[0]],[fruit,sphere,extrasAt[1]],[discs,round,extrasAt[2]]]){
      if(!items.length)continue
      const batch=geom.clone(),fixture=[]
      items.forEach(([,ink],j)=>{
@@ -419,17 +468,31 @@ export function createShops(scene,geo,height,habitat,net){
          apron?-1:ink==='#fff0c8'||ink==='#fdd78f'?1:0)
      })
      batch.setAttribute('fixture',new T.InstancedBufferAttribute(new Float32Array(fixture),4))
+     const ramps=new Float32Array(items.length*4)
+     if(geom===cube)for(const [ix,ends] of grades)ramps.set(ends,4*ix)
+     batch.setAttribute('rampEnds',new T.InstancedBufferAttribute(ramps,4))
      const inst=new T.InstancedMesh(batch,metal,items.length)
+     inst.userData.max=items.length;inst.userData.medium=medium
      items.forEach(([m,c],j)=>{inst.setMatrixAt(j,m);inst.setColorAt(j,tone.set(c))})
+     // A shop may first enter range at medium detail, with all roof
+     // cylinders still hidden. Establish bounds before changing the count.
+     inst.computeBoundingSphere()
      inst.receiveShadow=true;inst.castShadow=geom===cube;part.add(inst)
    }
  })
  group.name='Village storefronts';scene.add(group)
  function update(p,options){
    const range=options.graphics===0?132:235
-   bundles.forEach((b,i)=>{b.visible=(p.x-places[i].x)**2+(p.z-places[i].z)**2<range*range})
+   bundles.forEach((b,i)=>{
+     const d2=(p.x-places[i].x)**2+(p.z-places[i].z)**2
+     b.visible=d2<range*range
+     if(!b.visible)return
+     const near=d2<(options.graphics===0?45:78)**2
+     for(const mesh of b.children)if(mesh.isInstancedMesh)mesh.count=near?mesh.userData.max:mesh.userData.medium
+   })
    const night=1-T.MathUtils.smoothstep(options.sun?.y??Math.sin(((options.hour??12)-6)*Math.PI/12),-.1,.24)
    power.value=night
+   wet.value=options.weather==='rain'?1:0
    sign.emissiveIntensity=.21+night*.63
    pane.roughness=options.weather==='rain'?.115:.22
  }
