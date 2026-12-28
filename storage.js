@@ -1,7 +1,7 @@
 import { bikes, gear } from './data.js'
 import { maxLevel, upgradeRates } from './equipment.js'
 
-export const saveVersion = 4
+export const saveVersion = 5
 const primary = 'sandala'
 const mirror = 'sandala.backup'
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -34,8 +34,8 @@ function collection(source, base, length) {
 }
 
 // Original releases wrote the unversioned record directly, with engine levels
-// keyed by the permanent bike index. V4 keeps those IDs and adds parallel maps
-// for other parts. Never shallow-merge an arbitrary stored object into game state.
+// keyed by the permanent bike index. V5 also stores damage by that index.
+// Never shallow-merge an arbitrary stored object into game state.
 function migrate(source, defaults) {
   const save = {...defaults,version:saveVersion}
   for (const [key,[min,max]] of Object.entries(ranges)) {
@@ -52,6 +52,13 @@ function migrate(source, defaults) {
   save.owned = collection(source.owned, defaults.owned || [0], bikes.length)
   save.items = collection(source.items, defaults.items || [0,4], gear.length)
   save.id = save.owned.includes(source.id) ? source.id : save.owned[0]
+  save.damage = {}
+  if (record(source.damage)) {
+    for (const id of save.owned) {
+      const value = source.damage[id]
+      if (value && integer(value,100)) save.damage[id] = value
+    }
+  }
   save.helmet = save.items.includes(source.helmet) && source.helmet<4 ? source.helmet : 0
   save.suit = save.items.includes(source.suit) && source.suit>=4 ? source.suit : 4
   for (const key of ['colors','wheels',...Object.keys(upgradeRates)]) {

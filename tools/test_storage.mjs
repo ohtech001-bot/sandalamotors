@@ -17,7 +17,8 @@ const storage = {
 Object.defineProperty(globalThis,'localStorage',{configurable:true,value:storage})
 
 const fresh = readSave(defaults)
-assert.equal(fresh.version, 4)
+assert.equal(fresh.version, 5)
+assert.deepEqual(fresh.damage,{})
 fresh.career.trophies.push(1)
 fresh.items.push(7)
 assert.deepEqual(readSave(defaults).career.trophies, [])
@@ -37,13 +38,14 @@ assert.equal(legacy.levels[129],4)
 assert.equal(legacy.suit,6)
 assert.equal(legacy.volume,0)
 assert.deepEqual(legacy.wheels,{})
+assert.deepEqual(legacy.damage,{})
 assert.equal(writeSave(legacy),true)
 assert.equal(entries.get('sandala.legacy'),original)
 
 const next = {...legacy, quality:1.65, shake:0, simulation:true, camera:3, lang:'en',
   adaptive:false, graphics:3, sensitivity:1.45, haptics:false, assist:true, reduceMotion:true,
   autoGas:true, tilt:true, engineVolume:.65, effectsVolume:.45, career:{trophies:[1,2],best:{1:32.14}},
-  wheels:{129:'#df5521'}, brakes:{129:1}, tires:{129:2}, suspension:{129:5}}
+  wheels:{129:'#df5521'}, brakes:{129:1}, tires:{129:2}, suspension:{129:5}, damage:{0:17,129:100}}
 assert.equal(writeSave(next),true)
 assert.deepEqual(readSave(defaults),next)
 for(const invalid of ['{oops', '[]', 'null', '{}']){
@@ -57,13 +59,18 @@ entries.set('sandala',JSON.stringify({
   id:99999, owned:[null,0,'5',5,-1,5,99999], items:[7,-1], helmet:7, suit:1, cash:-15, levels:{0:'5',5:7},
   brakes:{0:-1,5:5}, tires:{0:2.3}, suspension:{5:null}, colors:{0:'" onclick=',5:'#2255CC',8:'#ffffff'},
   wheels:{5:'#000'}, career:[], quality:8, camera:1.5, fov:-34, shake:35, volume:'x', adaptive:'false',
-  sensitivity:99, lang:'<div>', unknown:true
+  sensitivity:99, lang:'<div>', unknown:true, damage:{0:-1,5:101,7:28}
 }))
 const bad = readSave(defaults)
 assert.deepEqual(bad.owned,[0,5])
 assert.deepEqual(bad.items,[0,4,7])
 assert.deepEqual(bad.brakes,{5:5})
 assert.deepEqual(bad.colors,{5:'#2255CC'})
+assert.deepEqual(bad.damage,{})
+for (const damage of [[71],{0:'50'},{0:23.4},null]) {
+  entries.set('sandala',JSON.stringify({...defaults, damage}))
+  assert.deepEqual(readSave(defaults).damage,{})
+}
 for(const key of ['levels','tires','suspension','wheels']) assert.deepEqual(bad[key],{})
 for(const key of ['id','helmet','suit','cash','career','quality','camera','fov','shake','volume','adaptive','sensitivity','lang','unknown'])
   assert.deepEqual(bad[key],defaults[key],key)

@@ -8,17 +8,26 @@ import {generator} from './habitatIndex.js'
 export function fieldstone(c){
  const rng=generator('quarry')
  const seeds=[]
- for(let row=0;row<8;row++)for(let col=0;col<7;col++){
-   seeds.push([(col+.08+.84*rng())*256/7,(row+.08+.84*rng())*32])
+ // The retaining courses in the drive climb in shallow steps, with
+ // a few small packing stones between the larger split limestone faces.
+ for(let row=0;row<13;row++){
+   const n=7+Math.floor(rng()*4),offset=rng()
+   for(let col=0;col<n;col++){
+     const x=(col+offset+.48*rng())*256/n,y=(row+.09+.79*rng())*256/13
+     seeds.push([x%256,y])
+     if(rng()<.15)seeds.push([(x+9)%256,(y+7)%256])
+   }
  }
- c.fillStyle='#736b5d';c.fillRect(0,0,256,256)
+ c.fillStyle='#7c7567';c.fillRect(0,0,256,256)
  c.lineJoin='round'
  for(const [x,y] of seeds){
    let p=[[-69,-69],[69,-69],[69,69],[-69,69]]
    for(const [a,b] of seeds){
      let u=a-x,v=b-y
      u-=Math.round(u/256)*256;v-=Math.round(v/256)*256
-     const d=(u*u+v*v)/2
+     // An anisotropic metric gives a wider bedding plane.
+     const d=(u*u+1.85*v*v)/2
+     v*=1.85
      if(!d||d>3100)continue
      const edge=[]
      let [l,h]=p.at(-1),start=u*l+v*h-d
@@ -33,25 +42,36 @@ export function fieldstone(c){
      }
      p=edge
    }
-   const value=Math.floor(178+68*rng()),hue=Math.floor(10+18*rng())
+   const value=Math.floor(160+78*rng()),hue=Math.floor(9+27*rng())
    const outline=p.flatMap(([u,v],i)=>{
      const [a,b]=p[(i+1)%p.length]
-     return [.095,.43,.89].map(t=>{
-       const k=.86+rng()*.092
+     return [.025,.27,.57,.76,.971].map(t=>{
+       const k=.893+rng()*.091
        return [k*((1-t)*u+t*a),k*((1-t)*v+t*b)]
      })
    })
+   const grain=generator('veins'+x)
+   const chips=Array.from({length:58},()=>[grain()*38-19,grain()*27-13,grain()**3*2.7+.48])
+   const tintColor='rgb('+value+','+(value-6)+','+(value-hue)+')'
    for(const i of [-256,0,256])for(const j of [-256,0,256]){
      if(x+i< -52||x+i>308||y+j< -52||y+j>308)continue
      c.save();c.translate(x+i,y+j);c.beginPath()
      for(const [u,v] of outline)c.lineTo(u,v)
      c.closePath()
-     const tint=c.createLinearGradient(-14,-15,10,14)
-     tint.addColorStop(0,'#eee8d9')
-     tint.addColorStop(.4,'rgb('+value+','+(value-6)+','+(value-hue)+')')
-     tint.addColorStop(1,'rgb('+(value-27)+','+(value-31)+','+(value-21-hue)+')')
-     c.fillStyle=tint;c.fill()
-     c.strokeStyle='#62584865';c.lineWidth=1.35;c.stroke()
+     c.fillStyle=tintColor;c.fill();c.clip()
+     // Small facets, mineral inclusions and tool marks are baked once
+     // into the colour and relief atlases rather than drawn per stone.
+     for(let j=0;j<outline.length;j++){
+       const [a,b]=outline[j],[u,v]=outline[(j+1)%outline.length]
+       c.fillStyle=b<0?'#fffdf344':'#463d3380'
+       c.beginPath();c.moveTo(a,b);c.lineTo(u,v)
+       const inset=.68+.24*Math.abs(Math.sin(a+v))
+       c.lineTo(u*inset,v*inset);c.lineTo(a*.79,b*.79);c.fill()
+     }
+     for(const [a,b,w] of chips){
+       c.fillStyle=a>0?'#66563f30':'#fffdf347'
+       c.fillRect(a,b,w,.6+.18*w)
+     }
      c.restore()
    }
  }
@@ -65,7 +85,7 @@ export function stoneStrip(shell,px,pz,base,d,u,width,floor,lip,kind){
    const ys=[floor,lip-.18,lip-.025]
    const n=xyz.length/3
    for(let j=0;j<3;j++){
-     const light=[.4,1,.72][j]
+     const light=[.36,.96,.69][j]*(.91+.09*Math.sin(1.2*u+4*i))
      for(const k of [0,1]){
        const a=edge+k*width/panels
        xyz.push(px(a,d),base+ys[j],pz(a,d))
@@ -156,6 +176,12 @@ export function garden({shell,length,entry,room,at,px,pz,solid,trim,wood,rail,va
    stoneStrip(shell,px,pz,base,d+.122,u,width,floor,lip,[6,1,6,2,3,1][variant])
    solid(stone,k*end,(lip+foot)/2,d/2,.216,lip-foot,d)
    solid(cream,k*end,lip,d/2,.29,.086,d)
+   // Wrap the natural stone around the lane-facing return. The U axis
+   // winds in opposite directions at the two ends of the wall.
+   if(variant===0||variant===2){
+     stoneStrip(shell,(a,v)=>px(v,-k*a),(a,v)=>pz(v,-k*a),
+       base,k*(end+.115),-k*d/2,d,foot,lip,6)
+   }
    solid(trim,post,(high+floor)/2,d,.33,high-floor,.386)
    solid(trim,k*end,(floor+lip)/2,d,.33,lip-floor+.43,.365)
    solid(cream,post,high,d,.422,.092,.461)

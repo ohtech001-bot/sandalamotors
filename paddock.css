@@ -82,6 +82,21 @@ dialog[data-panel=garage] article {min-height:0;min-width:0}
 .pit-fleet {gap:14px}
 .pit-fleet span {gap:8px;white-space:nowrap}
 .pit-fleet b {color:var(--pit-hot);font:bold 16px Arial,sans-serif}
+.pit-service:not([hidden]) {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;
+  color:var(--pit-muted);font-size:14px
+}
+.pit-service span {display:flex;align-items:center;justify-content:space-between;gap:4px}
+.pit-service b {color:#ffac83;font:italic 900 20px/1 'Barlow Condensed',sans-serif}
+.pit-wear {height:6px;background:#303b4a;transform:skewX(-18deg);margin:5px 1px 0}
+.pit-wear i {height:100%;display:block;background:var(--pit-hot)}
+.pit-service button {gap:7px;padding-inline:10px;color:#ffb980;border-color:#ff8b4073}
+.pit-service button svg {width:17px}
+.pit-service button:disabled {cursor:default;color:var(--pit-muted);border-color:var(--pit-line)}
+.pit-service button b {color:inherit;font-style:normal}
+.pit-service small {grid-column:1/-1;color:var(--pit-muted);font-size:13px;line-height:1.4}
+.pit-service button:enabled:hover {color:#fff1dc}
+.pit-service .pit-work {grid-column:1/-1;min-height:44px;color:#79edce}
 .pit-tabs {gap:2px;border-bottom:1px solid var(--pit-line)}
 .pit-tabs button {
   flex:1;flex-direction:column;gap:5px;

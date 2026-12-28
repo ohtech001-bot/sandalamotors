@@ -32,6 +32,28 @@ body.riding.exploring.survey #osm{top:auto;bottom:3%;left:3%;right:auto}
 }
 #maneuver b{font:700 29px/1.2 Arial;color:#ffd155}
 .exploring #maneuver.warning:not([hidden]){background:#852f1d}
+#ride-status{display:none}
+.exploring #ride-status{
+ position:absolute;display:flex;gap:6px;left:50%;top:calc(max(4%,env(safe-area-inset-top)) + 48px);
+ transform:translateX(-50%);font:800 14px/1.6 Cairo,sans-serif;white-space:nowrap;pointer-events:none
+}
+#ride-status span:empty{display:none}
+#ride-status span{padding:2px 10px;border:1px solid #ffc48375;border-radius:7px;color:#ffcd91;background:#221b16ed}
+#ride-status #pursuit{color:white;border-color:#78abef;background:linear-gradient(100deg,#952831 0%,#21243a 40%,#133674 100%)}
+#ride-status .critical{color:#fff1df;background:#982b23}
+@media(pointer:coarse),(max-height:610px),(max-width:900px){
+ .exploring #ride-status{top:calc(4% + 83px);gap:4px;font-size:11px}
+ #ride-status span{padding:1px 6px}
+ body.exploring:has(#ride-status span:not(:empty))>output{
+  top:calc(4% + 110px);font-size:11px;line-height:1.4;padding:3px 8px;max-width:49vw
+ }
+}
+@media(max-width:680px){
+ .exploring #ride-status{left:58%;top:calc(4% + 97px)}
+ body.exploring:has(#ride-status span:not(:empty))>output{
+  top:calc(4% + 101px);left:max(2%,env(safe-area-inset-left));transform:none;width:35vw
+ }
+}
 dialog[data-panel=district]{
  background:#091420;border:0;padding:0;color:#edf7ff;border-radius:0;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;overflow:hidden;
  --hd:max(60px,calc(env(safe-area-inset-top) + 47px))
@@ -104,6 +126,9 @@ dialog[data-panel=district] .atlas .atlas-arrival{
  padding-inline:18px;font-weight:900;box-shadow:0 4px 15px #0004
 }
 .atlas .atlas-filter{gap:3px}
+.atlas .atlas-filter button[data-nav=video]{color:#7af5df}
+.atlas .atlas-filter:has([data-nav=video]) button{flex:auto}
+.atlas-list button.current{border-color:#dda866}
 .atlas .atlas-filter button{padding-inline:2px;min-width:0;font-size:clamp(11px,1vw,13px);white-space:nowrap}
 .atlas-place a+a{margin-inline:4px}
 @media(max-width:660px){

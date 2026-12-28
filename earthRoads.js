@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {geo,height} from './geo.js'
 import {inside} from './wayfinding.js'
-import {planCorners,paveCorner} from './streetCorners.js'
+import {planCorners,paveCorner,returnScale} from './streetCorners.js'
+import {streetFinish,kerbPaint} from './streetProfiles.js'
 import {surfaceRepairs,sealAsphalt,streetAtlas,pavers,sequence,ironUV,clearUV,faceUV,lipUV} from './streetFinish.js'
 
 const {sin,cos,PI,min,max,hypot}=Math
@@ -39,7 +40,6 @@ export function indexStreets(){
    const points=visualPath(road,geo.village),width=road.width,run=[]
    const seed=sequence(Number(road.id.slice(1)))
    const value=Math.round((route60(road)?185:road.section==='lane'?223:199)+seed()*30)
-   const tone='rgb('+value+',0,0)',wear='rgb('+(value-26)+',0,0)'
    let distance=0
    for(let i=1;i<points.length;i++){
      const [x,z]=points[i-1],[a,b]=points[i]
@@ -47,8 +47,9 @@ export function indexStreets(){
      if(l<.01)continue
      const dx=(a-x)/l,dz=(b-z)/l
      const village=roadDeck(road)&&inside(geo.village?.ring||[],(x+a)/2,(z+b)/2)
+     const finish=streetFinish(road,(x+a)*.5,(z+b)*.5,value)
      const edge={road,x,z,a,b,l,dx,dz,distance,half:width/2,cross:0,village,
-       arrow:0,yieldAt:0,direction:0,inset:0,outset:0,tone,wear,
+       arrow:0,yieldAt:0,direction:0,inset:0,outset:0,...finish,
        kerbs:{[-1]:{start:0,end:l},1:{start:0,end:l}},corners:[],repairs:[],
        box:{x:min(x,a),z:min(z,b),r:max(x,a),b:max(z,b)}}
      const prev=run.at(-1)
@@ -104,7 +105,7 @@ export function indexStreets(){
    const edge=set.find(e=>e.l>13&&frontage(e)&&e.half>=3&&set.some(q=>q.road!==e.road&&q.x===e.a&&q.z===e.b))
    if(edge)edge.cross=edge.l-8.4
  }
- planCorners(nodes,frontage)
+ planCorners(nodes,frontage,e=>e.village&&e.road.section==='lane'&&!e.road.estimated)
  return (x,z,size)=>{
    const hits=(q,p)=>q.r>=x-p&&q.x<=x+size+p&&q.b>=z-p&&q.z<=z+size+p
    const edges=segments.filter(s=>hits(s.box,10+s.half))
@@ -138,6 +139,36 @@ function junction(tile,e,x,z,slack,kerb=false){
    const f=min(o.l,max(0,d))
    return (dx-f*o.dx)**2+(dz-f*o.dz)**2<(o.half+slack)**2
  })
+}
+
+// Encode broken dusty edges and low spots alongside the carriageway in
+// the existing streamed road mask. Each patch is anchored to its segment,
+// so the profile stays fixed across different tile boundaries and presets.
+function layGrit(c,e){
+ if(e.l<5)return
+ const lane=e.road.section==='lane',rnd=sequence(719*e.x-89*e.z)
+ const wetBend=e.road.id==='w123803815'&&e.z>103
+ for(const s of [-1,1]){
+   const a=e.kerbs[s].start+1.44,b=e.kerbs[s].end-1.44
+   if(b-a<2)continue
+   const point=(t,d)=>pos(e,t,s*(e.half-d))
+   const step=lane?1.15:2.04,count=Math.ceil((b-a)/step)
+   c.beginPath();c.moveTo(...point(a,.08))
+   for(let i=0;i<=count;i++){
+     const d=.22+rnd()**2*(lane?.63:.34)
+     c.lineTo(...point(a+(b-a)*i/count,d))
+   }
+   c.lineTo(...point(b,.08));c.closePath()
+   c.globalAlpha=lane?.8:.52;c.fillStyle=e.verge;c.fill()
+   for(let i=a+rnd()*5;i<b-2.5;i+=7+rnd()*11){
+     const l=Math.min(b-i,2.5+rnd()*6.6),w=(wetBend?1.55:.76)*(.4+rnd()*.6)
+     c.beginPath();c.moveTo(...point(i,.31))
+     for(let j=1;j<=8;j++)c.lineTo(...point(i+l*j/9,.31+w*sin(j*PI/9)*(.49+rnd()*.61)))
+     c.lineTo(...point(i+l,.31));c.closePath()
+     c.fillStyle='#b123f3';c.globalAlpha=.69;c.fill()
+   }
+ }
+ c.globalAlpha=1
 }
 
 // Project rounded envelopes for each road onto the same substrate. Intersections
@@ -185,6 +216,7 @@ export function roadMask(tile,resolution){
  for(const e of edges)if(roadDeck(e.road)&&e.road.section!=='yard')stroke(e,e.road.width,'#a20000')
  for(const e of edges)if(roadDeck(e.road)){
    if(e.road.section==='yard')continue
+   if(e.village)stroke(e,e.road.width,e.verge)
    stroke(e,e.road.width-.51,e.tone)
    for(const turn of e.corners)paveCorner(c,turn,e.tone)
  }
@@ -194,8 +226,16 @@ export function roadMask(tile,resolution){
      const n=!e.road.oneway&&e.half>2.8?2:1
      for(let i=0;i<n;i++)for(const side of [-1,1]){
        const offset=(n===1?0:(i-.5)*e.half)+side*.76
-       stroke(e,.47,e.wear,offset)
+       if(!e.village){stroke(e,.47,e.wear,offset);continue}
+       const [x,z]=verge(e,0,offset),[a,b]=verge(e,e.l,offset)
+       // No hard circular caps at every digitised bend. The two widths
+       // simulate a softer rut around a polished inner contact strip.
+       c.beginPath();c.moveTo(x,z);c.lineTo(a,b)
+       c.globalAlpha=.22;c.lineWidth=.81;c.strokeStyle=e.wear;c.stroke()
+       c.globalAlpha=.53;c.lineWidth=.36;c.stroke()
+       c.globalAlpha=1
      }
+     if(e.village)layGrit(c,e)
    }
    for(const {tone,points} of e.repairs){
      c.beginPath()
@@ -309,10 +349,10 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    body.quad(p,q,end(1.22,-.035),start(1.22,-.035),kerb)
    if(close)paint.quad(start(-.25,.008),end(-.25,.008),end(0,.008),start(0,.008),lip,lipUV)
  }
- function section(at,y){
+ function section(at,y,scale=1){
    return (out,h=y)=>{
-     const [x,z]=at(out)
-     return [x,height(x,z)+h,z]
+     const [x,z]=at(out*scale)
+     return [x,height(x,z)+(h<0?h:h*scale),z]
    }
  }
  // Drape the glow against the same height function as the roadway.
@@ -348,12 +388,13 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    }
    const strip=(t,u,a,b,h=.011)=>[corner(t,a,h),corner(u,a,h),corner(u,b,h),corner(t,b,h)]
    if(close&&!road.roundabout&&l>8)sealAsphalt(e,tile,paint,height,{pitch,gutter})
-   for(const {at,steps} of e.corners){
+   for(const {at,steps,taper} of e.corners){
      const [x,z]=at(.5)
      if(!tile.within(x,z))continue
-     let a=section(d=>at(0,d),.116)
+     const face=f=>section(d=>at(f,d),.116,returnScale(taper,f))
+     let a=face(0)
      for(let j=1;j<=steps;j++){
-       const b=section(d=>at(j/steps,d),.116)
+       const b=face(j/steps)
        slab(a,b,j%3?kerb:pale,j);a=b
      }
    }
@@ -486,8 +527,8 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
            const mosque=s===1&&road.id==='w123803818'&&z>11&&z<42||
              s===1&&road.id==='w123803810'&&x>22&&x<55
            const school=road.id==='w123803809'&&s===-1&&x> -80&&x< -10
-           const painted=road.section==='centre'||road.id==='w123803822'
-           const colour=crossing||mosque||school?(block%2?red:cream):painted?(block%2?charcoal:cream):block%3?kerb:pale
+           const band=kerbPaint(road,x,z,s)
+           const colour=band==='stop'?(block%2?red:yellow):crossing||band==='red'?(block%2?red:cream):band==='black'?(block%2?charcoal:cream):block%3?kerb:pale
            slab(at(t),at(u),colour,block)
            if(close&&(mosque||school)&&!crossing&&u-t>.7&&clearFront(x,z)){
              const pt=(f,h)=>corner(t+(u-t)*f,s*(half+.19),h+.11)

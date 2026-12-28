@@ -49,6 +49,15 @@ export function makeOffers({start,shops,destinations,route,round=0}){
 export function startOrder(offer){
  return {offer,index:0,remaining:offer.limit,finished:false}
 }
+// The quoted fare is fixed at acceptance. The order map and remaining
+// distance should follow the actual rider after a detour or a handover.
+export function currentTrip(job,route){
+ const legs=job.offer.legs.slice(job.index)
+ if(!legs.length)return {legs,meters:0}
+ if(route)legs[0]={...legs[0],path:route}
+ const meters=legs.reduce((sum,leg)=>sum+leg.path.meters,0)
+ return {legs,meters}
+}
 export function tipNow(job){
  return Math.round(job.offer.tip*Math.max(0,Math.min(1,job.remaining/(job.offer.limit*.4))))
 }

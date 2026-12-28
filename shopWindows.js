@@ -2,6 +2,7 @@ import * as T from 'three'
 import {marketAtlas,palette,panelRects} from './shopArt.js'
 import {shopPlans,shopObstacle} from './shopSites.js'
 import {generator} from './habitatIndex.js'
+import {pizzaHouse,renderGrey} from './pizzaHouse.js'
 import {shopGlass} from './shopGlass.js'
 import {projectingBlade,shopRamp,shopStreetDetails} from './shopStreetDetails.js'
 export {shopPlans}
@@ -52,7 +53,21 @@ export function createShops(scene,geo,height,habitat,net){
    `+shader.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      float wetStone=0.;
-     if(lightsAt.w<-.5){
+     if(lightsAt.w<-1.5){
+       vec2 uv=vec2(inPorch.x+inPorch.z,inPorch.y);
+       vec2 t=uv*1.46;
+       vec2 f=fract(t);
+       f=f*f*(3.-2.*f);
+       vec2 i=floor(t);
+       float cloud=mix(mix(speckle(i),speckle(i+vec2(1,0)),f.x),
+         mix(speckle(i+vec2(0,1)),speckle(i+1.),f.x),f.y);
+       float grain=speckle(floor(uv*83.))-.5;
+       float drip=speckle(floor(uv*vec2(13.,.27)))-.5;
+       float streak=1.-smoothstep(0.,1.65,abs(uv.y-3.4));
+       float rim=smoothstep(.03,.52,inPorch.y);
+       diffuseColor.rgb*=(.74+.33*cloud+grain*.18+.1*streak*drip)*(.67+.33*rim);
+       diffuseColor.rgb*=1.-.22*porchWet;
+     }else if(lightsAt.w<-.5){
        vec2 coords=inPorch.xz/vec2(.62,.34);
        float aa=max(length(fwidth(coords)),.002);
        coords.x+=.5*mod(floor(coords.y),2.);
@@ -88,7 +103,7 @@ export function createShops(scene,geo,height,habitat,net){
      }
    `)
  }
- metal.customProgramCacheKey=()=>'shop-porch-v3'
+ metal.customProgramCacheKey=()=>'shop-porch-v4'
  const sign=new T.MeshStandardMaterial({map,metalness:.08,roughness:.46,emissiveMap:map,emissive:0xffffff})
  const pane=shopGlass(map,power)
  const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0),round=new T.CylinderGeometry(1,1,1,16)
@@ -126,11 +141,10 @@ export function createShops(scene,geo,height,habitat,net){
    function quad(batch,u,y,d,width,h,region,tilt=0,side=0){
      batch.push([u,y,d,width,h,...region,tilt,side])
    }
-   if(standalone){
-     // The plot behind a road can drop more than half a metre. Extend
-     // the plinth to the lowest measured corner without tilting the room.
-     const bottom=Math.min(-.545,...[-.5,0,.5].flatMap(k=>
-       [0,-2.05,-4.1].map(d=>floor(k*w,d)-base-.12)))
+   // Keep both the stands and the shop house above the lowest measured corner.
+   const bottom=standalone?Math.min(-.545,...[-.5,0,.5].flatMap(k=>
+     [0,-2.05,-4.1].map(d=>floor(k*w,d)-base-.12))):0
+   if(standalone&&!pizza){
      box('#ccbea2',0,1.658,-2.05,w+.3,3.574,4.1)
      box('#786e61',0,(bottom-.1)/2,-2.05,w+.322,-.1-bottom,4.104)
      for(let j=0;j<22;j++)box('#b6b7af',w*((j+.5)/22-.5),3.52,-1.87,w/22+.005,.095,4.93)
@@ -150,176 +164,164 @@ export function createShops(scene,geo,height,habitat,net){
      }
    }
    const endPaving=boxes.length
-   const skin=wash?.045:.18
-   if(!wash)box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
-   const bottomAt=u=>wash?floor(u,.135)+.135-base:0
-   quad(glass,0,1.25,skin,w-.06,2.49,window)
-   for(const side of [-1,1]){
-     const lift=bottomAt(side*w*.5)
-     box(wash?'#457c91':cafe?tint:ivory,side*(w/2-.04),1.25+.5*lift,skin,.138,2.7-lift,wash?.07:.21)
-     if(!wash){
-       const center=side*w*(grocery?.245:cafe||pizza?.274:.23)
-       const span=w*(grocery?.48:cafe||pizza?.386:.436)
-       for(const y of [.039,2.19])box(slate,center,y,skin+.05,span,.07,.073)
-       for(const at of [-.49,-.25,0,.25,.49]){
-         const u=center+at*span
-         box('#233032',u,1.15,skin+.04,.045,2.24,.063)
-         if(at===0&&!cafe&&!pizza)for(const k of [-1,1])box(aluminium,u+.106*k,1.05,skin+.097,.021,.42,.054)
-       }
-       if(grocery){
-         quad(labels,center,2.36,.27,span,.732,panel)
-         for(let j=0;j<7;j++)box('#4b4b48',center,1.98-j*.039,.25,span,.033,.045)
-       }else if(cafe||pizza){
-         const door=side*.039*w
-         box('#29231c',door,2.248,.252,.079*w,.108,.121)
-         box('#25241f',side*.021,1.113,.245,.033,2.221,.087)
-         box('#282623',door,.073,.25,.079*w,.116,.082)
-         box(pizza?aluminium:accent,side*.108,1.109,.316,.036,.587,.044)
-         for(const y of [.886,1.322])box('#6d685a',side*.108,y,.274,.033,.025,.078)
-         box(tint,center,.226,.264,span,.386,.079)
-         for(const y of [.406,2.194])box(accent,center,y,.31,span,.026,.024)
-         const end=side*w*.466
-         for(let j=0;j<4;j++)box(j%2?tint:accent,end+j*side*.059,1.26,.319,.043,2.51,.095)
-         if(piano)for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
-           [panel[0]+128,panel[1],256,128])
-       }else{
-         box(accent,center,.36,.244,span,.18,.06)
-         box(aluminium,center,1.8,.245,span,.023,.03)
-       }
-     }
-   }
    const depth=wash?.07:Math.min(grocery?2.14:pizza?1.15:1.83,setback)
    const boardHeight=grocery?.86:.72,y=grocery?3.18:2.87
    const top=y+.5*boardHeight
-   box(tint,0,y,depth-.03,w+.03,boardHeight,.08)
-   quad(labels,0,y,depth+.018,w,boardHeight-.014,fascia)
-   box(slate,0,top,depth-.059,w+.053,.044,.14)
-   if(!wash){
-     const underside=y-boardHeight/2
-     box('#dfddd0',0,underside-.04,depth/2,w+.05,.068,depth+.09)
-     for(const f of [-.489,-.192,.18,.49]){
-       const u=w*f
-       box(aluminium,u,underside-.051,depth*.51,.073,.11,depth)
-       if(!cafe&&!pizza)box(aluminium,u,underside-.39,depth*.347,.062,.061,depth*.65,-.57)
-       if(Math.abs(f)>.4){
-         box(ivory,u,underside/2,.29,.094,underside,.093)
-         box(slate,u,underside-.136,depth*.73,.29,.064,.265)
-       }
-     }
-     for(const side of [-1,1]){
-       const u=w*.49*side
-       box(cafe||pizza?tint:'#cfcebd',u,y,depth/2,.058,boardHeight,depth)
-       box('#fff0c8',u*.45,underside-.12,depth*.56,1.12,.034,.17)
-     }
-   }
+   const bottomAt=u=>wash?floor(u,.135)+.135-base:0
    if(pizza){
-     // Scalloped canvas over the takeaway counter, stitched in alternate
-     // linen and oxblood widths. Rounded valance and aluminium end rails.
-     const cloth=w/29,run=.64,slope=.214
-     for(let i=0;i<29;i++){
-       const u=(i-14)*cloth,ink=i%2?'#e4d2b0':'#9e3424'
-       box(ink,u,2.46,depth+run*.5,cloth+.002,.035,run+.054,slope)
-       box(ink,u,2.33,depth+run,cloth+.002,.147,.043)
-       disc(ink,u,2.273,depth+run,cloth*.5,.041,Math.PI/2)
-     }
-     for(const s of [-1,1]){
-       box(slate,s*(w*.5+.009),2.435,depth+run*.5,.052,.061,.71,slope)
-       box(slate,s*(w*.5+.009),2.191,depth+.014,.035,.045,1.22,-.291)
-     }
-   }
-   if(standalone){
-     // The side elevations are visible up and down the street. Inset
-     // illuminated name boards above bands of ventilated cedar cladding.
-     const plank=generator(site.id+'slats')
-     for(const s of [-1,1]){
-       const u=s*(w*.5+.163)
-       box(slate,u,1.601,-1.984,.043,3.241,4.09)
-       for(let j=0;j<32;j++){
-         const tone=plank()
-         box(tone>.72?'#855533':tone>.34?'#79543d':'#80563d',u+s*.044,1.682,-4.008+(j+.5)*.127,
-           .064,3.054,.114)
-       }
-       box(slate,u+s*.076,.166,-1.984,.132,.342,4.12)
-       box(tint,u+s*.099,2.113,-2.05,.128,.655,3.84)
-       quad(labels,u+s*.166,2.113,-2.05,3.735,.542,fascia,0,s)
-       for(const d of [-3.36,-.74]){
-         box(slate,u+s*.178,2.635,d,.365,.043,.176)
-         box('#fff0c8',u+s*.308,2.594,d,.092,.037,.168)
-       }
-     }
-   }
-   if(trade==='produce'){
-     const inks=['#d7552d','#e5aa32','#8ea333','#5e894b','#cf3b28','#dcaf57']
-     const rand=generator('sandala-produce')
-     for(const s of [-1,1])for(let row=0;row<3;row++){
-       const y=.43+.254*row,d=1.29-row*.34
-       box(slate,s*3.02,y/2,d,2.37,y,.29)
-       for(let j=0;j<3;j++){
-         const u=s*(2.28+j*.75)
-         box('#735130',u,y,d,.712,.14,.39)
-         box('#b08b55',u,y+.021,d+.19,.725,.065,.06)
-         for(let k=0;k<15;k++){
-           helper.position.set(u-.256+.13*(k%5)+rand()*.022,y+.1+rand()*.05,d-.13+Math.floor(k/5)*.116)
-           helper.scale.setScalar(.08);helper.rotation.set(rand(),rand(),rand());helper.updateMatrix()
-           fruit.push([helper.matrix.clone(),inks[(j+row+(s>0?2:0))%inks.length]])
+     pizzaHouse({box,disc,bud,canvas:map.image,fascia,window,bottom,
+       label:(...args)=>quad(labels,...args),glaze:(...args)=>quad(glass,...args)})
+   }else{
+     const skin=wash?.045:.18
+     if(!wash)box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
+     quad(glass,0,1.25,skin,w-.06,2.49,window)
+     for(const side of [-1,1]){
+       const lift=bottomAt(side*w*.5)
+       box(wash?'#457c91':cafe?tint:ivory,side*(w/2-.04),1.25+.5*lift,skin,.138,2.7-lift,wash?.07:.21)
+       if(!wash){
+         const center=side*w*(grocery?.245:cafe?.274:.23)
+         const span=w*(grocery?.48:cafe?.386:.436)
+         for(const y of [.039,2.19])box(slate,center,y,skin+.05,span,.07,.073)
+         for(const at of [-.49,-.25,0,.25,.49]){
+           const u=center+at*span
+           box('#233032',u,1.15,skin+.04,.045,2.24,.063)
+           if(at===0&&!cafe)for(const k of [-1,1])box(aluminium,u+.106*k,1.05,skin+.097,.021,.42,.054)
+         }
+         if(grocery){
+           quad(labels,center,2.36,.27,span,.732,panel)
+           for(let j=0;j<7;j++)box('#4b4b48',center,1.98-j*.039,.25,span,.033,.045)
+         }else if(cafe){
+           const door=side*.039*w
+           box('#29231c',door,2.248,.252,.079*w,.108,.121)
+           box('#25241f',side*.021,1.113,.245,.033,2.221,.087)
+           box('#282623',door,.073,.25,.079*w,.116,.082)
+           box(accent,side*.108,1.109,.316,.036,.587,.044)
+           for(const y of [.886,1.322])box('#6d685a',side*.108,y,.274,.033,.025,.078)
+           box(tint,center,.226,.264,span,.386,.079)
+           for(const y of [.406,2.194])box(accent,center,y,.31,span,.026,.024)
+           const end=side*w*.466
+           for(let j=0;j<4;j++)box(j%2?tint:accent,end+j*side*.059,1.26,.319,.043,2.51,.095)
+           if(piano)for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
+             [panel[0]+128,panel[1],256,128])
+         }else{
+           box(accent,center,.36,.244,span,.18,.06)
+           box(aluminium,center,1.8,.245,span,.023,.03)
          }
        }
      }
-   }else if(grocery||trade==='market'){
-     // Pallets of wrapped bottles, a chest freezer and stacked open crates.
-     if(!grocery){
-       const u=-w*.346
-       box('#263836',u,1.02,.791,1.232,2.038,.766)
-       box('#b5c3bc',u,1.937,.791,1.28,.102,.81)
-       box('#182623',u,1.092,1.178,1.152,1.61,.023)
-       for(let i=0;i<3;i++){
-         const y=.568+.522*i
-         quad(labels,u,y,1.193,1.087,.501,[panel[0]+i*128,panel[1],128,128])
-         box(aluminium,u,y-.252,1.22,1.147,.024,.068)
+     box(tint,0,y,depth-.03,w+.03,boardHeight,.08)
+     quad(labels,0,y,depth+.018,w,boardHeight-.014,fascia)
+     box(slate,0,top,depth-.059,w+.053,.044,.14)
+     if(!wash){
+       const underside=y-boardHeight/2
+       box('#dfddd0',0,underside-.04,depth/2,w+.05,.068,depth+.09)
+       for(const f of [-.489,-.192,.18,.49]){
+         const u=w*f
+         box(aluminium,u,underside-.051,depth*.51,.073,.11,depth)
+         if(!cafe)box(aluminium,u,underside-.39,depth*.347,.062,.061,depth*.65,-.57)
+         if(Math.abs(f)>.4){
+           box(ivory,u,underside/2,.29,.094,underside,.093)
+           box(slate,u,underside-.136,depth*.73,.29,.064,.265)
+         }
        }
        for(const side of [-1,1]){
-         box('#486965',u+side*.554,1.105,1.219,.044,1.595,.083)
-         box('#fff0c8',u+side*.527,1.105,1.245,.017,1.552,.021)
-         box(aluminium,u+side*.046,1.025,1.256,.022,.466,.049)
+         const u=w*.49*side
+         box(cafe?tint:'#cfcebd',u,y,depth/2,.058,boardHeight,depth)
+         box('#fff0c8',u*.45,underside-.12,depth*.56,1.12,.034,.17)
        }
-       box('#1f312f',u,1.108,1.235,.032,1.598,.094)
-       for(let j=0;j<4;j++)box('#0d1917',u,.096+j*.04,1.195,1.073,.019,.045)
-     }else for(let j=0;j<3;j++)for(let k=0;k<2;k++){
-       const u=-w*.326+.69*k
-       box('#674e32',u,.067,.86,.675,.11,.93)
-       box(j===1?'#60799a':'#6b8199',u,.25+j*.305,.86,.64,.291,.76)
-       for(let a=0;a<7;a++){
-         box('#89a5bd',u-.254+a*.084,.253+j*.305,1.243,.066,.25,.046)
-         box('#324f7a',u-.254+a*.084,.265+j*.305,1.271,.069,.074,.009)
+     }
+     if(standalone){
+       // The side elevations are visible up and down the street. Inset
+       // illuminated name boards above bands of ventilated cedar cladding.
+       const plank=generator(site.id+'slats')
+       for(const s of [-1,1]){
+         const u=s*(w*.5+.163)
+         box(slate,u,1.601,-1.984,.043,3.241,4.09)
+         for(let j=0;j<32;j++){
+           const tone=plank()
+           box(tone>.72?'#855533':tone>.34?'#79543d':'#80563d',u+s*.044,1.682,-4.008+(j+.5)*.127,
+             .064,3.054,.114)
+         }
+         box(slate,u+s*.076,.166,-1.984,.132,.342,4.12)
+         box(tint,u+s*.099,2.113,-2.05,.128,.655,3.84)
+         quad(labels,u+s*.166,2.113,-2.05,3.735,.542,fascia,0,s)
+         for(const d of [-3.36,-.74]){
+           box(slate,u+s*.178,2.635,d,.365,.043,.176)
+           box('#fff0c8',u+s*.308,2.594,d,.092,.037,.168)
+         }
        }
-       box('#cdcac2',u,.106+j*.305,.86,.653,.029,.797)
      }
-     const u=w*.33
-     box('#dde2dc',u,.52,.755,1.49,.97,.798)
-     box('#5b88a2',u,.51,1.158,1.36,.673,.02)
-     box('#f6f9ef',u,1.04,.76,1.54,.09,.829)
-     for(let j=0;j<3;j++)for(let k=0;k<3;k++)
-       box('#bdd7de',u+(j-1)*.412,.495,1.174,.283,.025,.014,0,k*Math.PI/3)
-     for(const k of [-1,1]){
-       box('#a7bdbe',u+k*.357,1.091,.752,.698,.019,.735)
-       box('#49616b',u+k*.071,1.12,.752,.039,.054,.27)
-     }
-     for(let j=0;j<3;j++){
-       const a=u+1.046
-       box('#355072',a,.127+.222*j,.86,.476,.21,.63)
-       for(let v=0;v<4;v++)box('#182d48',a-.15+.098*v,.127+.222*j,1.182,.065,.105,.01)
-     }
-   }else if(trade==='deli'){
-     box('#c8c4af',w*.33,.59,.737,1.97,1.08,.852)
-     box('#373e43',w*.33,.91,1.17,1.89,.38,.025)
-     quad(labels,w*.33,.916,1.19,1.846,.337,panel)
-     for(const k of [-1,1])box(aluminium,w*.33+k*.304,.914,1.207,.019,.369,.043)
-     for(let j=0;j<12;j++)box('#747372',w*.33,.2+j*.027,1.166,1.89,.009,.018)
-   }else if(cafe||pizza){
-     const wood=piano?'#513228':'#995f3d',frame=piano?'#b58b49':'#352923'
-     // Mullions, outdoor pendant lights and independent shop trims.
-     const gold=pizza?'#b18558':accent
-     if(cafe){
+     if(trade==='produce'){
+       const inks=['#d7552d','#e5aa32','#8ea333','#5e894b','#cf3b28','#dcaf57']
+       const rand=generator('sandala-produce')
+       for(const s of [-1,1])for(let row=0;row<3;row++){
+         const y=.43+.254*row,d=1.29-row*.34
+         box(slate,s*3.02,y/2,d,2.37,y,.29)
+         for(let j=0;j<3;j++){
+           const u=s*(2.28+j*.75)
+           box('#735130',u,y,d,.712,.14,.39)
+           box('#b08b55',u,y+.021,d+.19,.725,.065,.06)
+           for(let k=0;k<15;k++){
+             helper.position.set(u-.256+.13*(k%5)+rand()*.022,y+.1+rand()*.05,d-.13+Math.floor(k/5)*.116)
+             helper.scale.setScalar(.08);helper.rotation.set(rand(),rand(),rand());helper.updateMatrix()
+             fruit.push([helper.matrix.clone(),inks[(j+row+(s>0?2:0))%inks.length]])
+           }
+         }
+       }
+     }else if(grocery||trade==='market'){
+       // Pallets of wrapped bottles, a chest freezer and stacked open crates.
+       if(!grocery){
+         const u=-w*.346
+         box('#263836',u,1.02,.791,1.232,2.038,.766)
+         box('#b5c3bc',u,1.937,.791,1.28,.102,.81)
+         box('#182623',u,1.092,1.178,1.152,1.61,.023)
+         for(let i=0;i<3;i++){
+           const y=.568+.522*i
+           quad(labels,u,y,1.193,1.087,.501,[panel[0]+i*128,panel[1],128,128])
+           box(aluminium,u,y-.252,1.22,1.147,.024,.068)
+         }
+         for(const side of [-1,1]){
+           box('#486965',u+side*.554,1.105,1.219,.044,1.595,.083)
+           box('#fff0c8',u+side*.527,1.105,1.245,.017,1.552,.021)
+           box(aluminium,u+side*.046,1.025,1.256,.022,.466,.049)
+         }
+         box('#1f312f',u,1.108,1.235,.032,1.598,.094)
+         for(let j=0;j<4;j++)box('#0d1917',u,.096+j*.04,1.195,1.073,.019,.045)
+       }else for(let j=0;j<3;j++)for(let k=0;k<2;k++){
+         const u=-w*.326+.69*k
+         box('#674e32',u,.067,.86,.675,.11,.93)
+         box(j===1?'#60799a':'#6b8199',u,.25+j*.305,.86,.64,.291,.76)
+         for(let a=0;a<7;a++){
+           box('#89a5bd',u-.254+a*.084,.253+j*.305,1.243,.066,.25,.046)
+           box('#324f7a',u-.254+a*.084,.265+j*.305,1.271,.069,.074,.009)
+         }
+         box('#cdcac2',u,.106+j*.305,.86,.653,.029,.797)
+       }
+       const u=w*.33
+       box('#dde2dc',u,.52,.755,1.49,.97,.798)
+       box('#5b88a2',u,.51,1.158,1.36,.673,.02)
+       box('#f6f9ef',u,1.04,.76,1.54,.09,.829)
+       for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+         box('#bdd7de',u+(j-1)*.412,.495,1.174,.283,.025,.014,0,k*Math.PI/3)
+       for(const k of [-1,1]){
+         box('#a7bdbe',u+k*.357,1.091,.752,.698,.019,.735)
+         box('#49616b',u+k*.071,1.12,.752,.039,.054,.27)
+       }
+       for(let j=0;j<3;j++){
+         const a=u+1.046
+         box('#355072',a,.127+.222*j,.86,.476,.21,.63)
+         for(let v=0;v<4;v++)box('#182d48',a-.15+.098*v,.127+.222*j,1.182,.065,.105,.01)
+       }
+     }else if(trade==='deli'){
+       box('#c8c4af',w*.33,.59,.737,1.97,1.08,.852)
+       box('#373e43',w*.33,.91,1.17,1.89,.38,.025)
+       quad(labels,w*.33,.916,1.19,1.846,.337,panel)
+       for(const k of [-1,1])box(aluminium,w*.33+k*.304,.914,1.207,.019,.369,.043)
+       for(let j=0;j<12;j++)box('#747372',w*.33,.2+j*.027,1.166,1.89,.009,.018)
+     }else if(cafe){
+       const wood=piano?'#513228':'#995f3d',frame=piano?'#b58b49':'#352923'
+       // Mullions, outdoor pendant lights and independent shop trims.
+       const gold=accent
        const pitch=w*.193
        for(const side of [-1,1]){
          if(!piano){
@@ -357,59 +359,32 @@ export function createShops(scene,geo,height,habitat,net){
            for(let j=0;j<6;j++)box(gold,x+.087*Math.cos(j*1.047),y-.042,z+.087*Math.sin(j*1.047),.013,.169,.013)
          }
        }
-     }
-     // Planters inside the existing furniture bands. Each stem follows
-     // a different arc with clustered elliptical leaves and flowers.
-     const foliage=generator(site.id+'terrace')
-     for(const s of [-1,1]){
-       const edge=s*w*.465,z=1.219
-       disc(piano?'#4c3831':'#98513a',edge,.226,z,.199,.442)
-       disc(piano?gold:'#bd7350',edge,.427,z,.222,.075)
-       disc('#382824',edge,.467,z,.198,.018)
-       for(let j=0;j<33;j++){
-         const a=j*2.39996,h=foliage()*.53+.27,r=(.84-h)*.45+.058
-         const dx=Math.sin(a),x=edge+dx*r,d=z+Math.cos(a)*r
-         bud(['#294331','#637331','#3f612e','#819745'][j%4],x,.378+h*.77,d,.079,.237,-dx*r*2.6)
-         if(j%4===0)bud(pizza?'#b53d2e':piano?'#daa38b':'#e9d3b7',x,.584+h*.77,d,.043,.057)
+       // Planters inside the existing furniture bands. Each stem follows
+       // a different arc with clustered elliptical leaves and flowers.
+       const foliage=generator(site.id+'terrace')
+       for(const s of [-1,1]){
+         const edge=s*w*.465,z=1.219
+         disc(piano?'#4c3831':'#98513a',edge,.226,z,.199,.442)
+         disc(piano?gold:'#bd7350',edge,.427,z,.222,.075)
+         disc('#382824',edge,.467,z,.198,.018)
+         for(let j=0;j<33;j++){
+           const a=j*2.39996,h=foliage()*.53+.27,r=(.84-h)*.45+.058
+           const dx=Math.sin(a),x=edge+dx*r,d=z+Math.cos(a)*r
+           bud(['#294331','#637331','#3f612e','#819745'][j%4],x,.378+h*.77,d,.079,.237,-dx*r*2.6)
+           if(j%4===0)bud(piano?'#daa38b':'#e9d3b7',x,.584+h*.77,d,.043,.057)
+         }
        }
-     }
-     // Keep furniture in the two outer setback bands already reserved by
-     // the collision index. The centre remains open to the footpath.
-     const u=w*.305
-     box('#39322b',0,.012,.575,w*.145,.023,.582)
-     for(let j=0;j<5;j++)box('#584c38',0,.025,.359+.1*j,w*.139,.006,.014)
-     for(const s of [-1,1]){
-       box(wood,u,.49,.87+s*.139,.666,.976,.061,-s*.229)
-       for(const k of [-1,1])box(frame,u+k*.292,.491,.87+s*.139,.062,1.007,.083,-s*.229)
-     }
-     quad(labels,u,.525,1.042,.507,.71,[panel[0],panel[1],128,128],-.229)
-     box(accent,u,.992,.87,.729,.051,.174)
-     if(pizza){
-       // Takeaway pass with a tiled face, stack of folded boxes and a till.
-       const x=-w*.356
-       box('#e9d3a0',x,.518,.76,1.85,1.036,.741)
-       for(let r=0;r<5;r++)for(let j=0;j<9;j++){
-         const col=(j+r)%2?tint:ivory
-         box(col,x+(j-4)*.198,.122+r*.198,1.14,.187,.188,.027)
+       // Keep furniture in the two outer setback bands already reserved by
+       // the collision index. The centre remains open to the footpath.
+       const u=w*.305
+       box('#39322b',0,.012,.575,w*.145,.023,.582)
+       for(let j=0;j<5;j++)box('#584c38',0,.025,.359+.1*j,w*.139,.006,.014)
+       for(const s of [-1,1]){
+         box(wood,u,.49,.87+s*.139,.666,.976,.061,-s*.229)
+         for(const k of [-1,1])box(frame,u+k*.292,.491,.87+s*.139,.062,1.007,.083,-s*.229)
        }
-       box('#a99d8e',x,1.055,.76,1.962,.075,.889)
-       for(let j=0;j<7;j++){
-         box('#dcad74',x-.445,1.118+j*.058,.79,.481,.054,.438)
-         box(tint,x-.445,1.118+j*.058,1.009,.209,.031,.006)
-       }
-       box(slate,x+.435,1.127,.731,.484,.061,.314)
-       box('#2b2e34',x+.435,1.292,.731,.354,.27,.065,.18)
-       box('#728b86',x+.435,1.317,.773,.292,.168,.013,.18)
-       // Fresh herbs in a terra-cotta planter alongside the menu.
-       box('#a65538',w*.4,.328,.821,.63,.642,.51)
-       box('#d28355',w*.4,.648,.821,.705,.115,.568)
-       box('#48271a',w*.4,.713,.821,.621,.027,.492)
-       for(let j=0;j<20;j++){
-         const a=j*.827
-         box(['#487039','#365033','#619149'][j%3],w*.4+.284*Math.sin(a),.82+.079*Math.cos(3*a),
-           .821+.212*Math.cos(a),.094,.374,.075,.66*Math.cos(a),-.65*Math.sin(a))
-       }
-     }else{
+       quad(labels,u,.525,1.042,.507,.71,[panel[0],panel[1],128,128],-.229)
+       box(accent,u,.992,.87,.729,.051,.174)
        // Two cafe tables, brass edge or timber trim, paired seats and cups.
        for(const [x,d] of [[-w*.354,.845],[w*.402,.876]]){
          disc(frame,x,.028,d,.223,.056)
@@ -432,14 +407,14 @@ export function createShops(scene,geo,height,habitat,net){
            box(wood,a+side*.187,.694,d,.052,.503,.433,0,-side*.12)
          }
        }
+     }else{
+       for(const a of [-.497,.497])box('#658487',w*a,1.25,.079,.145,2.5,.034)
+       for(let j=0;j<6;j++)box('#777b78',0,2.48-j*.022,.091,w-.2,.015,.042)
      }
-   }else{
-     for(const a of [-.497,.497])box('#658487',w*a,1.25,.079,.145,2.5,.034)
-     for(let j=0;j<6;j++)box('#777b78',0,2.48-j*.022,.091,w-.2,.015,.042)
+     projectingBlade(site,box,(u,y,d,size,side)=>quad(labels,u,y,d,size,size,blade,0,side),depth,top)
    }
-   projectingBlade(site,box,(u,y,d,size,side)=>quad(labels,u,y,d,size,size,blade,0,side),depth,top)
    const extrasAt=[boxes.length,fruit.length,discs.length]
-   shopStreetDetails(site,{box,disc,bud},depth,top)
+   if(!pizza)shopStreetDetails(site,{box,disc,bud},depth,top)
    for(const [data,material] of [[labels,sign],[glass,pane]]){
      const pos=[],uv=[],idx=[],size=[]
      for(const [u,y,d,width,h,a,t,W,H,tilt,side] of data){
@@ -465,7 +440,7 @@ export function createShops(scene,geo,height,habitat,net){
      items.forEach(([,ink],j)=>{
        const apron=geom===cube&&j>=paving&&j<endPaving
        fixture.push(w*.49*.45,wash?0:y-boardHeight/2-.12,depth*.56,
-         apron?-1:ink==='#fff0c8'||ink==='#fdd78f'?1:0)
+         apron?-1:ink===renderGrey?-2:ink==='#fff0c8'||ink==='#fdd78f'?1:0)
      })
      batch.setAttribute('fixture',new T.InstancedBufferAttribute(new Float32Array(fixture),4))
      const ramps=new Float32Array(items.length*4)

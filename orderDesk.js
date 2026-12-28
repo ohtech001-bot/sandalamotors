@@ -1,4 +1,4 @@
-import {clockText,tipNow,handoffSpeed,handoffRadius} from './dispatch.js'
+import {clockText,tipNow,handoffSpeed,handoffRadius,currentTrip} from './dispatch.js'
 import './orderDesk.css'
 
 const nameOf=(t,s)=>t(s.ar,s.en||s.ar)
@@ -47,10 +47,10 @@ function drawRoute(canvas,roads,legs){
 }
 
 // No global handlers. Replacing the panel releases the previous set of offers.
-export function openOrders({menu,save,offers,roads,job,accept,cancel,sound}){
+export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,sound}){
  const t=(ar,en)=>save.lang==='en'?en:ar
  const stats=save.courier
- const cards=job?[job.offer]:offers
+ const cards=job?[{...job.offer,...currentTrip(job,liveRoute)}]:offers
  const label=s=>nameOf(t,s)
  const offersHtml=cards.map((offer,i)=>{
    const destinations=offer.legs.filter(l=>!l.pickup).map(l=>label(l.site))
@@ -71,11 +71,11 @@ export function openOrders({menu,save,offers,roads,job,accept,cancel,sound}){
  const confirm=desk.querySelector('[data-confirm]')
  let current
  const canvas=desk.querySelector('canvas')
- const draw=()=>drawRoute(canvas,roads,current.legs.slice(job?.index||0))
+ const draw=()=>drawRoute(canvas,roads,current.legs)
  function select(index){
    current=cards[index]
    buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)))
-   const legs=current.legs.slice(job?.index||0)
+   const legs=current.legs
    const pickup=legs[0].pickup
    const next=(pickup?t('استلم من ','Pick up at '):t('سلّم عند ','Deliver to '))+label(legs[0].site)
    if(job)desk.querySelector('.order-next').textContent=next
@@ -110,12 +110,13 @@ export function showOrder(task,job,p,meters,t){
  const leg=job.offer.legs[job.index],site=leg.site
  const near=Math.hypot(p.x-site.stop.x,p.z-site.stop.z)<handoffRadius+9
  const slow=near&&Math.abs(p.v)>handoffSpeed
- const lead=slow?t('خفّف السرعة','Slow down'):leg.pickup?t('استلام','Pickup'):t('توصيل','Deliver')
+ const lead=slow?t('خفّف السرعة','Slow down'):leg.pickup?t('استلام','Pickup'):t('تسليم','Drop-off')
  const ordinal=job.offer.tier===2&&!leg.pickup?' '+(job.index-job.offer.legs.length+3)+'/2':''
  if(!task.firstElementChild?.classList.contains('courier-run')){
    task.innerHTML='<div class="courier-run"><bdi dir="ltr"></bdi><span></span><bdi dir="ltr"></bdi><i></i></div>'
  }
  const panel=task.firstElementChild
+ panel.classList.toggle('dropoff',!leg.pickup)
  panel.classList.toggle('urgent',job.remaining<=15||slow)
  const [timer,goal,fare,bar]=panel.children
  timer.textContent=clockText(job.remaining)

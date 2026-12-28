@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { createElement, Rotate3d, Plus, Minus, Scan, Gauge, PaintBucket, Shirt, ArrowRightLeft,
-  Coins, Cog, Disc3, CircleDot, Layers, Warehouse, ShoppingBag, Check, Zap } from 'lucide'
+  Coins, Cog, Disc3, CircleDot, Layers, Warehouse, ShoppingBag, Check, Zap, Wrench } from 'lucide'
+import {bikeDamage,repairCost,repairBike,repairRequired,shiftPay,wearSpec} from './damage.js'
 import { bikes, gear } from './data.js'
 import { bikeSpec, maxLevel, modelName, styleWheels, upgradeRates, worksBrand } from './equipment.js'
 import {contactGrip} from './dynamics.js'
@@ -11,7 +12,7 @@ import floorUrl from './assets/studio/concrete.jpg'
 import './paddock.css'
 
 const icons = {Rotate3d, Plus, Minus, Scan, Gauge, PaintBucket, Shirt, ArrowRightLeft,
-  Coins, Cog, Disc3, CircleDot, Layers, Warehouse, ShoppingBag, Check, Zap}
+  Coins, Cog, Disc3, CircleDot, Layers, Warehouse, ShoppingBag, Check, Zap, Wrench}
 const icon = name => createElement(icons[name], { 'aria-hidden':'true' }).outerHTML
 const clamp = T.MathUtils.clamp
 const palette = ['#ecede7','#171a21','#ea3828','#ff7930','#ffcc38','#46ba73','#14cdc4','#205bed','#9455ea']
@@ -224,7 +225,7 @@ function studio(host, bike, save, label, signal) {
   }}
 }
 
-export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gearShop}) {
+export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gearShop, workshop}) {
   const en = save.lang === 'en'
   const t = (ar,english) => en ? english : ar
   const direction = en ? 'ltr' : 'rtl'
@@ -328,6 +329,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
           <span>${ownedTitle}<b dir="ltr">${save.owned.length}</b></span>
           <select aria-label="${ownedTitle}" dir="ltr" data-pick="owned">${options(save.owned,save.id)}</select>
         </label>
+        <div class="pit-service" role="status" hidden></div>
         <div class="pit-tabs">${tabs.map(([key,pic,title]) =>
           `<button data-a="${key}">${icon(pic)}${title}</button>`).join('')}</div>
         <div class="pit-content"></div>
@@ -370,12 +372,38 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
         <b class="${delta===1?'pit-up':delta===-1?'pit-down':''}">${format(key,after[key])}</b></div>`
     }).join('')
   }
+  function serviceBay() {
+    const bay=find('.pit-service')
+    const damage=bikeDamage(save),price=repairCost(save)
+    bay.hidden=!damage
+    if(!damage){bay.replaceChildren();return}
+    const required=repairRequired(save)
+    bay.innerHTML=`
+      <div><span>${t('التلف','Damage')} <b dir="ltr">${damage}%</b></span>
+        <div class="pit-wear"><i style="width:${damage}%"></i></div>
+      </div>
+      <button data-a="repair" ${price>save.cash?'disabled':''}>
+        ${icon('Wrench')}${t('إصلاح','Repair')}${icon('Coins')}<b dir="ltr">${price}</b>
+      </button>
+      ${required?'<small>'+t('توقّفت الدراجة. يلزم الإصلاح عند تلف 30٪.','Bike stopped. Repair required at 30% damage.')+'</small>':''}
+      ${price>save.cash?'<small>'+t('ينقصك ','Short by ')+(price-save.cash)+t(' عملة',' coins')+'</small>':''}
+      ${shiftPay(save)?'<button class="pit-work" data-a="workshop">'+t('اعمل في الورشة','Work in the garage')+' +'+shiftPay(save)+' ϟ</button>':''}`
+  }
+  function repair() {
+    if(!repairBike(save))return
+    sync()
+    updateFunds()
+    renderPanel()
+    find('[data-pick=owned]').focus({preventScroll:true})
+    toast(t('تم إصلاح الدراجة بالكامل','Bike fully repaired'))
+  }
+  const roadSpec=(i,state=save)=>wearSpec({id:i,damage:save.damage},bikeSpec(bikes[i],i,state))
   function upgradeTab() {
     const selected = parts.find(([key])=>key===part)[2]
     const full = level(part)===maxLevel
     const afford = save.cash>=cost()
-    const old = bikeSpec(bikes[id],id,save)
-    const next = full ? null : bikeSpec(bikes[id],id,{...save,[part]:{[id]:level(part)+1}})
+    const old = roadSpec(id)
+    const next = full ? null : roadSpec(id,{...save,[part]:{[id]:level(part)+1}})
     return `
       <div class="pit-parts">${parts.map(([key,pic,title]) => `
         <button data-a="${key}" aria-pressed="${key===part}">${icon(pic)}${title}
@@ -401,7 +429,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
       const ids=indices.filter(i=>bikes[i].brand===name)
       return ids.length?`<optgroup label="${name}">${options(ids,other)}</optgroup>`:''
     }).join('')
-    const mine=bikeSpec(bikes[id],id,save),comparison=bikeSpec(bikes[other],other,save)
+    const mine=roadSpec(id),comparison=roadSpec(other)
     return `<label class="pit-compare">${t('قارن دراجتك مع','Compare your bike to')}
       <select dir="ltr" data-pick="compare">${groups}</select></label>
       ${trialControls()}
@@ -430,6 +458,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
       ${ids.map(i=>swatch(key,i,gear[i][1],gearName(i),i===draft[key])).join('')}</div></div>`
   }
   function renderPanel() {
+    serviceBay()
     const focus = document.activeElement
     const pick = focus instanceof HTMLElement && panel.contains(focus) ? focus.dataset : null
     for (const child of find('.pit-tabs').children) child.setAttribute('aria-pressed',child.dataset.a===tab)
@@ -476,6 +505,8 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
     if (a==='dealer') return dealer()
     if (a==='gearShop') return gearShop()
     if (a==='upgrade') return upgrade()
+    if (a==='repair') return repair()
+    if (a==='workshop') return workshop()
     if (a==='apply') return apply()
     if (a==='in' || a==='out' || a==='reset') return view.adjust(a,a==='in'?1.18:1/1.18)
     if (tabs.some(([key])=>a===key)) {

@@ -7,14 +7,15 @@ import {lengthOf,onLine} from './wayfinding.js'
 export function planMargins(geo,habitat,keepOut=/** @type {(x:number,z:number,r:number)=>boolean} */(()=>false)){
  const items=[],wires=[],cells=new Map(),key=(x,z)=>Math.floor(x/22)*4096+Math.floor(z/22)
  const neighbours=(x,z)=>cells.get(key(x,z))||[]
- function blocked(x,z,r=.38){
+ function at(x,z,r=.38){
    for(const q of neighbours(x,z)){
      const u=Math.abs((x-q.x)*q.c-(z-q.z)*q.s)-q.w
      const v=Math.abs((x-q.x)*q.s+(z-q.z)*q.c)-q.l
-     if(u<r&&v<r&&(u<0||v<0||u*u+v*v<r*r))return true
+     if(u<r&&v<r&&(u<0||v<0||u*u+v*v<r*r))return q
    }
-   return false
+   return null
  }
+ const blocked=(x,z,r=.38)=>!!at(x,z,r)
  function add(q){
    items.push(q)
    const k=key(q.x,q.z)
@@ -70,5 +71,5 @@ export function planMargins(geo,habitat,keepOut=/** @type {(x:number,z:number,r:
      }
    }
  }
- return {items,wires,blocked}
+ return {items,wires,blocked,at}
 }

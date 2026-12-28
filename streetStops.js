@@ -55,7 +55,7 @@ export function streetStops(scene,geo,height,habitat,net,route){
  const ctx=atlas.getContext('2d'),signs=[],uv=[]
  const boxes=[],pots=[],leaves=[],temp=new T.Object3D(),base=new T.Object3D()
  const steel=0x233844,wood=0xae7043,slate=0x21513f,pine=0x254d39
- places.forEach(({decor,kind,ar,he},i)=>{
+ places.forEach(({decor,kind,ar,he,id},i)=>{
    const {x,z,nx,nz,width:w}=decor,half=w/2
    base.position.set(x,height(x,z)+.075,z)
    base.rotation.y=Math.atan2(nx,nz);base.updateMatrix()
@@ -102,6 +102,15 @@ export function streetStops(scene,geo,height,habitat,net,route){
        }
      }
    }else{
+     // The stop seen from the uphill lane at 12:32 has a pale guard,
+     // closely spaced vertical bars, a green lip and a timetable case.
+     if(id==='n5210707639'){
+       for(let j=-half;j<=half;j+=.146)box(0xeeeeea,j,.7,.59,.036,1.15,.046)
+       for(const h of [.16,1.27])box(0xf6f4ef,0,h,.59,w,.058,.05)
+       box(steel,0,1.53,-.36,.79,1.32,.12)
+       box(0xf2efdf,0,1.53,-.286,.72,1.25,.038)
+       for(let j=0;j<9;j++)box(0x919082,0,1.88-j*.084,-.261,.52,.016,.02)
+     }
      box(accent,0,2.67,.03,w+.14,.124,1.55)
      box(0x91ae8c,0,2.7,.81,w+.14,.032,.039)
      for(let j=-half+.18;j<half-.15;j+=.14)box(frame,j,.64,-.51,.032,1.12,.042)

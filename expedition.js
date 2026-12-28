@@ -78,6 +78,7 @@ export function stepExplore(state,input,spec,dt){
    const u=x+(p.x-x)*i/checks,w=z+(p.z-z)*i/checks
    const quiet=habitat.sanctuary(u,w,.95)
    if(!boundary&&!quiet&&!habitat.blocked(u,w,.65)&&!obstacle(u,w))continue
+   if(!boundary&&!quiet)state.impact?.(u,w,Math.abs(p.v),p.x-x,p.z-z,spec)
    Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0,
      boost:false,stuntTime:0,tilt:0,frontRateMps:0,rearRateMps:0})
    return boundary?'boundary':quiet?'quiet':'blocked'

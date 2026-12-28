@@ -94,6 +94,11 @@
 <button id="mini" data-a="map" aria-label="خريطة صندلة"><canvas width="180" height="180" id="radar"></canvas></button>
 <button id="radarZoom" data-a="zoomradar" aria-label="تكبير وتصغير خريطة الطريق" dir="ltr">1×</button>
 <div id="maneuver" hidden><b dir="ltr"></b><span></span></div>
+<div id="ride-status" aria-live="polite"><span id="pursuit"></span><span id="bike-wear"></span></div>
+<div id="road-service" hidden>
+  <div role="status"><strong></strong><span></span></div>
+  <button type="button" data-a="roadservice" aria-keyshortcuts="B"><span></span><kbd>B</kbd></button>
+</div>
 <div id="speed" dir="ltr"><bdi id="model"></bdi></div>
 <div id="road"></div><div id="streak"></div>
 <button id="action" data-a="interact"></button><div id="task"></div>

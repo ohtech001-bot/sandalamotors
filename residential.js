@@ -1,4 +1,5 @@
 import {contains,generator} from './habitatIndex.js'
+import {streetBay} from './streetPorch.js'
 
 // Paired finishes for the Blender walls and the surrounding balcony returns.
 // Tints multiply the light already in the source stone/stucco textures.
@@ -94,6 +95,7 @@ function condenser(facade,u,y){
 export function dressBay(facade,name,centre,floor){
  if(!facade?.detailed)return 0
  const {look,step,size,solid,room,quality}=facade
+ if(floor===0)streetBay(facade,name,centre)
  if(name.startsWith('Loggia')){
    const depth=projection(facade,centre,size*2)
    if(depth)balcony(facade,name,centre,size*2,floor,depth)
@@ -177,18 +179,39 @@ export function roofLife(b,front,area,y,look,near,quality,add){
      if(!near)continue
      box(dark,0,H-.12,face+.051,width+.19,.08,.12)
      const u=width*.5-.79
-     box(dark,u,.963,face,.96,1.94,.114)
-     box(0x756452,u,.931,face+.053,.801,1.79,.045)
+     const door=age>.57?0x705645:look.shades>.5?0x546a67:0x858580
+     box(0x2f3032,u,.963,face,.96,1.94,.114)
+     box(door,u,.931,face+.053,.801,1.79,.045)
      const span=width-1.84
      box(iron,-.663,1.45,face,span,1.22,.108)
-     box(0x3f545c,-.663,1.45,face+.047,span-.097,1.11,.052)
+     box(0x27363e,-.663,1.45,face+.047,span-.097,1.11,.052)
      box(ivory,-.663,.814,face+.061,span+.193,.091,.242)
+     // In an uphill view the utility room is often the first part of a
+     // house to appear. Cast a reveal and give its panes a transom, with
+     // a different tint in the upper section that faces the open sky.
+     if(quality>0){
+       box(age>.44?0x61737b:0x415968,-.663,1.813,face+.076,span-.11,.372,.012)
+       box(dark,-.663,1.61,face+.09,span,.041,.059)
+       box(stone,-.663,2.109,face+.073,span+.184,.115,.214)
+       box(iron,u,1.964,face+.06,1.095,.065,.205)
+       box(iron,u+.279,1.058,face+.094,.041,.291,.054)
+       if(!room)box(dark,-.663,1.45,face+.078,.054,1.16,.045)
+       if(quality>1){
+         const inset=age>.57?0x473931:0x40474a
+         for(const k of [-1,1])box(stone,-.663+k*(span*.5+.023),1.45,face+.064,.085,1.25,.173)
+         for(let j=0;j<5;j++)box(inset,u,1.437+j*.061,face+.078,.573,.029,.026)
+       }
+     }
      if(room){
        const n=Math.ceil(span/.91)
-       for(let j=1;j<n;j++)box(dark,-.663+span*(j/n-.5),1.45,face+.078,.054,1.16,.045)
+       for(let j=1;j<n;j++)box(dark,-.663+span*(j/n-.5),1.45,face+.093,.054,1.16,.045)
        for(const k of [-1,1]){
          box(dark,k*width*.5,1.49,0,.094,1.06,1.73)
          box(ivory,k*(width*.5+.068),1.47,0,.08,1.14,.069)
+         if(quality>0){
+           box(0x354851,k*(width*.5+.047),1.49,0,.016,.984,1.64)
+           box(ivory,k*(width*.5+.081),.96,0,.19,.074,1.855)
+         }
        }
      }
      if(!room&&age>.71){

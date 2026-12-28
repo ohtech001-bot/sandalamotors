@@ -225,11 +225,16 @@ const layers=`
   cover=mix(cover,cement,shoulder*(.72+.2*flecks.a));
   // Vary the wetness in metre-scale patches. A long, low-frequency read
   // of the existing noise breaks up the repeating rows of puddles.
+  // In the paved area the mask also stores dust (green) and compacted
+  // tracks / gutter basins (blue). Gravel and yard decoding stays intact.
+  float street=asphalt*village*closeSurface;
+  float silt=street*smoothstep(.02,.47,road.g)*(1.-smoothstep(.48,.65,road.g));
+  float rut=street*smoothstep(.06,.48,road.b);
   float pool=0.;
   if(rainfall>0.){
     float basinNoise=texture2D(aggregate,xy*.00056+vec2(.843,.793)).a;
     float basin=.14+.72*basinNoise+.132*sin(xy.x*2.11+sin(xy.y*1.63))+.084*cos(xy.y*1.06+sin(xy.x*1.15));
-    pool=smoothstep(.27,.73,basin+.29*(coarse.a-.5)+.18*(flecks.b-.4));
+    pool=smoothstep(.27,.73,basin+.29*(coarse.a-.5)+.18*(flecks.b-.4)+.37*rut-.11*silt);
   }
   float wet=rainfall*(.64+.36*pool);
   vec3 tar=vec3(.086,.088,.099)*(1.+(grain-.5)*.53);
@@ -263,6 +268,8 @@ const layers=`
   float dust=smoothstep(.32,.79,coarse.a*.58+flecks.b*.21+road.r*.28);
   tar*=clamp(1.23*road.r+.039,.58,1.26);
   tar=tar*vec3(1.23,1.19,1.09)+vec3(.028,.024,.018)*dust+vec3(.022,.021,.018)*village;
+  tar+=silt*vec3(.132,.106,.078)*(.76+.45*dust)*(1.-.67*wet);
+  tar*=1.-rut*(.06+.14*wet);
   float apron=asphalt*smoothstep(.57,.86,road.g);
   tar=mix(tar,vec3(.368,.313,.232)*(.72+.51*coarse.a),apron);
   cover=mix(cover,tar,asphalt);
@@ -302,7 +309,7 @@ export function groundMaterials(mirror){
        uniform vec4 tileReady;
      `+shader.fragmentShader.replace('#include <map_fragment>',layers)
        .replace('#include <roughnessmap_fragment>',`
-          float roughnessFactor=clamp(roughness-.095*asphalt-.09*wet-.524*asphalt*wet+(flecks.b-.389)*.135,.105,.98);`)
+          float roughnessFactor=clamp(roughness-.095*asphalt-.09*wet-.524*asphalt*wet+(flecks.b-.389)*.135+.073*silt-.124*rut,.105,.98);`)
        .replace('#include <normal_fragment_maps>',`
           vec2 slope=(flecks.rg-.5)*(.77-.24*asphalt-.32*pavement*tileReady.y)+asphaltSlope;
           vec3 perturbation=vec3(slope.x,0.,slope.y);

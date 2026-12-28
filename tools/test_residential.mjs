@@ -7,6 +7,7 @@ import {integrateStreetData} from '../villageRoads.js'
 import {createNetwork} from '../wayfinding.js'
 import {shopPlans} from '../shopSites.js'
 import {residence,roofPlan,roofLife,dressBay,windowBay} from '../residential.js'
+import {porchPlan} from '../streetPorch.js'
 import geo from '../assets/geodata/world.json' with {type:'json'}
 import routing from '../assets/geodata/routes.json' with {type:'json'}
 import layout from '../assets/masonry/layout.json' with {type:'json'}
@@ -77,4 +78,36 @@ test('Three-dimensional balconies never shift a ground-floor entrance or overlap
  }
  assert.ok(total>45)
  console.log('Projected balconies',total)
+})
+
+test('Street canopies project above doors and garages without obstructing a mapped approach',()=>{
+ let clay=0,metal=0
+ for(const h of houses){
+   const b=buildings.get(h.id),s=h.sides[h.front],slots=layout.houses[h.id]?.[h.front]
+   if(!slots)continue
+   const look=residence(h.id,b.x,b.z)
+   const px=(u,d)=>s.mx+s.dx*u+s.dz*d,pz=(u,d)=>s.mz+s.dz*u-s.dx*d
+   const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&!index.occupied(px(u,d),pz(u,d),.45,b)
+   for(let j=0;j<s.bays;j++){
+     const name=layout.names[slots.charCodeAt(j)-65]
+     if(name!=='EntryModern'&&name!=='Garage')continue
+     const overhead=slots[j+s.bays]
+     const overhang=overhead==='~'||!!(overhead&&layout.names[overhead.charCodeAt(0)-65]?.startsWith('Loggia'))
+     const facade={...s,step:h.step,look,quality:2,room,overhang}
+     const u=(j+.5)*s.size-s.length/2
+     const plan=porchPlan(facade,name,u)
+     assert.equal(porchPlan({...facade,quality:0},name,u),undefined)
+     assert.equal(porchPlan({...facade,overhang:true},name,u),undefined)
+     assert.equal(porchPlan({...facade,room:()=>false},name,u),undefined)
+     if(!plan)continue
+     assert.ok(!overhang&&plan.width<s.size&&plan.crest-plan.drop-.12>2.1)
+     for(let x=-plan.width/2;x<plan.width/2;x+=.16){
+       for(let d=.06;d<=plan.depth+.05;d+=.17)assert.ok(index.clearance(px(u+x,d),pz(u+x,d))>0,h.id)
+     }
+     if(plan.clay)clay++
+     else metal++
+   }
+ }
+ assert.ok(clay>8&&metal>8)
+ console.log('Entry and garage awnings',{clay,metal})
 })

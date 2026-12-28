@@ -11,7 +11,7 @@ const switchHz={
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
 export function createAudio(){
- let ctx,master,engine,bus,wind,hiss,road,siren,slide,sample,rev,low,high,room,noise
+ let ctx,master,engine,bus,wind,hiss,road,siren,sirenPan,slide,sample,rev,low,high,room,noise
  let motor,intake,exhaust,grit,rain,engineLevel=1,effectLevel=1,muted=false
  let lastShift=0,lastFall=false,lastBoost=false,beepAt=0,volume=.65,cutUntil=0
  const unit=x=>Math.min(1,Math.max(0,Number(x)||0))
@@ -128,7 +128,9 @@ export function createAudio(){
    const data=noise.getChannelData(0)
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
    wind=filtered(360,.6);hiss=filtered(4300,.6);road=filtered(175,.42);room=filtered(240,.8)
-   siren=wave('triangle',810);slide=wave('sine',940)
+   sirenPan=ctx.createStereoPanner?.()
+   sirenPan?.connect(bus)
+   siren=wave('triangle',810,sirenPan);slide=wave('sine',940)
    grit=filtered(1680,1.25);rain=filtered(2350,.41)
    // A short pressure pulse per crank cycle supplies the low orders beneath
    // the recording. Open the exhaust filter with load rather than just gain.
@@ -228,6 +230,7 @@ export function createAudio(){
    set(room.filter.frequency,stands?825:240)
    set(room.level,mode==='hospital'?.039:mode==='showroom'?.025:stands?.081+.018*Math.sin(time*3):0)
    const patrol=running?unit(p.siren):0
+   if(sirenPan)set(sirenPan.pan,p.sirenPan||0)
    set(siren.source.frequency,patrol?770+245*Math.sin(time*9):870+256*Math.sin(time*6))
    set(siren.level,fall?Math.min(.115,p.fall*.05):.048*patrol*patrol)
    if(fall&&!lastFall){oneShot('noise',0,0,.69,.22);oneShot('sine',130,26,.57,.46)}

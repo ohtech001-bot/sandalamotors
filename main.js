@@ -6,11 +6,14 @@ import './pwa.js'
 import {Trophy,RotateCcw,Package} from 'lucide'
 import {makeOffers,startOrder,tickOrder,completeOrder} from './dispatch.js'
 import {openOrders,showOrder,deliveryMessage} from './orderDesk.js'
+import {deliveryPin,legColor} from './deliveryMap.js'
 import {ridePads,walkPads,bindPads} from './ridePads.js'
 import {openPaddock} from './paddock.js'
 import {readSave,writeSave} from './storage.js'
 import {detectPreset,presets} from './graphics.js'
 import {bikeSpec} from './equipment.js'
+import {applyImpact,bikeDamage,wearSpec,repairRequired,repairBike,holdBike,shiftPay} from './damage.js'
+import {serviceNotice,workshopShift} from './roadService.js'
 import {createControls,guardRideKey} from './controls.js'
 import {stepRide,resetMotion,followGround} from './dynamics.js'
 import {createInstruments} from './instruments.js'
@@ -185,7 +188,24 @@ function visit(type,injured=false){
 }
 function garage(){
  panel('garage',save.lang==='en'?'Garage':'الكراج','')
- dispose=openPaddock({dialog,body,save,bike,close,sync,toast,dealer:()=>action('dealer'),gearShop:()=>action('shop')})
+ dispose=openPaddock({dialog,body,save,bike,close,sync,toast,dealer:()=>action('dealer'),gearShop:()=>action('shop'),
+   workshop:()=>startWorkshop(garage)})
+}
+function startWorkshop(leave){
+ if(shiftPay(save))dispose=workshopShift({save,t,panel,body,sync,sound,leave})
+}
+function atBike(){
+ return active&&!events.active&&!visits.mode&&!page&&(district?
+   !district.viewing&&!district.state.parked:!p.race&&!p.entry&&!p.tour&&!p.fall)
+}
+function roadsideService(){
+ if(!atBike()||!repairRequired(save))return
+ if(shiftPay(save))return startWorkshop(close)
+ if(!repairBike(save))return
+ clearKeys()
+ sync()
+ serviceNotice(save,false,t)
+ toast(t('تمّ الإصلاح، يمكنك متابعة القيادة','Repaired. You can ride again.'))
 }
 function shop(previewId){
  const category=previewId<4?'helmet':'suit'
@@ -212,7 +232,7 @@ function spend(cost){
 }
 function jump(i){
  const [,x,z]=places[i]
- stunt=0;keys={}
+ stunt=0;keys={};contact=null
  resetMotion(p)
  Object.assign(p,{slide:0,stuntTime:0,airHeight:0,x,z:z+4,v:0,a:i===7?Math.PI:i===8?Math.atan(85/65):0,fall:0,tilt:0,lean:0,steer:0,gear:0,traffic:[],rpm:1250,boost:false,goal:null,race:null})
  if(i===1)Object.assign(p,{x:125.3,a:-.14})
@@ -242,7 +262,7 @@ async function explore(){
    close();clearKeys()
    document.body.classList.add('riding','exploring')
    active=true
-   toast(save.lang==='en'?'M · Map, weather and activities':'افتح الخريطة لاختيار الطقس والوجهة  M')
+   toast(save.lang==='en'?'M · Map → Video for the recorded ride':'افتح الخريطة M واختر «الفيديو» لجولة صندلة')
  }catch(e){console.error(e);toast(save.lang==='en'?'Could not load the map':'تعذّر تشغيل خريطة صندلة')}
  finally{document.body.classList.remove('loading')}
 }
@@ -261,6 +281,7 @@ function classicLeg(job){
  p.route=null
 }
 function classicOrders(){
+ if(!p.goal?.job&&repairRequired(save))return toast(t('أصلح الدراجة قبل استلام الطلب','Repair your bike before taking an order'))
  if(p.race||p.fall||p.goal&&!p.goal.job)return toast(t('أكمل المهمة الحالية أو ألغها من الخريطة','Finish or cancel the current mission first'))
  const labels=['Showroom','Garage','Rider gear','Delivery office','Hospital','Police station','Mosque','Circuit','Mountain road','Summit']
  const sites=places.map(([ar,x,z],id)=>({id,ar,en:labels[id],stop:{x,z}}))
@@ -268,7 +289,7 @@ function classicOrders(){
  const offers=job?[]:makeOffers({start:p,shops:[sites[3]],destinations:[1,2,4,5,7,9].map(i=>sites[i]),
    route:(a,b)=>routeTo(a.x,a.z,b),round:save.courier.count})
  if(!job&&!offers.length)return toast(t('عُد إلى طريق متصل','Rejoin the road network'))
- openOrders({menu:{panel,close,dispose:f=>{dispose=f}},save,offers,job,roads:streets,sound,
+ openOrders({menu:{panel,close,dispose:f=>{dispose=f}},save,offers,job,liveRoute:job&&routeTo(p.x,p.z,p.goal),roads:streets,sound,
    accept:offer=>classicLeg(startOrder(offer)),
    cancel:()=>{p.goal=p.route=null;toast(t('أُلغِي الطلب','Order cancelled'))}})
 }
@@ -279,6 +300,7 @@ function action(value){
  sound.unlock()
  if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue(act);return}
  sound.cue(act)
+ if(act==='roadservice'){roadsideService();return}
  if(visits.mode){visits.command(act);return}
  if(act==='explore'){explore();return}
  if(district){
@@ -313,12 +335,13 @@ function action(value){
  if(act==='home'){active=false;p.race=p.goal=p.route=null;clearKeys();document.body.classList.remove('riding');close();sync()}
  if(act==='help')panel('help','طريقة اللعب',`<p>في «استكشف صندلة» افتح الخريطة بزر M أو الساعة لاختيار الفصل والطقس. اضغط على طريق أو اختر محطة، ثم اختر «ارسم المسار» أو «انتقال» أو «مشاهدة». اسحب لتدوير المنظر. اضغط R للعودة إلى طريق آمن.</p>
  <p>اضغط «جولة من طريق 60» لتبدأ من المدخل الشمالي الغربي واتبع المسار الذهبي نحو وسط القرية. اضغط 1× لتغيير مقياس الخريطة المصغّرة. يعرض تبويب «المداخل» الطرق المعبّدة والمسارات الزراعية.</p>
- <p>افتح الطلبات بزر Q أو زر الطرد. قارن الأجر والوقت والمسار. خفف السرعة عند الاستلام والتسليم، ووصل مبكرًا لزيادة المكافأة.</p>
+ <p>افتح الطلبات بزر Q أو زر الطرد. اتبع الأسهم الفيروزية إلى نقطة الاستلام ثم البرتقالية إلى مكان التسليم. خفّف السرعة إلى 25 كم/س أو أقل داخل العلامة.</p>
+ <p>عند تلف 30٪ تتوقف الدراجة. اضغط B أو زر الإصلاح وادفع عملتين عن كل نقطة تلف. إذا نقص الرصيد، ركّب عجلات في الورشة ثم عُد للدفع.</p>
  <p>استخدم الأسهم أو WASD للقيادة والفرملة والرجوع. على الهاتف استخدم أزرار اللمس.</p>
  <p>غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.</p>
  <p>اضغط المسافة مع التوجيه فوق 18 كم/س للانزلاق. اضغط Ctrl فوق 22 كم/س لرفع العجلة، وأفلته لإنزالها. في المغامرة الكلاسيكية أفلته قبل مرور 4 ثوانٍ لتجنّب السقوط.</p>
  <p>كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.</p>
- <p>افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.</p>`+btn('close','فهمت','primary'))
+ <p>افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اضغط Esc للإيقاف.</p>`+btn('close','فهمت','primary'))
  if(act==='credits')panel('credits','مصادر صندلة',`<p>الشوارع من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>. مخططات المباني من <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft Global ML Building Footprints</a>.</p>
  <p>يعرض تبويب المحلات تسعة أماكن. المواقع المؤقتة غير مؤكدة، والواجهات ومهام التوصيل من تصميم اللعبة. المواقف من OpenStreetMap وموقع المشتل من Overture Places · Meta · CDLA-Permissive-2.0. الأشكال والمداخل تقديرية والملاحة مخصصة للعبة فقط.</p>
  <p>طقس صندلة من <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> وفق نماذج الطقس. الأذان بصوت بشري من <a href="https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg" target="_blank" rel="noopener noreferrer">Adam-synagda · CC0</a>. المواقيت فلكية تقريبية، وقد تختلف عن أذان المسجد.</p>
@@ -436,7 +459,7 @@ window.onkeydown=e=>{
  if(e.code==='KeyR'&&p.race)resetRider(p.race)
  if(e.code==='KeyR'&&district)district.reset()
  if(e.code==='KeyF'&&district){e.preventDefault();district.walk();return}
- const act={KeyC:'camera',KeyM:'map',KeyE:'interact',KeyQ:'orders',Escape:'settings'}[e.code]
+ const act={KeyC:'camera',KeyM:'map',KeyB:'roadservice',KeyE:'interact',KeyQ:'orders',Escape:'settings'}[e.code]
  if(act){e.preventDefault();action(act)}
 }
 window.onkeyup=e=>keys[e.code]=false
@@ -491,10 +514,15 @@ function draw(canvas,full=false,all=false){
  }
  if(p.goal){
  const {x,z}=p.goal
- if(p.route)line(p.route.points,'#ffca42',full?5/k:6)
+ if(p.route)line(p.route.points,p.goal.job?legColor(p.goal.job):'#ffca42',full?5/k:6)
  else if(p.race)line([[p.x,p.z],[x,z]],'#ffca42',3)
  const s=full?1:Math.min(1,115/Math.hypot(x-p.x,z-p.z))
- c.fillStyle='#ffcf29';c.beginPath();c.arc(p.x+(x-p.x)*s,p.z+(z-p.z)*s,12,0,7);c.fill()
+ if(p.goal.job){
+   const m=Math.min(1,100/Math.hypot(x-p.x,z-p.z))
+   if(!full)deliveryPin(c,p.goal.job,p.x+(x-p.x)*m,p.z+(z-p.z)*m,1.3)
+ }else{
+   c.fillStyle='#ffcf29';c.beginPath();c.arc(p.x+(x-p.x)*s,p.z+(z-p.z)*s,12,0,7);c.fill()
+ }
  }
  if(full){
    // Keep the labels apart at both zoom levels. Stems end at the exact pins.
@@ -506,11 +534,17 @@ function draw(canvas,full=false,all=false){
    labels.forEach(([u,v],i)=>{
      const [name,x,z]=places[i],dot=matrix.transformPoint({x,y:z})
      line([[u,v],[dot.x,dot.y]],'#ffb071',2)
-     c.fillStyle='#ff832d';c.strokeStyle='#141d2b';c.lineWidth=3
+     const active=p.goal?.job&&x===p.goal.x&&z===p.goal.z
+     const accent=active?legColor(p.goal.job):'#ff832d'
+     c.fillStyle=accent;c.strokeStyle='#141d2b';c.lineWidth=3
      c.beginPath();c.arc(dot.x,dot.y,8,0,7);c.fill();c.stroke()
      c.fillStyle='#071323f5';c.beginPath();c.roundRect(u-82,v-21,164,42,9);c.fill()
-     c.fillStyle='#fff';c.fillText(name,u,v+7,152)
+     c.fillStyle=active?accent:'#fff';c.fillText(name,u,v+7,152)
    })
+   if(p.goal?.job){
+     const pos=matrix.transformPoint({x:p.goal.x,y:p.goal.z})
+     deliveryPin(c,p.goal.job,pos.x,pos.y,1.48)
+   }
    canvas.onclick=e=>{
      const r=canvas.getBoundingClientRect(),s=Math.min(r.width/w,r.height/h)
      const X=(e.clientX-r.left-r.width/2)/s+w/2,Y=(e.clientY-r.top-r.height/2)/s+h/2
@@ -531,11 +565,33 @@ function draw(canvas,full=false,all=false){
  c.fillStyle='#42ecff';c.beginPath();c.moveTo(0,-18);c.lineTo(13,14);c.lineTo(0,8);c.lineTo(-13,14);c.fill()
  c.strokeStyle='#041833';c.lineWidth=2;c.stroke();c.restore()
 }
-let stunt=0,credit=0
+let stunt=0,credit=0,contact
+// Use the closest footprint edge for a glancing strike, including the
+// rotated houses. Traffic uses the same box as the collision test.
+function normalSpeed(obj,x,z,vx,vz){
+ if(!obj.poly)return Math.abs(x-obj.x)-obj.w>Math.abs(z-obj.z)-obj.d?Math.abs(vx):Math.abs(vz)
+ let best=Infinity,normal=0
+ for(let i=0,j=obj.poly.length-1;i<obj.poly.length;j=i++){
+   const [a,b]=obj.poly[j],[c,d]=obj.poly[i],dx=c-a,dz=d-b,len=dx*dx+dz*dz
+   if(!len)continue
+   const u=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/len))
+   const dist=(x-a-u*dx)**2+(z-b-u*dz)**2
+   if(dist<best){best=dist;normal=Math.abs(vx*dz-vz*dx)/Math.sqrt(len)}
+ }
+ return normal
+}
+function impact(spec,kind,speed,normal){
+ const {loss,damage}=applyImpact(save,spec,{kind,speed,normalSpeed:normal})
+ if(!loss)return
+ sync()
+ sound.event('hit')
+ toast(t('تلف الدراجة ','Bike damage ')+damage+'% · '+t('الإصلاح في الكراج','Visit the garage for repairs'))
+}
 function crash(){
  if(save.haptics)navigator.vibrate?.([52,35,32])
  resetMotion(p)
- p.fall=.01;p.v=0;p.tilt=0;p.boost=false;p.gear=0;p.rpm=0;stunt=0;keys={};toast('سقطت! الإسعاف في الطريق')
+ p.fall=.01;p.v=0;p.tilt=0;p.boost=false;p.gear=0;p.rpm=0;stunt=0;keys={}
+ toast(t('الإسعاف في الطريق','Ambulance on the way')+' · '+t('التلف ','Damage ')+bikeDamage(save)+'%')
 }
 function update(dt,input,spec){
  if(p.fall){p.fall+=dt;if(p.fall>3.4){jump(4);visit('hospital',true)}return}
@@ -556,6 +612,11 @@ function update(dt,input,spec){
    }
    return
  }
+ if(repairRequired(save)){
+   holdBike(p)
+   if(p.goal?.job)updateDelivery(dt)
+   return
+ }
  const {x,z,v,a,distance,frontSpin,rearSpin,roadDistance}=p,speed=Math.abs(v),off=z<-550,rough=off&&Math.abs(x-trail(z))>11
  const dx=Math.sin(a),dz=Math.cos(a)
  const grade=(height(x-dx,z-dz)-height(x+dx,z+dz))*.5
@@ -563,14 +624,29 @@ function update(dt,input,spec){
  stepRide(p,input,spec,dt,{height,grade,surface:off||p.unpaved?'dirt':'asphalt',simulation:save.simulation,airborne:p.airborne})
  if(rough&&!p.airborne&&p.v>12)p.v=Math.max(12,p.v-dt*25)
  stunt=p.stuntTime
- if(stunt>=4)return crash()
+ if(stunt>=4){
+   impact(spec,'ground',speed,speed*.42+3.5)
+   return crash()
+ }
  const nx=p.x,nz=p.z
- const trafficHit=p.traffic.some(o=>Math.abs(nx-o.x)<o.w&&Math.abs(nz-o.z)<o.d)
- if(trafficHit||nx< -845||nx>610||nz< -1130||nz>550||render.blocked(nx,nz)){
+ const car=p.traffic.find(o=>Math.abs(nx-o.x)<o.w&&Math.abs(nz-o.z)<o.d)
+ const boundary=nx< -845||nx>610||nz< -1130||nz>550
+ const obj=car||render.obstacle(nx,nz)
+ if(obj||boundary){
    Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance})
-   if(speed>14)return crash()
+   const key=car?.id??obj
+   if(obj&&key!==contact){
+     contact=key
+     const vx=(nx-x)/dt-(car?.vx||0),vz=(nz-z)/dt-(car?.vz||0)
+     const closing=normalSpeed(obj,x,z,vx,vz)
+     const kind=car?'car':!obj.poly&&Math.min(obj.w,obj.d)<1.5?'rail':'wall'
+     impact(spec,kind,Math.hypot(vx,vz),closing)
+     if(speed>14||closing>14)return crash()
+     if(save.haptics&&closing>4)navigator.vibrate?.(38)
+   }
    p.v=0
  }else{
+   contact=null
    const dist=p.distance-distance
    save.meters+=dist;credit+=dist*(stunt?2:1)
    if(credit>=100){credit-=100;save.cash++;sync()}
@@ -582,23 +658,25 @@ function update(dt,input,spec){
    sound.event('land')
    if(save.haptics)navigator.vibrate?.(Math.round(12+24*p.impact))
  }
- if(p.goal?.job){
-   const job=p.goal.job,result=tickOrder(job,dt,p)
-   if(result){
-     if(job.finished){
-       p.goal=p.route=null
-       completeOrder(save,result);sync()
-     }else classicLeg(job)
-     sound.cue();toast(deliveryMessage(result,t))
-   }
- }else if(p.goal&&Math.hypot(p.goal.x-p.x,p.goal.z-p.z)<10){
+ if(p.goal?.job)updateDelivery(dt)
+ else if(p.goal&&Math.hypot(p.goal.x-p.x,p.goal.z-p.z)<10){
    toast('اكتملت المهمة • +'+p.goal.reward+' عملة')
    save.cash+=p.goal.reward;p.goal=null;sync()
  }
 }
+function updateDelivery(dt){
+ const job=p.goal.job,result=tickOrder(job,dt,p,!repairRequired(save))
+ if(!result)return
+ if(job.finished){
+   p.goal=p.route=null
+   completeOrder(save,result);sync()
+ }else classicLeg(job)
+ sound.cue();toast(deliveryMessage(result,t))
+}
 function hud(){
  meters(p)
- $('#model').textContent=bikes[save.id].name
+ const damage=p.race?0:bikeDamage(save)
+ $('#model').textContent=(damage?t('تلف ','Damage ')+damage+'% · ':'')+bikes[save.id].name
  $('#hud').classList.toggle('boosting',p.boost)
  $('#road').textContent=p.z<-544?'مرتفعات صندلة':Math.hypot(p.x-cx,p.z-cz)<150?'حلبة صندلة':p.x<-415?'طريق 60':p.x<-75?'صندلة • الحي الغربي':p.z<-110?'صندلة • الحي الشمالي':p.z>138?'صندلة • الحي الجنوبي':'وسط صندلة'
  near=places.find(([,x,z,key])=>Math.hypot(x-p.x,z-p.z)<(['dealer','shop'].includes(key)?12:18))
@@ -617,7 +695,8 @@ function villageStep(dt){
  if(edge&1)action('camera')
  if(edge&2&&p.race)resetRider(p.race)
  if(edge&4){settings();return}
- const spec=bikeSpec(bikes[save.id],save.id,save)
+ const tuned=bikeSpec(bikes[save.id],save.id,save)
+ const spec=p.race?tuned:wearSpec(save,tuned)
  accumulator+=dt
  while(accumulator>=STEP&&!visits.mode){
    for(const k of blendKeys)previous[k]=p[k]
@@ -644,10 +723,11 @@ const landscape=landscapeMode(blocked=>{
  events.releaseInput()
  sound.mute(blocked||document.hidden)
 })
-function frame(t){
- let dt=Math.min(.12,(t-last)/1000);last=t
+function frame(now){
+ let dt=Math.min(.12,(now-last)/1000);last=now
  if(landscape.blocked){requestAnimationFrame(frame);return}
  const paused=dialog.open||document.hidden
+ serviceNotice(save,atBike(),t)
  if(events.active){
    if(!paused)events.frame(dt,keys)
    else sound.update(p,'')
@@ -660,7 +740,7 @@ function frame(t){
    requestAnimationFrame(frame);return
  }
  if(page==='shop'&&!document.hidden){
-   render.fitting(tryOn,t/1000)
+   render.fitting(tryOn,now/1000)
  }else if(!paused&&p.tour){
    if(!p.fixed&&!reducedMotion.matches)p.tour+=save.reduceMotion?0:dt
    render(p,save,gameTime,dt)
@@ -677,7 +757,7 @@ function frame(t){
    if(e.elapsed>=duration)finishCrossing()
  }else if(!paused&&visits.mode){
    visits.tick(dt,keys)
-   render.inside(visits.mode,visits.state,save,t/1000,dt)
+   render.inside(visits.mode,visits.state,save,now/1000,dt)
  }else if(active&&!paused){
    const surface=roadside(p.x,p.z)
    p.unpaved=(surface.dist>1||surface.kind==='track')&&Math.abs(Math.hypot(p.x-cx,p.z-cz)-100)>12

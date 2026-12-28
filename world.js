@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {courierCase} from './courierCase.js'
+import {createDeliveryGuides} from './deliveryGuides.js'
+import {bikeDamage,damageVisual} from './damage.js'
 import {ShadowMesh} from 'three/addons/objects/ShadowMesh.js'
 import {places,height,opponents,trackY,sites} from './data'
 import {buildTrack} from './track'
@@ -26,6 +28,8 @@ const {sin,cos,PI}=Math
 export function createWorld(blocks,settings){
  const renderer=graphics(),scene=new T.Scene(),cam=new T.PerspectiveCamera(63,1,.065,1350)
  const chase=createRaceCamera()
+ const roadHeight=(x,z)=>height(x,z)+(z<-550?.169:x>285?.13:.105)
+ const delivery=createDeliveryGuides(scene,null,roadHeight,(ar,en)=>settings.lang==='en'?en:ar)
  const canvas=renderer.domElement
  canvas.style.touchAction='none'
  let orbit=0,drag=null,lift=0,fittingRoom,rotation=0
@@ -154,7 +158,7 @@ export function createWorld(blocks,settings){
    scene.add(model.g)
    return model
  })
- let current,signature,viewpoint
+ let current,signature,viewpoint,wear
  // Index static building and barrier bounds once for camera and rider queries.
  const cells=new Map()
  for(const obj of blocks){
@@ -165,7 +169,8 @@ export function createWorld(blocks,settings){
      cells.get(key).push(obj)
    }
  }
- function blocked(x,z){return !!cells.get(Math.floor(x/24)*1024+Math.floor(z/24))?.some(o=>occupied(o,x,z))}
+ function obstacle(x,z){return cells.get(Math.floor(x/24)*1024+Math.floor(z/24))?.find(o=>occupied(o,x,z))}
+ function blocked(x,z){return !!obstacle(x,z)}
  const bounds={height,occupied:blocked}
  function render(p,save,time,dt){
  resolution(save,dt)
@@ -176,8 +181,10 @@ export function createWorld(blocks,settings){
  const walking=p.entry&&p.entry.approach<=0
  const next=config.join()+!!walking+save.wheels[save.id]
  if(signature!==next){
+ wear?.dispose()
  if(current){scene.remove(current.g);current.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})}
  current=bike(...config,{rider:!walking});styleWheels(current,save.id,save);signature=next;scene.add(current.g)
+ wear=damageVisual(current)
  // Only static objects belong in the village shadow map. Moving wheels
  // and rider project onto the local grade with a single stencil layer.
  projectBike(current.g)
@@ -187,6 +194,7 @@ export function createWorld(blocks,settings){
  const grade=Math.atan((height(x-sin(a),z-cos(a))-height(x+sin(a),z+cos(a)))/2)
  const pitch=p.entry||p.fall?grade:p.pitch
  pose(current,{...p,pitch})
+ wear.update(race?0:bikeDamage(save),save.reduceMotion?0:time)
  courierCase(current,goal?.job)
  if(fall){g.rotation.z=1.42;g.position.y+=.21}
  const eye=helmetEye(current,save.camera===3&&!p.entry&&!p.tour&&!fall)
@@ -208,7 +216,8 @@ export function createWorld(blocks,settings){
    ground.constant=-(normal.x*x+normal.y*(groundY-.002)+normal.z*z)
    for(const shade of silhouette.children)shade.update(ground,sunRay)
  }
- guidance(!p.entry&&!p.fall&&p.route?.points)
+ if(!goal?.job||p.entry||p.fall||p.tour)delivery.update(null,time,cam)
+ guidance(!goal?.job&&!p.entry&&!p.fall&&p.route?.points)
  scene.fog.density=p.tour?.00122:.00225
  cam.near=p.tour?(viewpoint===1?.6:6):.065
  if(p.tour){
@@ -240,7 +249,7 @@ export function createWorld(blocks,settings){
    model.g.position.set(r.x,r.y+.115,r.z)
    pose(model,r)
  })
- target.visible=!!goal&&!race
+ target.visible=!!goal&&!race&&!goal.job
  arch.visible=!!race
  if(race){arch.position.set(goal.x,trackY+.1,goal.z);arch.rotation.y=goal.a}
  if(goal)target.position.set(goal.x,height(goal.x,goal.z)+.38,goal.z)
@@ -260,7 +269,9 @@ export function createWorld(blocks,settings){
  }
  if(!drag){orbit*=Math.exp(-dt*6);lift*=Math.exp(-dt*6)}
  if(!fall){
-   drawVillage(chase.update({...p,y,pitch,orbit,lift,eye},save,dt,bounds),save)
+   const camera=chase.update({...p,y,pitch,orbit,lift,eye},save,dt,bounds)
+   if(goal?.job)delivery.update({p,job:goal.job,goal,route:p.route,options:save},time,camera)
+   drawVillage(camera,save)
    return
  }
  chase.reset()
@@ -278,6 +289,7 @@ export function createWorld(blocks,settings){
  drawVillage(cam,save)
  }
  render.blocked=blocked
+ render.obstacle=obstacle
  render.inside=(mode,state,save,time,dt)=>{
    resolution(save)
    interiors.render(mode,state,save,time,dt)

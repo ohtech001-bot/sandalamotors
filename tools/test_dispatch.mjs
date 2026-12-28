@@ -9,7 +9,7 @@ import {itinerary} from '../expedition.js'
 import {sampleGrid} from '../data.js'
 import {streetStops} from '../streetStops.js'
 import {businessStops,shopPlans} from '../shopSites.js'
-import {makeOffers,startOrder,tickOrder,tipNow,completeOrder,clockText} from '../dispatch.js'
+import {makeOffers,startOrder,tickOrder,tipNow,completeOrder,clockText,currentTrip} from '../dispatch.js'
 import {readSave,writeSave} from '../storage.js'
 
 integrateStreetData(geo,meta)
@@ -22,6 +22,19 @@ const destinations=route.stops.filter(q=>['race','garage','delivery','lookout','
 const get=(start,stores=shops,round=0)=>makeOffers({start,shops:stores,destinations,round,
   route:(a,b)=>net.route(a.x,a.z,b,a===start?a.a:undefined)})
 const offers=get(route.start)
+
+test('a delivery detour updates the active map without changing the quote or past legs',()=>{
+ const offer=offers.find(q=>q.tier===2)
+ const job=startOrder(offer)
+ job.index=1
+ const leg=offer.legs[1],original=leg.path
+ const live={meters:51,points:[[0,0],[51,0]]}
+ const trip=currentTrip(job,live)
+ assert.equal(trip.legs.length,offer.legs.length-1)
+ assert.equal(trip.legs[0].path,live)
+ assert.equal(trip.meters,51+offer.legs.slice(2).reduce((s,l)=>s+l.path.meters,0))
+ assert.equal(leg.path,original)
+})
 const stopped=leg=>({...leg.site.stop,v:0})
 
 test('All nine shops and the parcel office have three distinct, connected jobs',()=>{

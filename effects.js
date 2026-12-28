@@ -97,7 +97,9 @@ export function effects(scene){
      car.position.set(X,height(X,Z)+.103,Z)
      const d=Math.hypot(x-car.position.x,z-car.position.z)
      car.visible=d<164&&(!p.entry||d>9)&&k>.01&&k<.99
-     if(d<8&&car.visible)impact.push({x:car.position.x,z:car.position.z,w:1.12+Math.abs(dir.x),d:1.12+Math.abs(dir.z)})
+     if(d<8&&car.visible)impact.push({
+       id:car.id,x:X,z:Z,vx:7*s*dir.x,vz:7*s*dir.z,w:1.12+Math.abs(dir.x),d:1.12+Math.abs(dir.z)
+     })
    }
    p.traffic=impact
    const offset=fall?Math.max(-.4,12-5.8*fall):0

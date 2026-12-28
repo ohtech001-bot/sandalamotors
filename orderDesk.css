@@ -52,6 +52,8 @@ dialog[data-panel=dispatch] article{position:relative}
 .courier-run bdi{font:bold 17px/1.2 Arial;color:#ffcd6e;flex:none}
 .courier-run bdi:first-child{color:#7ce5d7;min-width:40px}
 .courier-run i{position:absolute;bottom:0;left:0;height:3px;background:#70d9ce}
+.courier-run.dropoff bdi:first-child{color:#ffb054}
+.courier-run.dropoff i{background:#ffb054}
 .courier-run.urgent bdi:first-child{color:#ff9071}
 .courier-run.urgent i{background:#ff7954}
 @media(pointer:coarse),(max-width:900px){

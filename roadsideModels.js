@@ -156,5 +156,5 @@ export function roadsideModels(scene,geo,height,habitat,keepOut){
    shadow.map.dispose()
    for(const m of [material,paint,wire,shadow])m.dispose()
  }
- return {update,blocked:plan.blocked,dispose}
+ return {update,blocked:plan.blocked,at:plan.at,dispose}
 }

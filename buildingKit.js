@@ -20,6 +20,10 @@ let library,loading
 // Merge primitive groups once, so a whole street of identical doors is one draw.
 function template(root){
  const xyz=[],normals=[],uv=[],color=[],finish=[],indices=[]
+ // Half widths match the cast sill in tools/blender_windows.py. Store
+ // the value in the existing finish attribute, shared by all instances.
+ const sill=['Casement','Sunblind','Shutters','Grille'].includes(root.name)?1.11:
+   root.name==='Fanlight'?1:['Panorama','Venetian','School'].includes(root.name)?1.425:0
  root.traverse(part=>{
    if(!part.isMesh)return
    const {geometry,material}=part,attrs=geometry.attributes,first=xyz.length/3
@@ -32,7 +36,7 @@ function template(root){
      uv.push(attrs.uv.getX(j),1-attrs.uv.getY(j))
      const ao=attrs.color?.getX(j)??1
      color.push(ao*r,ao*g,ao*b)
-     finish.push(code,material.roughness,material.metalness)
+     finish.push(code,material.roughness,material.metalness,sill)
    }
    if(geometry.index)for(const i of geometry.index.array)indices.push(first+i)
    else for(let j=0;j<attrs.position.count;j++)indices.push(first+j)
@@ -40,7 +44,7 @@ function template(root){
  })
  const g=new T.BufferGeometry()
  for(const [key,values] of Object.entries({position:xyz,normal:normals,uv,color,finish})){
-   g.setAttribute(key,new T.Float32BufferAttribute(values,key==='uv'?2:3))
+   g.setAttribute(key,new T.Float32BufferAttribute(values,key==='uv'?2:key==='finish'?4:3))
  }
  g.setIndex(indices);g.computeBoundingBox()
  return g
@@ -80,7 +84,7 @@ function stonework(images,night){
    const uniforms=['stoneColor','stuccoColor','castColor',null,'stuccoNormal','castNormal','streetProbe']
    uniforms.forEach((name,i)=>{if(name)shader.uniforms[name]={value:textures[i]}})
    shader.uniforms.twilight=night
-   shader.vertexShader='attribute vec3 finish; varying vec3 surfaceKind; varying vec3 wallPoint; varying vec4 panelOrigin; varying vec3 eyeInBay;\n'+
+   shader.vertexShader='attribute vec4 finish; varying vec4 surfaceKind; varying vec3 wallPoint; varying vec4 panelOrigin; varying vec3 eyeInBay;\n'+
     shader.vertexShader.replace('#include <begin_vertex>',`
      #include <begin_vertex>
      surfaceKind=finish;
@@ -97,13 +101,15 @@ function stonework(images,night){
    shader.fragmentShader=`
     uniform sampler2D stoneColor,stuccoColor,castColor,stuccoNormal,castNormal,streetProbe;
     uniform float twilight;
-    varying vec3 surfaceKind,wallPoint;
+    varying vec4 surfaceKind;
+    varying vec3 wallPoint;
     varying vec4 panelOrigin;
     ${roomRays}
    `+shader.fragmentShader
    .replace('#include <color_fragment>',`
      #include <color_fragment>
      float category=surfaceKind.x;
+     vec2 baySill=vec2(surfaceKind.w,surfaceKind.w>1.2?.78:.93);
      float roomSeed=fract(dot(panelOrigin.xyz,vec3(.1543,.2573,.1831)));
      vec2 wallUv=vNormalMapUv;
      vec3 detailNormal=vec3(0.,0.,1.);
@@ -132,9 +138,22 @@ function stonework(images,night){
        // runoff below the coping. No new texture units or extra passes.
        vec3 wash=texture2D(castColor,wallUv*vec2(.78,.128)).rgb;
        float streak=1.-smoothstep(.20,.414,wash.g);
-       weathering=streak*(.1+.22*smoothstep(1.87,3.2,wallPoint.y)+
-         .24*(1.-smoothstep(.0,.64,wallPoint.y)))*(.46+panelOrigin.w);
-       diffuseColor.rgb*=rock*toe*trim*(1.-weathering*vec3(.64,.71,.73));
+       float limestone=1.-smoothstep(.0,.83,wallPoint.y);
+       // Capillary staining and rain through the course immediately under
+       // the window. Use the actual Blender sill widths and drip heights.
+       float drip=0.;
+       if(baySill.x>0. && wallPoint.y<baySill.y){
+         float side=abs(wallPoint.x);
+         float ledge=1.-smoothstep(baySill.x-.04,baySill.x+.09,side);
+         float under=baySill.y-wallPoint.y;
+         float corner=1.-smoothstep(.025,.18,abs(side-baySill.x+.087));
+         drip=ledge*((1.-smoothstep(0.,.36,under))*.23+
+               corner*(1.-smoothstep(0.,.68,under))*(.17+.31*streak));
+       }
+       float age=.42+.58*panelOrigin.w;
+       weathering=min(.71,drip*age+streak*age*(.103+.34*smoothstep(1.87,3.2,wallPoint.y)+.3*limestone));
+       vec3 damp=mix(vec3(.62,.68,.71),vec3(.74,.69,.57),limestone);
+       diffuseColor.rgb*=rock*toe*trim*(1.-weathering*damp);
      }else if(abs(category-4.)<.5){
        vec2 grain=wallUv*vec2(8.,.43);
        diffuseColor.rgb*=texture2D(stuccoColor,grain).rgb*2.28;
@@ -164,6 +183,17 @@ function stonework(images,night){
        float proximity=1.-smoothstep(27.,58.,length(vViewPosition));
        if(proximity>0. && abs(wallPoint.x)<1.62){
          vec3 room=interiorRadiance(wallPoint,eyeInBay,roomSeed,twilight);
+         // Offset the cloth behind the pane. Its folded edge slides against
+         // the fixed mullions as the rider passes. Keep entry glazing clear.
+         if(baySill.x>0. && roomSeed>.32 && eyeInBay.z>0.){
+           float u=wallPoint.x+.106*(wallPoint.x-eyeInBay.x)/max(.12,eyeInBay.z-wallPoint.z);
+           float wave=cos(u*37.+sin(2.1*wallPoint.y+u*6.));
+           float halfGap=.11+.67*fract(roomSeed*19.)+.014*wave+.02*wallPoint.y;
+           float cover=smoothstep(halfGap,halfGap+.035,abs(u));
+           float glow=step(.47,roomSeed)*twilight;
+           vec3 cloth=mix(vec3(.19,.185,.16)*(1.-twilight),vec3(.41,.24,.119),glow);
+           room=mix(room,cloth*(.75+.23*wave),.71*cover);
+         }
          interior=mix(interior,room*mix(1.,blinds,step(.72,roomSeed)),proximity);
        }
        totalEmissiveRadiance+=interior*(1.-.74*edge);
@@ -171,7 +201,7 @@ function stonework(images,night){
      if(abs(category-6.)<.5)totalEmissiveRadiance+=twilight*vec3(3.5,2.18,1.32);
    `)
  }
- material.customProgramCacheKey=()=>'blender-house-rays-v3'
+ material.customProgramCacheKey=()=>'blender-house-sills-v4'
  return {material,dispose(){for(const t of textures)t.dispose();material.dispose()}}
 }
 
@@ -207,6 +237,10 @@ export function houseRenderer(parent,night){
      if(!name)continue
      const span=slots[i+1]==='~'?2:1,u=(i%bays+.5*span)*size
      const floor=Math.floor(i/bays)
+     if(!floor&&facade){
+       const above=slots[i+bays]
+       facade.overhang=above==='~'||!!(above&&layout.names[above.charCodeAt(0)-65]?.startsWith('Loggia'))
+     }
      const depth=dressBay(facade,name,u-side.length/2,floor)
      dummy.position.set(x+dx*u+dz*depth,base+step*floor,z+dz*u-dx*depth)
      dummy.rotation.set(0,Math.atan2(dz,-dx),0)
