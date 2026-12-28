@@ -25,12 +25,13 @@ function leafAtlas(){
     tall?['#142a20','#1f392a','#325331','#56733d','#8fa060']:
     ['#1e321c','#394d2d','#647849','#899764','#adb17a']
    if(tile===3){
-     for(let j=0;j<480;j++){
-       const x=256+(rng()-.5)*431,y=536-rng()*48
-       const d=(rng()-.34)*104,h=62+rng()**2*367
+     for(let j=0;j<260;j++){
+       const x=256+(rng()-.5)*357,y=529-rng()*34
+       const d=(rng()-.52)*107+(x-230)*.26
+       const h=(46+rng()**2*373)*(1-.83*Math.abs(x-256)/190)
        const g=c.createLinearGradient(x,y,x+d,y-h)
        g.addColorStop(0,'#605028');g.addColorStop(.71,rng()>.55?'#baa343':'#989c4f');g.addColorStop(1,'#e1bf70')
-       line(x,y,x+d,y-h,2+rng()*5,g)
+       line(x,y,x+d,y-h,1.7+rng()*3.2,g)
        if(h>285)line(x+d,y-h,x+d+3,y-h-18,7,'#c6ac53')
      }
    }else{
@@ -61,12 +62,12 @@ function leafAtlas(){
      groups.sort((a,b)=>a[1]-b[1])
      for(const [x,y,r] of groups){
        const v=tall?.72:1
-       for(let j=0;j<172;j++){
+       for(let j=0;j<235;j++){
          const t=rng()*PI*2,l=rng()**.55*r
          const X=x+cos(t)*l*v,Y=y+sin(t)*l
          const shade=Math.max(0,Math.min(4,Math.floor(1.72-(Y-y)*2/r+(x-X)*.67/r+rng()*2.4-.89)))
          c.fillStyle=colors[shade]
-         c.beginPath();c.ellipse(X,Y,(3+rng()*7)*v,5+rng()*9,t+rng()-.5,0,2*PI);c.fill()
+         c.beginPath();c.ellipse(X,Y,(1.2+rng()*4.2)*v,2.7+rng()*6.1,t+rng()-.5,0,2*PI);c.fill()
        }
      }
    }
@@ -80,9 +81,12 @@ function leafAtlas(){
 
 export function greenery(){
  const wind={value:0}
- const leaves=new T.MeshLambertMaterial({map:leafAtlas(),side:T.DoubleSide,alphaTest:.44})
+ const leaves=new T.MeshLambertMaterial({map:leafAtlas(),side:T.DoubleSide,alphaTest:.38})
  leaves.onBeforeCompile=s=>{
    s.uniforms.breeze=wind
+   // These normals describe a canopy lit from above on either face.
+   s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',
+     '#include <normal_fragment_begin>\nnormal *= faceDirection;')
    s.vertexShader='uniform float breeze;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nfloat phase=dot(instanceMatrix[3].xz,vec2(.27,.41));\n'+
       'float sway=sin(phase+1.73*breeze)+.38*sin(phase*.8+3.1*breeze);\n'+
@@ -99,6 +103,23 @@ export function greenery(){
      const x=(type+.008)/4,u=x+.246
      uv.push(x,0,u,0,u,1,x,1)
      idx.push(o,o+1,o+2,o,o+2,o+3)
+   }
+   if(type<=1){
+     // Peripheral sprays give olive and cypress crowns volume at street
+     // height. Only sample foliage, keeping the trunk on the centre axis.
+     for(let i=0;i<7;i++){
+       const a=2.4*i,dx=cos(a),dz=sin(a),o=pos.length/3
+       const d=type===1?.116:.248,w=type===1?.23:.286,h=type===1?.51:.353
+       const y=(type===1?.14:.302)+i*.049
+       const u=(type+(type===1?.267:.16))/4,v=(type+(type===1?.732:.84))/4
+       for(const [s,f] of [[-1,0],[1,0],[1,1],[-1,1]]){
+         const l=d*(1.04-f*.44)
+         pos.push(dx*l+dz*w*s,y+f*h,dz*l-dx*w*s)
+         normal.push(dx*.45,.88,dz*.45)
+         uv.push(s<0?u:v,f?.946:.394)
+       }
+       idx.push(o,o+1,o+2,o,o+2,o+3)
+     }
    }
    const geo=new T.BufferGeometry()
    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -182,6 +203,12 @@ export function plantCell(cell,near,ctx,season,quality){
    if(!index.clear(x,z,tall?2.38:2.75))return
    const h=(tall?6.6:3.8)*scale
    put(tall?'pine':'olive',x,z,h*(tall?.56:1.08),h,leaf,rng()*PI)
+   if(near&&built.has(index.parcel(x,z)?.kind)){
+     const y=height(x,z)
+     batch.put('drum',0x594735,x,y+h*.133,z,.105*scale,h*.306,.112*scale)
+     batch.put('drum',0xb9ac91,x,y-.025,z,1.12,.23,1.12)
+     batch.put('drum',0x615035,x,y+.069,z,.966,.066,.966)
+   }
  }
  for(const {kind,x,z,scale=1} of cell.plants){
    if(!index.clear(x,z,1.5))continue
@@ -232,8 +259,8 @@ export function plantCell(cell,near,ctx,season,quality){
    const angle=rng()*PI
    for(let k=0;k<tufts;k++){
      const u=x+(k-1)*1.07+(.5-rng())*.19,v=z+(rng()-.5)*.54
-     const species=season==='winter'||season==='spring'?0xb8f6ad:grass
-     put('stalk',u,v,1.63+rng()*.74,h*(.8+rng()*.68),species,angle)
+     const species=season==='winter'||season==='spring'?0xc7dd91:grass
+     put('stalk',u,v,1.1+rng()*.8,h*(.68+rng()*.58),species,angle+1.21*k)
    }
  }
  // Small public-space dressing is only used on mapped recreation grounds.

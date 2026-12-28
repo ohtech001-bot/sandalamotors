@@ -195,7 +195,7 @@ export function createWorld(blocks,settings){
    o.position.copy(o.userData.origin);o.position.z+=o.scale.y*.48;o.position.y+=o.scale.y*.15
  })
  animateCity(time,p.tour?{x:sites.mosque[0],z:sites.mosque[1]}:p,save.graphics)
- updateEffects(p,time,dt,current)
+ updateEffects(p,time,dt,current,save)
  silhouette.visible=save.quality>=1&&!p.tour&&!fall
  if(silhouette.visible){
    g.updateMatrixWorld(true)

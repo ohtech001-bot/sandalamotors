@@ -27,7 +27,7 @@ source = [
         'tsconfig.json', '.gitignore', 'music-5s-bb1afbd80acd.wav'
     ]
 ]
-world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.json','tools/geodata/*.txt',
+world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/geodata/*.json','tools/geodata/*.txt',
          'tools/geodata/*.md','tools/geodata/*.geojson','assets/geodata/*.json',
          'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
@@ -37,6 +37,7 @@ for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
                 'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',
                 'assets/bikes/*.glb', 'assets/bikes/convert.mjs', 'assets/bikes/README.md',
                 'assets/map/*.txt', 'assets/map/*.md', 'assets/map/*.json',
+                'assets/streets/*.jpg', 'assets/streets/README.md',
                 'assets/studio/*.jpg', 'assets/studio/*.hdr', 'assets/studio/README.md']:
     source.extend(root.glob(pattern))
 package('Sandala-Source.zip', root, source)
@@ -57,6 +58,8 @@ package('Sandala-Rooms.zip', root, [
 ])
 package('Sandala-Map.zip', root, [
     *world,
+    root / 'wayfinding.js', root / 'villageRoads.js',
+    root / 'assets/streets/README.md',
     root / 'SANDALA-WORLD.md',
     root / 'Sandala.blend', root / 'Sandala-World.blend', root / 'tools/prepare_map.py',
     root / 'tools/triangles.json', root / 'tools/build_village.py',

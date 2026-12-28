@@ -59,7 +59,36 @@ function gearbox(p,v,top,electric,throttle,dt) {
   return electric?1.08-.15*rev:(1-.55*(rev-.69)**2)*(1-.72*cut)
 }
 
-function suspension(p,spec,dt,road,airborne,sim,hill) {
+// A vertical ray has an exact intersection with a single-valued height field.
+// Work in metres, from the suspension hardpoint to the tyre contact. The
+// two sprung ends have independent vertical velocities. A constant slope
+// should stop loading the springs once the chassis follows the gradient.
+const rest=.48,droop=.052,bumpStop=.082
+function probe(ray,height,x,z,dt,spring,damping,lifted){
+  const ground=height(x,z)
+  if(!ray)ray={y:ground+rest,ground,v:0,stroke:0}
+  ray.x=x;ray.z=z
+  const rise=ground-ray.ground
+  ray.ground=ground
+  if(lifted){
+    ray.y=ground+rest;ray.v=0;ray.contact=false
+    ray.stroke=0
+    return ray
+  }
+  const top=ray.y+ray.v*dt
+  const distance=top-ground
+  ray.contact=distance<=rest+droop
+  ray.stroke=clamp(rest-distance,-droop,bumpStop)
+  // On full extension there is no tensile force pulling the bike down.
+  // Long flights are integrated by followGround. The stops here only bound
+  // local axle deflections around the moving reference ground plane.
+  ray.y=ground+rest-ray.stroke
+  ray.v=ray.contact
+    ?clamp((ray.v+damping*rise+dt*spring*ray.stroke)/(1+damping*dt),-8,8)
+    :min(ray.v,0)-G*dt
+  return ray
+}
+function suspension(p,spec,dt,road,airborne,sim,hill,height) {
   const tune=spec.suspension??1
   const landing=p.wasAirborne&&!airborne
   p.wasAirborne=airborne
@@ -79,17 +108,25 @@ function suspension(p,spec,dt,road,airborne,sim,hill) {
   const lateral=sim?p.yawRate*p.v/G:0
   const squat=sim?min(1,sqrt(1+lateral*lateral)-1)*.023/tune:0
   const rough=road.bumps*min(1,abs(p.v)/7)/tune
-  const rearPos=p.roadDistance??p.distance
+  const rearPos=p.roadDistance??p.distance??0
   const front=airborne||p.tilt>.15?-.039:rough*bumps(rearPos+wheelbase)-load+squat*share
   const rear=airborne||p.tilt<-.12?-.039:rough*bumps(rearPos)+load*.78+squat*(1-share)
   const impulse=landing?clamp(abs(p.landingSpeed??3)*.47,0,3.6):0
   const spring=560*tune, damping=32*sqrt(tune)
-  const f=p.frontTravel||0,r=p.rearTravel||0
+  const f=(p.frontTravel||0)-(p.frontRay?.stroke||0)
+  const r=(p.rearTravel||0)-(p.rearRay?.stroke||0)
+  if(height){
+    const x=p.x-sin(p.a)*wheelbase,z=p.z-cos(p.a)*wheelbase
+    p.frontRay=probe(p.frontRay,height,x,z,dt,spring,damping,airborne||p.tilt>.15)
+    p.rearRay=probe(p.rearRay,height,p.x,p.z,dt,spring,damping,airborne||p.tilt<-.12)
+    if(!p.frontRay.contact)p.frontLoad=0
+    else if(!p.rearRay.contact)p.frontLoad=1
+  }else p.frontRay=p.rearRay=null
   const bias=clamp(-(p.landingPitch||0)*1.4,-.32,.32)
   p.frontRate=((p.frontRate||0)+impulse*(1+bias)+dt*spring*(front-f))/(1+dt*damping)
   p.rearRate=((p.rearRate||0)+impulse*(1-bias)+dt*spring*(rear-r))/(1+dt*damping)
-  p.frontTravel=clamp(f+p.frontRate*dt,-.052,.082)
-  p.rearTravel=clamp(r+p.rearRate*dt,-.052,.082)
+  p.frontTravel=clamp(f+p.frontRate*dt+(p.frontRay?.stroke||0),-droop,bumpStop)
+  p.rearTravel=clamp(r+p.rearRate*dt+(p.rearRay?.stroke||0),-droop,bumpStop)
 }
 
 // The steering command requests a curvature. A brief opposite steering
@@ -139,7 +176,8 @@ function bumps(s){
 // lifted wheel coast under its own inertia until it meets the surface.
 function spin(p,v,dt,air,grade){
   const grounded=v*Math.hypot(1,grade)
-  const freeFront=air||p.tilt>.15,freeRear=air||p.tilt<-.12
+  const freeFront=air||p.tilt>.15||p.frontRay?.contact===false
+  const freeRear=air||p.tilt<-.12||p.rearRay?.contact===false
   const drag=exp(-dt*(.16+p.brakeForce*6))
   const front=freeFront?(p.frontRateMps??v)*drag:grounded
   const rear=freeRear?(p.rearRateMps??v)*drag+p.throttle*dt*5:
@@ -184,6 +222,7 @@ export function followGround(p,oldHeight,newHeight,grade,dt){
 // transients must never turn into a phantom throttle input or landing.
 export function resetMotion(p){
   Object.assign(p,{throttle:0,brakeForce:0,brake:false,gas:false,shift:0,boost:false,
+    frontRay:null,rearRay:null,
     slide:0,slip:0,steer:0,yawRate:0,rollRate:0,forkYaw:0,frontLoad:.5,
     reverseTime:0,stuntTime:0,acceleration:0,airborne:false,
     airTime:0,airHeight:0,vertical:0,wasAirborne:false,impact:0,landingSpeed:0,
@@ -296,8 +335,8 @@ export function stepRide(p,input,spec,dt,opts={}) {
   p.a+=yaw*dt
   p.x-=sin(heading)*v*dt
   p.z-=cos(heading)*v*dt
+  suspension(p,spec,dt,road,air,sim,hill,opts.height)
   spin(p,v,dt,air,grade)
   p.distance=(p.distance||0)+abs(v)*dt
-  suspension(p,spec,dt,road,air,sim,hill)
   return p
 }

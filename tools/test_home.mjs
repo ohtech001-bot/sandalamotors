@@ -54,6 +54,7 @@ async function testDevice(touch,sizes){
     })
     const path=fileURLToPath(new URL('entry-'+size+'.jpg',import.meta.url))
     await page.screenshot({path,quality:92,animations:'disabled'})
+    if(touch&&width<=height){await page.locator('#rotatePhone:modal').waitFor();continue}
     const problems=await page.evaluate(inspectMenu,required)
     for(const id of ['#cover','#money','#level']){
       if(!await page.locator(id).isVisible())problems.push(id+' hidden')
@@ -63,6 +64,7 @@ async function testDevice(touch,sizes){
     errors.push(...problems.map(problem=>size+' '+problem))
     console.log(size,problems.length?problems.join(', '):'OK')
   }
+  if(touch)await page.setViewportSize({width:844,height:390})
   const activate=el=>touch?el.tap():el.click()
   assert.equal(await page.locator('#levelProgress').evaluate(el=>el.value),567)
   const audio=page.locator('header [data-a="audio"]')

@@ -30,7 +30,7 @@ export function createNetwork(geo){
    return ids.get(id)
  }
  for(const road of geo.roads){
-   if(road.surface==='path'||road.drive===false)continue
+   if(road.surface==='path'||road.kind==='footway'||road.drive===false)continue
    let start
    for(const [x,z] of road.points){
      const end=vertex(x,z)
@@ -39,8 +39,8 @@ export function createNetwork(geo){
        const length=gap(a,b),r=road.width/2
        const s={a,b,start,end,length,r,road,dx:x-a.x,dz:z-a.z}
        segments.push(s)
-       a.links.push([end,length])
-       b.links.push([start,length])
+       a.links.push([end,length,true])
+       b.links.push([start,length,!road.oneway])
        for(let i=Math.floor((Math.min(x,a.x)-r-1)/40);i<=Math.floor((Math.max(x,a.x)+r+1)/40);i++){
          for(let j=Math.floor((Math.min(z,a.z)-r-1)/40);j<=Math.floor((Math.max(z,a.z)+r+1)/40);j++){
            const k=i+j*4096
@@ -95,11 +95,12 @@ export function createNetwork(geo){
    if(!from||!to||from.edge.a.island!==to.edge.a.island)return null
    const line=[[x,z],[from.x,from.z]]
    let distance=0
-   if(from.edge!==to.edge){
+   if(from.edge!==to.edge||from.edge.road.oneway&&from.u>to.u){
      // Dijkstra with split start/end edges. Use route metres, not screen distance.
      const best=new Float64Array(nodes.length).fill(Infinity)
      const back=new Int32Array(nodes.length).fill(-1)
-     const queue=new Set([from.edge.start,from.edge.end])
+     const queue=new Set([from.edge.end])
+     if(!from.edge.road.oneway||from.u<1e-7)queue.add(from.edge.start)
      for(const n of queue)best[n]=gap(from,nodes[n])
      let goal,total=Infinity
      while(queue.size){
@@ -107,11 +108,11 @@ export function createNetwork(geo){
        for(const k of queue)if(best[k]<min){min=best[k];i=k}
        if(i==null||min>=total)break
        queue.delete(i)
-       if(i===to.edge.start||i===to.edge.end){
+       if(i===to.edge.start||i===to.edge.end&&(!to.edge.road.oneway||to.u>1-1e-7)){
          const d=min+gap(nodes[i],to)
          if(d<total){goal=i;total=d}
        }
-       for(const [j,len] of nodes[i].links)if(min+len<best[j]){
+       for(const [j,len,allowed] of nodes[i].links)if(allowed&&min+len<best[j]){
          best[j]=min+len;back[j]=i;queue.add(j)
        }
      }

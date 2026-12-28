@@ -405,5 +405,5 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    document.body.classList.add('inseries')
    bikeId=save.id;root.hidden=false;id=0;menu()
  }
- return {open,refresh,frame,pause,key,get active(){return !!phase}}
+ return {open,refresh,frame,pause,key,releaseInput(){release();if(rooms.active)rooms.stop()},get active(){return !!phase}}
 }

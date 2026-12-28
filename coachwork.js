@@ -1,15 +1,38 @@
 import * as T from 'three'
 import {markLink} from './graphics.js'
 import {modelName} from './equipment.js'
+import {finalDrive,instruments} from './motoFinish.js'
 
 // Dimensions in metres. Axles sit on the local X axis. All paintable parts
 // have white vertex colours and their own material, including rotating rims.
 const {sin,cos,PI,abs}=Math, tau=PI*2
 const ink=0x0a0c10,iron=0x252b34,slate=0x535a62,silver=0xabb2b9,chrome=0xd2d7dd,
   gold=0xcb944e,bronze=0x92765c,white=0xffffff,leather=0x191b20
-const sides=[-1,1],add=([x,y,z],a,b,c)=>[x+a,y+b,z+c]
+/** @typedef {[x: number, y: number, z: number]} XYZ */
+/** @typedef {{start:number, end:number, lo:number, hi:number,
+ *   kind:'fork'|'arm'|'axle'|'shock'|'grip'|'upper'|'forearm'|'glove'}} BikeLink */
+const sides=[-1,1],
+  /** @type {(point: XYZ, a: number, b: number, c: number) => XYZ} */
+  add=([x,y,z],a,b,c)=>[x+a,y+b,z+c]
+/** @overload
+ * @param {XYZ} a
+ * @param {XYZ} b
+ * @param {number} t
+ * @returns {XYZ}
+ */
+/** @overload
+ * @param {number[]} a
+ * @param {number[]} b
+ * @param {number} t
+ * @returns {number[]}
+ */
+/** @param {number[]} a
+ * @param {number[]} b
+ * @param {number} t
+ */
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 const pow=(x,n)=>Math.sign(x)*abs(x)**n
+/** @type {(x: number, angle: number, radius: number) => XYZ} */
 const radial=(x,a,r)=>[x,sin(a)*r,cos(a)*r]
 
 // Accumulate indexed strips per finish, keeping the draw count independent
@@ -34,6 +57,7 @@ class Parts {
   // Cross sections: Z, centre height, half width, half depth, X offset.
   // Section shape interpolates between a curved tank and a creased fairing.
   form(c,stations,shape=.78,segments=20,steps=3){
+    /** @type {number[][]} */
     const rings=[]
     for(let i=0;i<stations.length-1;i++){
       for(let j=0;j<steps;j++){
@@ -77,6 +101,7 @@ class Parts {
     this.grid(c,count+1,n,(i,j)=>points[i].clone().addScaledVector(normals[i],r*cos(j*tau/n))
       .addScaledVector(binormals[i],r*sin(j*tau/n)).toArray())
   }
+  /** @this {Parts & {links?: BikeLink[]}} */
   build(group,roughness,metalness,color=white,style=''){
     if(!this.vertices.length)return
     const geometry=new T.BufferGeometry()
@@ -86,7 +111,7 @@ class Parts {
     geometry.computeVertexNormals()
     const options={color,vertexColors:true,side:T.DoubleSide}
     const material=style==='lamp'?new T.MeshBasicMaterial({...options,toneMapped:false}):
-      style==='paint'?new T.MeshPhysicalMaterial({...options,roughness,metalness,clearcoat:1,clearcoatRoughness:.115}):
+      style==='paint'?new T.MeshPhysicalMaterial({...options,roughness,metalness,clearcoat:1,clearcoatRoughness:.09}):
       new T.MeshStandardMaterial({...options,roughness,metalness})
     if(style==='paint')material.userData.paint=true
     if(style==='glass')Object.assign(material,{transparent:true,opacity:.43,depthWrite:false})
@@ -106,7 +131,9 @@ function lettering(g,spec,tailY,tailZ,curve,scoot){
   const ctx=canvas.getContext('2d')
   ctx.fillStyle='#0c1116'
   ctx.fillRect(0,0,512,280)
-  ctx.fillStyle='#efb62e'
+  const enamel=ctx.createLinearGradient(0,10,0,270)
+  enamel.addColorStop(0,'#fff0be');enamel.addColorStop(.3,'#ffd160');enamel.addColorStop(1,'#f3920e')
+  ctx.fillStyle=enamel
   ctx.fillRect(10,10,492,260)
   ctx.textAlign='center'
   ctx.fillStyle='#0c1116'
@@ -114,6 +141,14 @@ function lettering(g,spec,tailY,tailZ,curve,scoot){
   let plate=0
   for(const c of spec.name)plate=(31*plate+c.charCodeAt(0))%10000
   ctx.fillText('SM-'+String(plate).padStart(4,'0'),256,194,454)
+  ctx.fillRect(10,224,492,50)
+  ctx.font='italic bold 30px Arial';ctx.fillStyle='#ffffff'
+  ctx.fillText('SANDALA   MOTORS',256,258,346)
+  for(const x of [39,473]){
+    ctx.fillStyle='#4c4e51';ctx.beginPath();ctx.arc(x,35,10,0,2*PI);ctx.fill()
+    ctx.fillStyle='#ccc';ctx.fillRect(x-6,34,12,3)
+  }
+  ctx.fillStyle='#0c1116'
   ctx.beginPath()
   ctx.moveTo(57,322)
   ctx.lineTo(512,322)
@@ -270,7 +305,8 @@ export function coachwork(spec,paint){
   const led=new Parts(),brake=new Parts(),screen=new Parts()
   const head=-wb+(low?.46:small?.247:.317)
   const nose=-wb+(low?.214:retro?.087:0)
-  const axle=[0,f,-wb],stem=[0,bar-.038,head]
+  const /** @type {XYZ} */ axle=[0,f,-wb],
+        /** @type {XYZ} */ stem=[0,bar-.038,head]
   const thread=(a,b,x)=>alloy.cap(silver,a,b,x,x,6)
   const frame=build==='talon'||build==='rally'?accent:spec.brand==='KTM'?0xff6412:spec.brand==='Ducati'?0xba151c:iron
   const shock=(a,b)=>{
@@ -304,10 +340,12 @@ export function coachwork(spec,paint){
       hose('fork',f+.11,bar-.14)
     }
     lower('axle')
-    const pivot=[s*.132,.437,-.572],rear=[s*(rw+.041),r,0]
+    const /** @type {XYZ} */ pivot=[s*.132,.437,-.572],
+          /** @type {XYZ} */ rear=[s*(rw+.041),r,0]
     cast.rod(slate,rear,pivot,.025,.058,6)
     alloy.rod(iron,add(rear,.025*s,0,0),add(pivot,.05*s,0,0),.009,.031,6)
     if(!retro&&!scoot){
+      /** @type {XYZ} */
       const brace=[s*.127,.478,-.302]
       cast.tube(iron,[rear,brace,pivot],.022,8,11)
       cast.rod(slate,brace,mix(rear,pivot,.62),.017,.011)
@@ -321,10 +359,12 @@ export function coachwork(spec,paint){
     if(retro||scoot)shock(add(rear,s*.018,.007,-.038),[s*.158,seat-.038,-.193])
     if(!scoot){
       cast.tube(frame,[pivot,[.139*s,seat-.144,-.726],[.169*s,seat-.083,-.925],add(stem,.054*s,-.12,0)],retro?.021:.039)
+      /** @type {XYZ} */
       const tailMount=[s*.103,seat+(street?.048:low?-.061:0),-.077]
       cast.rod(frame,pivot,tailMount,.018,.016)
       cast.rod(iron,[s*.13,seat-.044,-.642],tailMount,.019)
       alloy.rod(slate,tailMount,add(tailMount,-s*.117,0,0),.017)
+      /** @type {XYZ} */
       const rearPeg=[s*.206,seat-.209,-.214]
       for(const z of [-.176,-.383])cast.rod(slate,[s*.12,seat-.046,z],rearPeg,.012,.009,6)
       alloy.cap(silver,rearPeg,add(rearPeg,.058*s,0,0),.011)
@@ -337,6 +377,7 @@ export function coachwork(spec,paint){
         thread([s*.158,seat-.198,-.526],[s*.172,seat-.198,-.526],.008)
       }
       if(trail||retro)alloy.tube(retro?slate:silver,[[s*.098,.826,head],[s*.17,.36,-1.08],[s*.15,.222,-.91],[s*.137,.218,-.703],pivot],.017)
+      /** @type {XYZ} */
       const peg=[s*.19,seat+.018-(low?.424:.466),low?-1.017:-.599]
       alloy.rod(slate,pivot,peg,.025)
       mat.cap(leather,peg,add(peg,s*.105,0,0),.016)
@@ -345,7 +386,7 @@ export function coachwork(spec,paint){
   }
   if(!scoot){
     const x=-rw-.014
-    for(const s of sides)cast.rod(bronze,[x,r+s*.105,0],[x,.435+s*.047,-.615],.008)
+    finalDrive(g,wheels[0],x-.01,.105,.615)
     cast.rod(iron,[x,r+.133,.03],[x,.534,-.561],.014)
     if(build==='volt')battery()
     else engine()
@@ -355,6 +396,7 @@ export function coachwork(spec,paint){
     // A sealed battery cradle, finned side covers and a concentric belt drive.
     cast.form(iron,[[-1.11,.529,.091,.068],[-1.045,.51,.164,.242],[-.826,.495,.168,.244],[-.653,.488,.133,.176],[-.562,.472,.008,.021]],.32)
     for(const s of sides){
+      /** @type {XYZ} */
       const hub=[s*.148,.438,-.652]
       cast.cap(slate,add(hub,-s*.084,0,0),hub,.153,.153,32)
       alloy.cap(iron,hub,add(hub,s*.02,0,0),.128,.128,32)
@@ -370,6 +412,7 @@ export function coachwork(spec,paint){
 
   function engine(){
     const h=trail?.482:low?.379:.425
+    /** @type {XYZ} */
     const crank=[0,h,-.776]
     cast.cap(iron,add(crank,-.16,0,0),add(crank,.16,0,0),.167,.174,32)
     for(const s of sides){
@@ -397,6 +440,7 @@ export function coachwork(spec,paint){
     }
     if(low){
       for(const angle of [-1,1]){
+        /** @type {XYZ} */
         const top=[0,.675,-.82+angle*.196]
         const block=(layer,c,a,b,w)=>layer.rod(c,mix(crank,top,a),mix(crank,top,b),w,w,10)
         block(cast,ink,.23,1,.117)
@@ -439,14 +483,22 @@ export function coachwork(spec,paint){
   // Curved headers enter a tapered silencer with inset outlet and steel bands.
   if(!spec.electric)for(const s of classic||tour?sides:[1]){
     const short=street&&!heavy
+    /** @type {XYZ} */
     const tip=[s*(scoot?.191:.228),low?.273:trail?.745:tour?.393:scoot?.388:short?.308:.576,short?-.243:low?.252:.182]
+    /** @type {XYZ} */
     const base=[s*.179,trail?.391:low?.212:scoot?.231:.245,short?-.59:-.422]
     if(!scoot)alloy.tube(slate,[[s*.036,trail?.275:.209,-.755],[s*.144,trail?.292:.213,-.578],base],.037)
     else cast.form(iron,[[-.602,.31,.12,.067],[-.266,.312,.131,.126],[.028,.275,.129,.11],[.09,.26,.077,.01]],.61)
     const at=t=>mix(base,tip,t)
     const radius=low?.051:.071
     alloy.turn(retro?chrome:slate,base,tip,[[0,.033],[.16,radius],[.79,radius],[.948,.85*radius],[.99,.803*radius],[1,.71*radius],[.98,.6*radius],[.84,.58*radius]],24)
-    if(!retro)cast.rod(iron,at(.21),at(.767),radius+.0009,radius+.0009,24)
+    if(!retro){
+      cast.rod(iron,at(.21),at(.767),radius+.0009,radius+.0009,24)
+      for(const [t,c] of [[.827,bronze],[.852,0x585884],[.877,0x43546c],[.902,slate]]){
+        alloy.rod(c,at(t),at(t+.025),radius*(1.02-(t-.79)*.95),radius*(.996-(t-.79)*.95),24)
+      }
+      cast.rod(ink,at(.948),at(.955),.688*radius,.68*radius,24)
+    }
     for(const t of [.21,.74])alloy.rod(chrome,at(t),at(t+.026),radius+.002,radius+.002,24)
     if(!short&&!low&&!scoot){
       const bolt=add(at(.245),0,.051,0)
@@ -505,9 +557,16 @@ export function coachwork(spec,paint){
     if(!street&&!cafe){
       alloy.tube(retro?chrome:slate,[[s*w,tailY-.055,-.199],[s*(w+.039),tailY+.024,-.082],[s*(w+.025),tailY+.059,tailZ-.094],[s*.099,tailY+.028,tailZ-.024]],.01)
     }
+    /** @type {XYZ} */
     const end=[s*.102,tailY-.009,tailZ-.028]
     cast.rod(0x840917,[0,tailY-.016,tailZ+.021],end,.019,.021)
     brake.rod(0xff1a26,[0,tailY-.014,tailZ+.034],add(end,s*.024,.006,.006),.009,.007)
+    for(let j=0;j<7;j++){
+      const t=j/7
+      /** @type {XYZ} */
+      const pos=[s*(.009+.095*t),tailY-.013+.009*t,tailZ+.043-.055*t]
+      brake.rod(0xffbfa0,pos,add(pos,s*.009,.0008,-.0048),.0028,.0025,5)
+    }
     cast.rod(ink,[s*.039,tailY-.049,tailZ-.024],[s*.177,tailY-.056,tailZ+.026],.009)
     led.cap(0xff8a15,[s*.154,tailY-.056,tailZ+.026],[s*.197,tailY-.052,tailZ+.028],.013,.009)
     if(bags){
@@ -577,6 +636,7 @@ export function coachwork(spec,paint){
   }
   if(round){
     const rr=heritage?.081:low?.106:.098
+    /** @type {XYZ} */
     const centre=[0,lampY,lens],at=t=>add(centre,0,0,t)
     for(const s of sides)alloy.rod(slate,[s*.079,lampY,lens+.077],add(stem,s*.09,-.086,-.031),.016)
     cast.turn(iron,at(.165),at(0),[[0,.016],[.24,rr*.74],[.62,rr],[1,rr]],36)
@@ -617,9 +677,11 @@ export function coachwork(spec,paint){
     }
     for(const s of sides){
       const x=w*s
+      /** @type {XYZ[]} */
       const eyebrow=[[x*.124,y+.024,lens-.009],[x*.586,y+.071,lens+.018],[x*.886,y+.101,lens+.112]]
       cast.tube(ink,eyebrow,.023)
       led.tube(0xe3f8ff,eyebrow.map(p=>add(p,s*.005,.008,-.019)),.006)
+      /** @type {XYZ} */
       const a=[s*(faired?.072:.029),y-.01,lens-.013]
       alloy.cap(slate,add(a,0,0,.09),a,.051,.038,20)
       mat.cap(ink,a,add(a,0,0,-.004),.033,.032,24)
@@ -628,12 +690,15 @@ export function coachwork(spec,paint){
   }
 
   // Instruments, rotating throttle sleeves, bar-end weights and hydraulic lines.
+  /** @type {XYZ} */
   const dash=[0,bar+.047,head-.032]
   cast.cap(ink,add(dash,0,-.043,-.022),dash,.092,.094,round?32:8)
   cast.cap(slate,dash,add(dash,0,.005,.003),.084,.084,round?32:8)
   mat.cap(ink,add(dash,0,.005,.003),add(dash,0,.008,.006),.078,.077,round?32:8)
-  led.rod(0xa5d5e3,add(dash,-.051,.015,.008),add(dash,.049,.015,.008),.007)
+  instruments(g,spec,add(dash,0,.013,.009),-1.045)
   for(const s of sides){
+    const control=markLink(alloy,mat,cast,body)
+    /** @type {XYZ} */
     const hand=[s*reach,bar,gripZ],end=x=>add(hand,x*s,0,0)
     alloy.tube(retro?chrome:slate,[stem,add(stem,s*.139,.001,0),add(hand,-.151*s,0,-.04),hand],.015)
     mat.cap(leather,end(-.071),end(.058),.021)
@@ -644,6 +709,7 @@ export function coachwork(spec,paint){
     const mount=add(end(-.094),0,.004,-.021)
     alloy.tube(silver,[mount,add(mount,.026*s,0,-.043),add(hand,.021*s,-.009,-.067),add(hand,.074*s,-.014,-.059)],.006)
     mat.tube(ink,[mount,add(mount,-.093*s,.029,-.063),add(stem,.103*s,.018,.053),add(stem,.096*s,-.194,.041)],.004)
+    /** @type {XYZ} */
     const mirror=[s*(reach+.055),bar+.16,head-.083]
     alloy.tube(retro?chrome:iron,[mount,add(mount,.022*s,.079,-.036),mirror],.009)
     const shape=(x,y,z)=>[[z-.036,y,.012,.006,x],[z-.015,y,.077,.044,x],[z+.004,y,.078,.045,x],[z+.013,y,.073,.041,x]]
@@ -655,6 +721,8 @@ export function coachwork(spec,paint){
       body.form(white,[[gripZ-.152,bar,.034,.008,x],[gripZ-.133,bar,.108,.052,x],[gripZ-.104,bar,.113,.045,x],[gripZ-.087,bar,.092,.011,x]],.65)
       cast.rod(iron,end(.072),add(end(.072),0,0,-.106),.011)
     }
+    control('grip')
+    /** @type {XYZ} */
     const turn=[s*(faired?.245:.176),lampY+.045,lens+.148]
     cast.rod(iron,add(stem,s*.093,-.1,-.071),turn,.009)
     led.cap(0xff9011,turn,add(turn,s*.039,0,-.009),.013,.008)
@@ -673,6 +741,7 @@ export function coachwork(spec,paint){
   }
   for(const s of sides){
     if(build==='expedition'||build==='rally'){
+      /** @type {XYZ} */
       const pod=[s*.249,lampY-.13,lens+.11]
       alloy.rod(iron,[s*.117,lampY-.1,lens+.183],pod,.012)
       mat.cap(ink,pod,add(pod,0,0,-.098),.045,.055)

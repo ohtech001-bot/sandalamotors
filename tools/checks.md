@@ -1,6 +1,12 @@
 # Local checks
 
+Run `npm run test:effects` for the suspension probes, two-bone solver, fabric constraints, weather volume, fracture cells, GPU particle buffers, reflection clipping, trail relief, normal maps and mapped props. After a fresh build, `npm run test:effects:web` renders the four weather presets, checks GPU cleanup, and opens the portable game offline to inspect the mirror pass, shelters and a delivery. Use `node tools/test_shop_windows.mjs` for the separate material check. Run `npm run test:touch` for landscape enforcement, map preservation and multi-touch release. Test native lock support on physical devices separately.
+
+To measure the same ride in rain, run `node tools/test_district_perf.mjs --rain`. WebGL draw submissions during a short sample on a desktop GPU cannot establish sustained frame rates on a phone.
+
 After building, run `npm run test:district` for metric routing, grade and collision checks, terrain and habitat rendering in Vite, and offline Chrome play including mobile map layouts. `npm run bench:district` records main-canvas render submissions during throttle input. Keep other GPU work idle when comparing measurements. `npm run test:offline` shuts down the temporary HTTP server before opening the exploration layers. The geographic source and developer edit checks are in [the rebuild guide](geodata/README.md).
+
+The district suite checks directed route costs, legal same-edge detours, circular islands, traffic and both entry signs. The frontage test samples the inbound riding lane every half metre for obstructions. The approach test covers nine mapped crossings, map scale and guidance in landscape. `npm run typecheck` also covers road materials, entry scenery, lane selection, the bike mesh generators, rider armour, animated drive and trim.
 
 Use a current Node.js 24 release and install the locked dependencies with `npm ci`. The linters are development dependencies and add no code to the game.
 

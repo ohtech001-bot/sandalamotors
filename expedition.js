@@ -72,14 +72,14 @@ export function stepExplore(state,input,spec,dt){
  const vmax=quiet?5:!contact?8:living?13.88:18
  const cmd={...input,boost:false,trick:false,gas:p.v>=vmax?0:input.gas}
  if(p.v>vmax+.8)cmd.brake=Math.max(.44,input.brake||0)
- stepRide(p,cmd,spec,dt,{grade,surface:wet&&surface==='asphalt'?'wet':surface,rain:wet,simulation,airborne:p.airborne})
+ stepRide(p,cmd,spec,dt,{height,grade,surface:wet&&surface==='asphalt'?'wet':surface,rain:wet,simulation,airborne:p.airborne})
  const boundary=!onMap(geo,p.x,p.z,1)
  const solid=habitat.blocked(p.x,p.z,.65)||habitat.sanctuary(p.x,p.z,.95)||obstacle(p.x,p.z)
  if(boundary||solid){
    Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0})
    return boundary?'boundary':quiet?'quiet':'blocked'
  }
- const y=height(p.x,p.z),front=height(p.x-Math.sin(p.a)*spec.wheelbase,p.z-Math.cos(p.a)*spec.wheelbase)
+ const y=p.rearRay.ground,front=p.frontRay.ground
  followGround(p,height(x,z),y,(front-y)/spec.wheelbase,dt)
  return null
 }

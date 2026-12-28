@@ -19,6 +19,18 @@ body.riding.exploring.survey #osm{top:auto;bottom:3%;left:3%;right:auto}
 .exploring #skytime:before{content:'';width:11px;height:11px;border:2px solid #ffb051;border-radius:100%;background:conic-gradient(#ffb051 30%,transparent 30%)}
 .exploring #safeRoad{left:calc(max(4%,env(safe-area-inset-left)) + 98px);padding:0 9px}
 #safeRoad svg{width:18px;height:18px;color:#ffbd74}
+#radarZoom,#maneuver{display:none}
+.exploring #radarZoom{
+ position:absolute;display:flex;right:calc(3% + 146px);top:calc(4% + 141px);min-height:39px;min-width:39px;
+ padding:0 4px;color:white;background:#091b29ec;border:1.5px solid #abc1ce;border-radius:50%;font:700 14px Arial
+}
+.exploring #maneuver:not([hidden]){
+ position:absolute;display:flex;align-items:center;gap:12px;top:max(4%,env(safe-area-inset-top));left:50%;
+ transform:translateX(-50%);font-size:16px;font-weight:800;color:#fff7e7;background:#071623ee;
+ border:1px solid #ffffff40;border-radius:11px;padding:4px 14px;box-shadow:0 4px 16px #06121e44
+}
+#maneuver b{font:700 29px/1.2 Arial;color:#ffd155}
+.exploring #maneuver.warning:not([hidden]){background:#852f1d}
 dialog[data-panel=district]{
  background:#091420;border:0;padding:0;color:#edf7ff;border-radius:0;inset:0;margin:0;width:100%;max-width:none;height:100dvh;max-height:none;overflow:hidden;
  --hd:max(60px,calc(env(safe-area-inset-top) + 47px))
@@ -49,6 +61,22 @@ html[lang=en] .atlas aside{direction:ltr}
 .atlas-list bdi{margin-inline-start:auto;direction:ltr;color:#a4b7c7;font-size:12px}
 .atlas-list button span{background:#7cdbe7;border-radius:100%;color:#071624;width:23px;line-height:23px;text-align:center;font:700 12px/23px Arial;margin-inline-end:4px}
 .atlas-list button.gamepoint span{background:#ff9146}
+.atlas-list button.shop-pin span{background:#84e3b1}
+.atlas-list button.local-pin span{background:#ffda81}
+.atlas-list button.entry-pin span{background:#d8b6ff}
+dialog[data-panel=district] .atlas .atlas-arrival{
+ position:absolute;left:50%;transform:translateX(-50%);top:14px;width:max-content;max-width:calc(100% - 124px);
+ direction:rtl;color:#ffda92;background:#101e28f7;border:1px solid #d39850;white-space:nowrap;
+ padding-inline:18px;font-weight:900;box-shadow:0 4px 15px #0004
+}
+.atlas .atlas-filter button{padding-inline:2px}
+@media(max-width:660px){
+ .atlas-coords{display:none}
+ dialog[data-panel=district] .atlas .atlas-arrival{padding-inline:5px;font-size:11px}
+}
+.atlas .atlas-filter button[aria-pressed=true]{border-color:#f6b36f;color:#ffdb98;background:#352925}
+.survey #pickup:not([hidden]){display:flex;position:fixed;z-index:5;bottom:max(4%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);min-height:42px;padding:8px 26px;font-weight:900}
+@media(max-width:700px){.survey #pickup:not([hidden]){left:39%;padding-inline:13px}.survey #overlook{top:3%;padding:6px 12px}.survey #overlook b{font-size:16px}}
 .atlas-list button.current{border-color:#ff913e;background:#332825}
 .atlas-legend{font-size:12px;line-height:1.5;color:#c2cfdb}
 .atlas-legend a{color:#9adfed;white-space:nowrap;display:inline-block}
@@ -71,7 +99,11 @@ html[lang=en] .atlas aside{direction:ltr}
  #home .launch .play{min-height:32px}
 }
 @media(pointer:coarse),(max-width:900px){
+ body.exploring:has(#maneuver:not([hidden]))>output{top:calc(4% + 83px);font-size:12px;padding:4px 10px}
  .exploring #skytime,.exploring #safeRoad{top:calc(4% + 44px)}
+ .exploring #radarZoom{min-height:34px;min-width:34px;font-size:12px;right:calc(var(--side-r,3%) + min(21vw,22dvh,94px));top:calc(3.2dvh + min(21vw,22dvh,94px))}
+ .exploring #maneuver:not([hidden]){top:calc(4% + 44px);font-size:13px;gap:7px;padding:3px 10px}
+ #maneuver b{font-size:23px}
 }
 @media(max-aspect-ratio:1/1){
  .survey #skip{bottom:max(9%,env(safe-area-inset-bottom))}

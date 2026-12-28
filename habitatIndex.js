@@ -88,7 +88,21 @@ export function neighborhood(data){
    if(points.length<3)return
    const box=bounds(points),[x,z]=center(points)
    if(!legal([x,z]))return
-   const h={...b,points,x,z,box}
+   const h={...b,points,x,z,box,fieldRoof:null}
+   // ML footprints don't describe use or storeys. In open farm parcels,
+   // broad rectangular roofs read as tunnels or sheds. This is a rendering
+   // estimate only. Preserve the source tags, footprint and collisions.
+   if(data.village&&b.id.startsWith('m')&&b.kind==='yes'&&!b.levels&&
+      !contains(data.village.ring,x,z)&&parcel(x,z)?.kind==='farmland'){
+     let area=0,perimeter=0
+     for(let i=0;i<points.length;i++){
+       const [a,c]=points[i],[u,v]=points[(i+1)%points.length]
+       area+=a*v-u*c;perimeter+=Math.hypot(u-a,v-c)
+     }
+     area=Math.abs(area)*.5
+     if(area>340&&16*area>perimeter**2*.61)h.fieldRoof='greenhouse'
+     else if(area<115||area>280||clearance(x,z)>48)h.fieldRoof='shed'
+   }
    buildings.push(h)
    houses.add(box,h,12)
    return h

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {streets,height} from './data'
+import {roadWake} from './roadWake.js'
 const {sin,cos,PI}=Math
 const dark=0x191e29,red=0xd01619,white=0xeff5fa
 export function vehicle(paint,ambulance=false){
@@ -82,13 +83,9 @@ export function effects(scene){
    return {car,route,length,offset:(i+1)*119}
  })
  scene.add(glow,rescue)
- const particles=Array.from({length:36},()=>{
-   const m=flare(0xdab580,false)
-   m.visible=false;scene.add(m);return {m,life:0}
- })
- let cursor=0
- return function update(p,time,dt,b){
-   const {x,z,a,v,fall}=p,y=height(x,z)
+ const wake=roadWake(scene)
+ return function update(p,time,dt,b,save){
+   const {x,z,a,fall}=p
    const impact=[]
    for(const {car,route,length,offset} of traffic){
      const t=((time*7+offset)/length)%2,s=t<1?1:-1,k=t<1?t:2-t
@@ -114,17 +111,6 @@ export function effects(scene){
    b.g.localToWorld(glow.position.set(0,.97,.29))
    glow.scale.setScalar(p.brake?1.14:.63);glow.material.opacity=p.brake?.94:.56;glow.visible=!fall&&!p.entry
    b.tail.material.color.setScalar(p.brake?2.8:1)
-   if(!p.airborne&&(p.dirt||p.brake||p.boost)&&Math.abs(v)>5){
-     const {m}=particles[cursor]
-     particles[cursor].life=.64;cursor=(cursor+1)%particles.length
-     m.position.set(x+sin(a)*.26+Math.random()*.21,y+.2,z+cos(a)*.26)
-     m.material.color.set(p.dirt?0xe3b281:p.boost?0x74cfff:0xbabcc2)
-     m.visible=true
-   }
-   for(const part of particles)if(part.life>0){
-     const {m}=part;part.life=Math.max(0,part.life-dt)
-     m.scale.setScalar(.35+(1-part.life)*1.25);m.position.y+=dt*.9
-     m.material.opacity=part.life*.67;m.visible=part.life>0
-   }
+   wake.update(p,b.g.position.y-(fall?.21:0),time,save,!!(p.entry||p.tour))
  }
 }

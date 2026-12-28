@@ -94,9 +94,10 @@ for(const [id,b] of [...new Set([...bikes,...fictional])].entries()){
   assert.ok(stock.mass > 0 && upgraded.mass === stock.mass)
   assert.equal(upgraded.electric,!!b.electric)
 }
-// Skip the license plate drawing in Node. Wheel geometry and materials are real.
+// Shim the 2D plate, chain and dash artwork. Wheel geometry and materials are real.
 globalThis.document = {createElement:()=>({getContext:()=>({
-  fillRect(){}, fillText(){}, beginPath(){}, moveTo(){}, lineTo(){}, fill(){}
+  fillRect(){}, fillText(){}, beginPath(){}, moveTo(){}, lineTo(){}, fill(){},
+  roundRect(){},stroke(){},arc(){},createLinearGradient(){return {addColorStop(){}}}
 })})}
 for(const type of ['كروزر','كلاسيكية','شوارع']){
   const id = bikes.findIndex(b=>b.type===type)

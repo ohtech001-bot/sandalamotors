@@ -248,7 +248,13 @@ function pursuit(run,dt){
 function onCourse(run,p,dt,input,simulation){
  const {track}=run
  const base=track.at(p.s,p.offset),ahead=track.at(p.s+1,p.offset)
- const opts={surface:run.surface,grade:ahead.y-base.y,airborne:p.airborne,simulation,allowReverse:false,rain:run.config.weather==='rain'}
+ // Ramps are defined in distance along the course, unlike the underlying
+ // landscape. Only courses with jumps need a projection for the wheel rays.
+ const height=track.jumps?.length?(x,z)=>{
+   const hit=track.project(x,z,p.s)
+   return track.at(hit.s,hit.offset).y
+ }:track.terrain||(()=>base.y)
+ const opts={height,surface:run.surface,grade:ahead.y-base.y,airborne:p.airborne,simulation,allowReverse:false,rain:run.config.weather==='rain'}
  const friends=run.config.mode==='friends'
  if(p.grid&&!friends)input=run.config.mode==='chase'?patrol(run,p,opts):computer(run,p,profiles[p.grid-1],opts)
  else if(run.config.assist&&p.v>=0){

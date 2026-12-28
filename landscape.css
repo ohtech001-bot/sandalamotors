@@ -1,0 +1,12 @@
+#rotatePhone{
+ inset:0;box-sizing:border-box;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;
+ border:0;border-radius:0;margin:0;padding:18px 26px max(6dvh,env(safe-area-inset-bottom));
+ text-align:center;background:linear-gradient(#0310200d,#07111f44 31%,#07111ff5 69%,#07111f),url('./assets/sandala-sunset.png') 23% center/cover;color:white
+}
+#rotatePhone[open]{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#rotatePhone::backdrop{background:#07111f;backdrop-filter:none}
+#rotatePhone svg{width:min(32vw,14dvh);margin:2dvh auto;filter:drop-shadow(0 0 12px #ff871d45)}
+#turnTitle{margin:0;outline:none;font-size:clamp(21px,7.6vw,37px);line-height:1.5;font-weight:900}
+#turnDetail{margin:1dvh 0 2.7dvh;max-width:16em;color:#c8d2dd;line-height:1.55;font-size:clamp(15px,4.6vw,21px)}
+#turnFull{font-weight:900;width:min(92%,320px);padding:10px 17px;border:1px solid #ffbe7a;border-radius:10px;color:#221306;background:linear-gradient(110deg,#ff6d0a,#ff9e30)}
+#turnFull[hidden]{display:none}

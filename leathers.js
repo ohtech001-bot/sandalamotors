@@ -1,13 +1,14 @@
 import * as T from 'three'
 
-// Fit the full-size rider with a single 512² colour map shared between
+// Fit the full-size rider with a single colour map shared between
 // textile and lacquer passes. The compact opponent rig has no such map.
 const tau=Math.PI*2
+const height=1024
 const ink='#111622',white='#f3f5fb'
 const tint=color=>'#'+new T.Color(color).getHexString()
 function livery(paint,shell,coat){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=512
+ canvas.width=512;canvas.height=height
  const ctx=canvas.getContext('2d')
  const accent=tint(paint)
  function path(color,points,width=0){
@@ -77,7 +78,44 @@ function livery(paint,shell,coat){
    for(let i=0;i<5;i++)path('#cfdae8',[[127+10*i,396],[131+10*i,408+2*i]],4)
    path('#10151b',[[44,473],[256,488],[256,512],[44,512]])
  })
- type('SM',256,427,20,44,white)
+ type('SM',256,426,22,46,white)
+ type('MOTORSPORT',256,437,7,54,white)
+ // Mirror the outside patch onto each sleeve without mirroring the lettering.
+ for(const left of [false,true])for(const arm of [false,true]){
+   ctx.save()
+   ctx.translate(arm?256:0,left?768:512)
+   ctx.beginPath();ctx.rect(0,0,256,256);ctx.clip()
+   rect(coat,0,0,256,256)
+   path(ink,[[0,0],[256,0],[256,92],[172,67],[81,98],[0,77]])
+   path(ink,[[0,256],[256,256],[256,147],[152,167],[43,130],[0,146]])
+   path(accent,[[0,42],[76,72],[235,57],[219,92],[95,88],[0,130]])
+   path(white,[[0,50],[55,75],[131,77],[58,89],[0,117]])
+   path('#252d3a',[[0,178],[91,144],[242,178],[217,197],[138,172],[0,211]])
+   path(accent,[[88,150],[184,146],[256,119],[256,163],[186,169]])
+   path(white,[[0,167],[64,147],[109,157],[74,154]])
+   const seam=[[0,151],[60,134],[152,155],[225,136],[256,137]]
+   path(ink,seam,3);ctx.setLineDash([2,2]);path('#dadee9',seam,.8);ctx.setLineDash([])
+   const print=(word,x,y,size,width)=>{
+     ctx.save();ctx.translate(x,y)
+     if(left)ctx.rotate(Math.PI)
+     type(word,0,size*.31,size,width,white);ctx.restore()
+   }
+   if(arm){
+     path(ink,[[20,67],[61,79],[167,106],[157,147],[71,135],[10,111]])
+     print('SM',122,122,24,58)
+     print('RACING',121,left?107:137,8,38)
+   }else{
+     path(ink,[[17,118],[75,99],[201,104],[184,148],[65,131]])
+     print('SANDALA',129,123,18,98)
+   }
+   const band=arm?184:193
+   rect(ink,band,0,80,256)
+   rect(white,band+8,0,3,256)
+   rect(accent,band+11,0,12,256)
+   for(let i=0;i<6;i++)rect('#364150',band+31+i*5,0,2,256)
+   for(let j=0;j<52;j++)for(let i=0;i<50;i++)rect('#05090e48',i*5+j%2*2,j*5,1,1.4)
+   ctx.restore()
+ }
  // White swatch for every untextured vertex in these batches.
  rect('#fff',0,0,24,24)
  const tex=new T.CanvasTexture(canvas)
@@ -87,7 +125,10 @@ function livery(paint,shell,coat){
 }
 function bind(surface,texture){
  const uv=surface.uv=new Float32Array(surface.xyz.length/3*2)
- for(let i=0;i<uv.length;i+=2){uv[i]=12/512;uv[i+1]=500/512}
+ for(let i=0;i<uv.length;i+=2){uv[i]=12/512;uv[i+1]=1-12/height}
+ for(const [index,x,y] of surface.patches||[]){
+   uv[2*index]=x/512;uv[2*index+1]=1-y/height
+ }
  surface.atlas=texture
 }
 
@@ -114,7 +155,7 @@ export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z){
  for(let i=0;i<jacket.length;i++)for(let j=0;j<=n;j++){
    const k=first+i*(n+1)+j
    m.uv[2*k]=1-j/n
-   m.uv[2*k+1]=1-(312-(jacket[i][0]+.05)*264)/512
+   m.uv[2*k+1]=1-(312-(jacket[i][0]+.05)*264)/height
  }
  const base=p.xyz.length/3
  p.grid(0xffffff,levels.length,n+1,(i,j)=>{
@@ -125,17 +166,30 @@ export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z){
  for(let i=0;i<levels.length;i++)for(let j=0;j<=n;j++){
    const k=base+i*(n+1)+j
    p.uv[2*k]=1-j/n
-   p.uv[2*k+1]=(5+(levels[i][0]+.144)*557)/512
+   p.uv[2*k+1]=1-(507-(levels[i][0]+.144)*557)/height
  }
 }
 
 // A stitched, tapered piece over the axis of a limb. Local forward is kept
 // towards the back of the bike as the leg bends around the fuel tank.
-export function sleeve(m,a,b,rows,n=14){
+export function sleeve(m,a,b,rows,n=14,panel=''){
  const dir=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
  const side=new T.Vector3(0,0,1).cross(dir).normalize()
  const out=dir.clone().cross(side)
  const levels=rows.map(([t])=>a.map((v,k)=>v+(b[k]-v)*t))
+ if(panel){
+   const hand=Math.sign(a[0]),center=Math.atan2(side.x*hand,out.x*hand)
+   const lo=rows[0][0],hi=rows.at(-1)[0],origin=panel==='arm'?256:0
+   m.patches??=[]
+   m.grid(0xffffff,rows.length,n+1,(i,j)=>{
+     const [t,w,d]=rows[i],u=(t-lo)/(hi-lo),v=j/n
+     const theta=center+(v-.5)*tau
+     const x=w*Math.sin(theta),z=d*Math.cos(theta)
+     m.patches.push([m.xyz.length/3,origin+2+u*252,(hand>0?514:770)+252*(1-v)])
+     return levels[i].map((value,k)=>value+x*side.getComponent(k)+z*out.getComponent(k))
+   },false,false)
+   return
+ }
  for(let i=1;i<rows.length;i++){
    m.grid(rows[i][3],2,n,(k,j)=>{
      const q=i-1+k,[,w,d]=rows[q],s=tau*j/n

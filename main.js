@@ -31,6 +31,9 @@ import {navigation} from './navigation'
 import {loadGeo} from './geo.js'
 import {createExplorer} from './explorer.js'
 import './ridePads.css'
+import {landscapeMode} from './landscape.js'
+import transit from './assets/geodata/stops.json'
+import commerce from './assets/geodata/commerce.json'
 const routeTo=navigation(streets,trail)
 const $=s=>document.querySelector(s),dialog=$('dialog'),body=$('article'),icons={Trophy,Rotate3d,Plus,Minus,Scan,ChevronDown,Pipette,Banknote,ArrowRight,Footprints,Camera,Motorbike,ChevronLeft,ChevronRight,Volume2,MapPin,Warehouse,ShoppingBag,Play,ChevronsLeft,Gamepad2,Maximize,Settings,Map,X,Zap}
 createIcons({icons:{...icons,VolumeX,RotateCcw},nameAttr:'data-i'})
@@ -261,7 +264,9 @@ function action(value){
  if(district){
    if(act==='skip'){district.back();return}
    if(act==='map'){district.map();return}
+   if(act==='zoomradar'){$('#radarZoom').textContent=district.zoomRadar();return}
    if(act==='interact'){district.interact();return}
+   if(act==='pickup'){district.pickup();return}
    if(act==='recover'){district.reset();return}
    if(['home','dealer','shop'].includes(act)){
      district.dispose();district=null;active=false
@@ -281,11 +286,12 @@ function action(value){
  if(act==='scene'&&p.tour){p.viewpoint=i;p.tour=.01;p.fixed=i!==0;tourButtons()}
  if(act==='month'&&p.tour){save.season=i?'late':'spring';p.fixed=true;sync();tourButtons()}
  if(act==='skip'&&p.tour){p.tour=0;$('#skip').hidden=$('#tour').hidden=true;document.body.classList.remove('crossing')}
- if(act==='full'){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('ملء الشاشة غير متاح'));return}
+ if(act==='full'){landscape.fullscreen().catch(()=>toast('ملء الشاشة غير متاح'));return}
  if(act==='play')play()
  if(act==='close')close()
  if(act==='home'){active=false;p.race=p.goal=p.route=null;clearKeys();document.body.classList.remove('riding');close();sync()}
  if(act==='help')panel('help','طريقة اللعب',`<p>في «استكشف صندلة» افتح الخريطة بزر M أو الساعة لاختيار الفصل والطقس. اضغط على طريق أو اختر محطة، ثم اختر «ارسم المسار» أو «انتقال» أو «مشاهدة». اسحب لتدوير المنظر. اضغط R للعودة إلى طريق آمن.</p>
+ <p>اضغط «جولة من طريق 60» لتبدأ من المدخل الشمالي الغربي واتبع المسار الذهبي نحو وسط القرية. اضغط 1× لتغيير مقياس الخريطة المصغّرة. يعرض تبويب «المداخل» الطرق المعبّدة والمسارات الزراعية.</p>
  <p>قد بهدوء في القرية. السباقات والاستعراضات محصورة بالحلبات والمغامرة الكلاسيكية. مواقع الأنشطة خيالية ومخصصة للعب.</p>
  <p>استخدم الأسهم أو WASD للقيادة والفرملة والرجوع. على الهاتف استخدم أزرار اللمس.</p>
  <p>غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.</p>
@@ -293,8 +299,9 @@ function action(value){
  <p>كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.</p>
  <p>افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.</p>`+btn('close','فهمت','primary'))
  if(act==='credits')panel('credits','مصادر صندلة',`<p>الشوارع من <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>. مخططات المباني من <a href="https://github.com/microsoft/GlobalMLBuildingFootprints" target="_blank" rel="noopener">Microsoft Global ML Building Footprints</a>.</p>
- <p>خريطة الاستكشاف تعرض مواقع عامة موثّقة. الواجهات والارتفاعات غير الموثقة والفصول ونقاط الأنشطة تقريبية. الملاحة مخصصة للعبة فقط.</p>
+ <p>خريطة الاستكشاف تعرض مواقع عامة موثّقة. المحلات وأنشطة التوصيل خيالية. المواقف من OpenStreetMap وموقع المشتل التقريبي من Overture Places · Meta · CDLA-Permissive-2.0. الأشكال والمداخل تقديرية والملاحة مخصصة للعبة فقط.</p>
  ${btn('districtdata','تنزيل طبقات الاستكشاف · ODbL')}
+ <p>خامات الأسفلت والتراب والبلاط من <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven · CC0</a>. استخدمنا منظر المدخل في خرائط Google مرجعًا بصريًا. اللوحات والمباني والنخيل تصاميم تقريبية.</p>
  <details><summary>ترخيص مخططات المباني</summary><pre dir="ltr" style="white-space:pre-wrap">${buildingLicense}</pre></details>
  ${btn('geo','تنزيل بيانات الشوارع · ODbL')}
  <p>تعتمد ألوان الحقول على قياسات الغطاء النباتي في ١٥ مارس و٢٤ مايو ٢٠٢٥. استُلهم شكل المسجد من <a href="https://www.palestineremembered.com/GeoPoints/Sandala_1548/Picture_117350.html" target="_blank" rel="noopener">صورة لصندلة</a>.</p>
@@ -307,9 +314,9 @@ function action(value){
    a.download='sandala-streets.json';a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  }
- if(act==='districtdata')loadGeo().then(({origin,roads,landuse,landmarks,buildings})=>{
+ if(act==='districtdata')loadGeo().then(({origin,roads,landuse,landmarks,buildings,village})=>{
    const a=document.createElement('a')
-   const data={credit:'© OpenStreetMap contributors · https://www.openstreetmap.org/copyright',license:'https://opendatacommons.org/licenses/odbl/1-0/',other:'Microsoft Global ML Building Footprints CDLA-Permissive-2.0',buildingLicense,origin,roads,landuse,landmarks,buildings}
+   const data={credit:'© OpenStreetMap contributors · https://www.openstreetmap.org/copyright',license:'https://opendatacommons.org/licenses/odbl/1-0/',other:'Microsoft Global ML Building Footprints CDLA-Permissive-2.0',buildingLicense,origin,roads,landuse,landmarks,buildings,transit,commerce,village}
    a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
    a.download='sandala-district.json';a.click()
    setTimeout(()=>URL.revokeObjectURL(a.href),3000)
@@ -371,6 +378,7 @@ function racePose(){
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)action(a.dataset.a)})
 window.onkeydown=e=>{
+ if(landscape.blocked)return
  if(page==='shop'&&e.code==='Escape'){e.preventDefault();close();return}
  if(dialog.open)return
  if(events.active){events.key(e,keys);return}
@@ -417,15 +425,16 @@ window.onkeydown=e=>{
 window.onkeyup=e=>keys[e.code]=false
 function suspend(){
  clearKeys();sound.mute(true)
+ if(landscape.blocked)return
  if(events.active)events.pause()
  else if(active&&!dialog.open&&!visits.mode&&!p.entry&&!p.tour&&!district?.viewing)settings()
 }
 window.onblur=suspend
-window.onfocus=()=>sound.mute(false)
-document.addEventListener('visibilitychange',()=>{if(document.hidden){suspend();sync()}else sound.mute(false)})
+window.onfocus=()=>sound.mute(landscape.blocked)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){suspend();sync()}else sound.mute(landscape.blocked)})
 window.addEventListener('sandala-context',e=>{
  if(e.detail)suspend()
- else sound.mute(false)
+ else sound.mute(landscape.blocked)
  toast(e.detail?'توقّف العرض مؤقتًا':'عاد العرض، يمكنك المتابعة')
 })
 let streetMap
@@ -534,7 +543,7 @@ function update(dt,input,spec){
  const dx=Math.sin(a),dz=Math.cos(a)
  const grade=(height(x-dx,z-dz)-height(x+dx,z+dz))*.5
  p.voice=bikes[save.id].pitch;p.electric=spec.electric
- stepRide(p,input,spec,dt,{grade,surface:off||p.unpaved?'dirt':'asphalt',simulation:save.simulation,airborne:p.airborne})
+ stepRide(p,input,spec,dt,{height,grade,surface:off||p.unpaved?'dirt':'asphalt',simulation:save.simulation,airborne:p.airborne})
  if(rough&&!p.airborne&&p.v>12)p.v=Math.max(12,p.v-dt*25)
  stunt=p.stuntTime
  if(stunt>=4)return crash()
@@ -604,8 +613,13 @@ function villageStep(dt){
    nextHud=gameTime+.03;lastGoal=p.goal
  }
 }
+const landscape=landscapeMode(blocked=>{
+ events.releaseInput()
+ sound.mute(blocked||document.hidden)
+})
 function frame(t){
  let dt=Math.min(.12,(t-last)/1000);last=t
+ if(landscape.blocked){requestAnimationFrame(frame);return}
  const paused=dialog.open||document.hidden
  if(events.active){
    if(!paused)events.frame(dt,keys)

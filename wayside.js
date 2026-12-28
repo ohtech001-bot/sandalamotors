@@ -1,20 +1,18 @@
 import * as T from 'three'
 import {vehicle} from './effects.js'
-import {gap,yaw,onLine,lengthOf,onMap,inside} from './wayfinding.js'
+import {gap,yaw,onMap,inside} from './wayfinding.js'
+import {trafficLanes,seedTraffic,advanceTraffic} from './traffic.js'
 
 // A small fictional fleet. Each vehicle follows its mapped lane, slows
 // before junctions and yields to riders already in front of it.
 export function createWayside(scene,geo,net,habitat,height){
  const root=new T.Group()
  scene.add(root)
- const paths=geo.roads.filter(s=>s.width>=6&&s.surface==='asphalt'&&lengthOf(s.points)>104)
- const fleet=paths.filter((_,i)=>i%Math.max(1,Math.ceil(paths.length/15))===0)
-   .map((road,i)=>{
-     const body=vehicle([0x4f6b7c,0x943626,0xd9d1c6,0x1a303b,0xadaeba][i%5])
-     body.visible=false;root.add(body)
-     const length=lengthOf(road.points)
-     return {body,road,length,d:(.13+i*.389%1)*length,speed:4}
-   })
+ const fleet=seedTraffic(geo,trafficLanes(geo,net,habitat),net)
+ for(const car of fleet){
+   car.body=vehicle([0x4f6b7c,0x943626,0xd9d1c6,0x1a303b,0xadaeba][car.id%5])
+   car.body.visible=false;root.add(car.body)
+ }
  // Only use marked parking areas. Keep stalls outside the driveable
  // corridor and never infer an owner from a nearby house.
  const stalls=[]
@@ -43,8 +41,13 @@ export function createWayside(scene,geo,net,habitat,height){
  feather.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(18*7),3))
  const flock=new T.Mesh(feather,new T.MeshBasicMaterial({color:0x323540,side:T.DoubleSide}))
  flock.frustumCulled=false;root.add(flock)
- const mark=new T.InstancedMesh(new T.PlaneGeometry(.135,.49).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
-   color:0x21170e,opacity:.36,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),150)
+ // A feathered tyre profile with two channels across the contact patch.
+ const rubber=[0,38,136,218,247,122,218,255,255,218,122,247,218,136,38,0]
+ const tread=new T.DataTexture(new Uint8Array(rubber.flatMap(a=>[255,255,255,a])),rubber.length,1)
+ tread.magFilter=tread.minFilter=T.LinearFilter;tread.needsUpdate=true
+ const mark=new T.InstancedMesh(new T.PlaneGeometry(.159,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
+   color:0x34281e,map:tread,opacity:.28,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}),150)
+ mark.instanceMatrix.setUsage(T.DynamicDrawUsage)
  mark.frustumCulled=false;mark.count=0;root.add(mark)
  const temp=new T.Object3D()
  const c=document.createElement('canvas');c.width=c.height=64
@@ -55,14 +58,11 @@ export function createWayside(scene,geo,net,habitat,height){
  const shadow=new T.Mesh(new T.PlaneGeometry(1.85,3.54).rotateX(-Math.PI/2),
    new T.MeshBasicMaterial({map,color:0x030610,depthWrite:false,transparent:true,opacity:.83}))
  root.add(shadow)
- const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({map,size:.88,color:0xd5ae73,transparent:true,opacity:.24,depthWrite:false}))
- dust.frustumCulled=false
- const position=new T.Float32BufferAttribute(new Float32Array(24*3),3)
- dust.geometry.setAttribute('position',position)
- root.add(dust)
- const life=new Float32Array(24)
- let wheel=0,particle=0,dist=0,lastX=0,lastZ=0
- function update(p,dt,time,options){
+ let wheel=0,marking=false,lastX=0,lastY=0,lastZ=0
+ let bikeX=Infinity,bikeZ=Infinity
+ function update(p,dt,time,options,viewing=false){
+   root.visible=!viewing
+   if(viewing){marking=false;return}
    const q=options.graphics
    const {x,z,a}=p,s=Math.sin(a),u=Math.cos(a)
    const y=height(x,z)
@@ -71,28 +71,24 @@ export function createWayside(scene,geo,net,habitat,height){
    shadow.rotation.set(p.pitch,a,Math.atan(across),'YXZ')
    shadow.visible=p.airHeight<.35
    for(const {body} of stalls)body.visible=gap(p,body.position)<175
-   for(let i=0;i<fleet.length;i++){
-     const car=fleet[i],{body,road,length}=car
-     if(q===0&&i%2){body.visible=false;continue}
-     const point=onLine(road.points,car.d%length)
-     if(!onMap(geo,point.x,point.z,5)){car.d+=dt*6;body.visible=false;continue}
-     const ahead=onLine(road.points,Math.min(car.d%length+3,length))
-     const turn=yaw(ahead.x-point.x,ahead.z-point.z)
-     const pos={x:point.x+Math.cos(turn)*1.46,z:point.z-Math.sin(turn)*1.46}
-     const range=gap(pos,p)
-     const front=(pos.x-x)*Math.sin(turn)+(pos.z-z)*Math.cos(turn)
-     const lateral=Math.abs((pos.x-x)*Math.cos(turn)-(pos.z-z)*Math.sin(turn))
-     const yieldToBike=front>0&&front<10&&lateral<2.3
-     const waiting=fleet.some((other,j)=>j<i&&other.body.visible&&gap(other.body.position,pos)<6)
-     const nearEnd=Math.min(length-car.d%length,car.d%length)
-     const limit=yieldToBike||waiting?0:nearEnd<12||net.contact(pos.x,pos.z)?.edge.a.links.length>2?3:6.7
-     car.speed+=Math.max(-dt*8,Math.min(2*dt,limit-car.speed))
-     car.d+=car.speed*dt
-     body.visible=range<(q===0?108:205)&&nearEnd>6&&!habitat.blocked(pos.x,pos.z,1)&&!habitat.sanctuary(pos.x,pos.z,4)
+   const relocated=Math.hypot(x-bikeX,z-bikeZ)>8
+   bikeX=x;bikeZ=z
+   advanceTraffic(fleet,p,dt)
+   for(const car of fleet){
+     const {body,x:X,z:Z,a}=car
+     const range=gap(p,car),limit=q===0?108:205
+     // Do not materialise underneath a rider who jumped via the map.
+     if((!body.visible||relocated)&&range<4)car.hidden=true
+     if(range>limit)car.hidden=false
+     body.visible=!car.hidden&&!(q===0&&car.id>1&&car.id%2)&&range<limit+(body.visible?12:0)
      if(body.visible){
-       body.position.set(pos.x,height(pos.x,pos.z)+.038,pos.z)
-       body.rotation.set(Math.atan((height(ahead.x,ahead.z)-height(pos.x,pos.z))/3),turn,0,'YXZ')
+       const angle=car.facing??a,delta=a-angle
+       const turn=car.facing=angle+Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-dt*16))
+       const dx=Math.sin(turn)*1.5,dz=Math.cos(turn)*1.5
+       body.position.set(X,height(X,Z)+.038,Z)
+       body.rotation.set(Math.atan((height(X-dx,Z-dz)-height(X+dx,Z+dz))/3),turn,0,'YXZ')
      }
+     else car.facing=a
    }
    const attr=feather.attributes.position
    for(let i=0;i<7;i++){
@@ -103,26 +99,23 @@ export function createWayside(scene,geo,net,habitat,height){
    attr.needsUpdate=true;flock.visible=options.hour>5&&options.hour<19
    flock.position.set(x+70*Math.cos(time*.094),y+30,z+70*Math.sin(time*.094))
    flock.rotation.y=-time*.094+Math.PI
-   const delta=Math.hypot(lastX-x,lastZ-z)
-   if(delta>10){mark.count=0;wheel=0;life.fill(0)}
-   lastX=x;lastZ=z
-   const tracks=p.dirt||p.slip>.15
-   if(tracks&&p.distance-dist>.36&&Math.abs(p.v)>2&&!p.airborne){
-     dist=p.distance
-     temp.position.set(x,y+.026,z);temp.rotation.set(p.pitch,a,Math.atan(across),'YXZ');temp.updateMatrix()
-     mark.setMatrixAt(wheel,temp.matrix);wheel=(wheel+1)%150;mark.count=Math.min(150,mark.count+1);mark.instanceMatrix.needsUpdate=true
-     if(p.dirt&&options.weather!=='rain'){
-       life[particle]=.68
-       position.setXYZ(particle,x+.28*s,y+.15,z+.28*u)
-       particle=(particle+1)%24
-     }
+   // Bridge consecutive contacts at their actual length. Do not connect
+   // the two ends of a jump or a move between map points.
+   const dx=x-lastX,dy=y-lastY,dz=z-lastZ,span=Math.hypot(dx,dz)
+   if(span>7){mark.count=0;wheel=0;marking=false}
+   const active=(p.dirt||p.slip>.15)&&Math.abs(p.v)>2&&!p.airborne
+   if(active&&marking){
+     if(span<.34)return
+     temp.position.set(x-dx*.5,y-dy*.5+.026,z-dz*.5)
+     temp.rotation.set(Math.atan2(dy,span),yaw(dx,dz),Math.atan(across),'YXZ')
+     temp.scale.z=Math.hypot(span,dy)+.002
+     temp.updateMatrix();mark.setMatrixAt(wheel,temp.matrix)
+     wheel=(wheel+1)%mark.instanceMatrix.count
+     mark.count=Math.min(mark.instanceMatrix.count,mark.count+1)
+     mark.instanceMatrix.needsUpdate=true
    }
-   let active=false
-   for(let i=0;i<life.length;i++){
-     if(life[i]>dt){life[i]-=dt;active=true;position.setX(i,position.getX(i)+dt*.43);position.setY(i,position.getY(i)+dt*.82)}
-     else{life[i]=0;position.setY(i,-9999)}
-   }
-   dust.visible=active;position.needsUpdate=active
+   marking=active
+   lastX=x;lastY=y;lastZ=z
  }
  function dispose(){
    const geometries=new Set(),materials=new Set()
@@ -132,7 +125,7 @@ export function createWayside(scene,geo,net,habitat,height){
      if(o.isInstancedMesh)o.dispose()
    })
    for(const item of [...geometries,...materials])item.dispose()
-   map.dispose();root.removeFromParent()
+   map.dispose();tread.dispose();root.removeFromParent()
  }
  return {update,dispose,obstacle}
 }

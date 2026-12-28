@@ -21,7 +21,7 @@ export function elevations(random,pixels=2048){
     return g
   }
   function stone(kind){
-    const colors=['#ddd0b8','#dfd6cf','#bbb0a3','#edddc7','#ecdab7','#e4ded6','#d4b099','#cabca4']
+    const colors=['#eedbc1','#f2eee3','#bab6ac','#f6f3e9','#efd4aa','#e3e0d6','#ceaa8c','#d2bea2']
     rect(colors[kind],0,0,256,256)
     if([0,1,2,7].includes(kind)){
       const h=kind===1?16:kind===2?32:256/12
@@ -29,12 +29,22 @@ export function elevations(random,pixels=2048){
         let x=-random()*41
         while(x<256){
           const w=(.6+random()*.8)*h*2.5
-          rect(random()<.5?'#ffffff15':'#4a322011',x,y,w,h)
-          rect('#5e4e4046',x,y,w,1)
+          rect(random()<.5?'#ffffff23':'#54301d1e',x,y,w,h)
+          rect('#5e4e4056',x,y,w,1.5)
           rect('#68533b42',x,y,.9,h)
           rect('#ffffff54',x,y+1,w,.85)
           x+=w
         }
+      }
+    }
+    if(kind===3||kind===5){
+      // Limewash has broad tonal variation as well as fine aggregate.
+      for(let k=0;k<9;k++){
+        const x=random()*256,y=random()*256,r=37+random()*65
+        const cloud=c.createRadialGradient(x,y,2,x,y,r)
+        cloud.addColorStop(0,k%2?'#83674a16':'#fffef52a')
+        cloud.addColorStop(1,'#92744b00')
+        rect(cloud,x-r,y-r,2*r,2*r)
       }
     }
     for(let j=0;j<36;j++){
@@ -92,13 +102,19 @@ export function elevations(random,pixels=2048){
     rect('#ebe1d0',x-8,y-6,w+16,h+16)
     rect('#4a423b',x-3,y-2,w+6,h+6)
     rect('#111727',x,y,w,h)
-    rect(gradient(x,y,x+6,y+h,'#192232','#63798b','#415264','#28333c','#111e2c'),x+4,y+4,w-8,h-8)
+    rect(gradient(x,y,x+6,y+h,'#2c4057','#88a5b8','#55657a','#28333c','#111e2c'),x+4,y+4,w-8,h-8)
     rough.fillStyle='#383838'
     rough.fillRect(x+4,y+4,w-8,h-8)
     for(let i=0;i<w-22;i+=18){
       const offset=random()*18
       rect('#0c172555',x+6+i,y+h*.5+offset,15,h*.42-offset)
     }
+    c.save()
+    c.beginPath();c.rect(x+5,y+5,w-10,h-10);c.clip()
+    c.transform(1,0,-.32,1,0,0)
+    rect('#bfe1ff25',x+79,y,21,h)
+    rect('#edf7ff15',x+107,y,6,h)
+    c.restore()
     if(style===0||style===4||style===5){
       const cloth=kind===6?'#d5b399':'#dcd4c8'
       for(const s of [-1,1]){
@@ -110,9 +126,11 @@ export function elevations(random,pixels=2048){
         }
       }
     }else if(style===1||style===3){
-      const hh=style===3?h-7:h*.44
-      rect('#b7b2a8',x+3,y+3,w-6,hh)
+      const hh=style===3?h-7:h*(.29+.14*(kind%4))
+      rect(gradient(x,y,x+w,y,'#aea89d','#ddd9cc','#beb8a6'),x+3,y+3,w-6,hh)
       for(let k=3;k<hh;k+=4)rect('#352f2b84',x+3,y+k,w-6,1.3)
+      rect('#44413e',x+3,y+hh,w-6,2)
+      rect(gradient(0,y+hh,0,y+hh+11,'#0d1823ad','#19202700'),x+3,y+hh+2,w-6,9)
       rough.fillStyle='#eee';rough.fillRect(x+3,y+3,w-6,hh)
     }
     rect('#1317275c',x,y,w,13)
@@ -122,6 +140,9 @@ export function elevations(random,pixels=2048){
     rect('#443d33',x-13,y+h+7,w+26,6)
     rect('#efe8d9',x-15,y+h+4,w+30,5)
     rect(gradient(0,y+h+10,0,y+h+30,'#21160e4d','#21160e00'),x-15,y+h+10,w+30,24)
+    if(style!==5)for(const left of [x-10,x+w+7]){
+      rect(gradient(left,y+h+10,left,y+h+59,'#6b4d353d','#452d1600'),left,y+h+10,4,49)
+    }
   }
   for(let row=0;row<8;row++)for(let tile=0;tile<8;tile++){
     c.save();rough.save()
@@ -136,14 +157,29 @@ export function elevations(random,pixels=2048){
   // Fine sand, limestone speckles and rough plaster.
   const data=c.getImageData(0,0,pixels,pixels)
   for(let i=0;i<data.data.length;i+=4){
-    const delta=(random()+random()-1)*22
+    const delta=(random()+random()-1)*16
     for(let k=i;k<i+3;k++)data.data[k]+=delta
   }
   c.putImageData(data,0,0)
   const map=new T.CanvasTexture(c.canvas)
   map.anisotropy=8;map.colorSpace=T.SRGBColorSpace
   const roughnessMap=new T.CanvasTexture(rough.canvas)
-  return new T.MeshStandardMaterial({map,roughnessMap,bumpMap:map,bumpScale:.018,vertexColors:true,roughness:1})
+  // Keep plaster relief and mortar out of the reflective glass. A compact
+  // tangent-normal atlas avoids three bump-map reads per fragment in play.
+  const n=512,normal=canvas(n),mask=rough.getImageData(0,0,n,n).data
+  normal.drawImage(c.canvas,0,0,n,n)
+  const base=normal.getImageData(0,0,n,n).data,frame=normal.createImageData(n,n)
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const k=4*(x+n*y),a=frame.data
+    const edge=x%64===0||x%64===63||y%64===0||y%64===63
+    const relief=edge||mask[k]<130?0:.38
+    a[k]=128+(relief?(base[k-4]-base[k+4])*relief:0)
+    a[k+1]=128+(relief?(base[k+4*n]-base[k-4*n])*relief:0)
+    a[k+2]=255;a[k+3]=255
+  }
+  normal.putImageData(frame,0,0)
+  const normalMap=new T.CanvasTexture(normal.canvas)
+  return new T.MeshStandardMaterial({map,roughnessMap,normalMap,vertexColors:true,roughness:1})
 }
 
 function clean(ring){

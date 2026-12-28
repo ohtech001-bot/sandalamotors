@@ -5,6 +5,7 @@ import {chromium} from 'playwright'
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 const url=new URL('../Sandala.html',import.meta.url).href
+const rain=process.argv.includes('--rain')
 
 function instrument(){
  localStorage.sandala=JSON.stringify({cash:900,owned:[0,138],id:138,graphics:1,
@@ -81,6 +82,12 @@ async function profile(mobile){
    await page.goto(url)
    await page.locator('body:not(.loading) [data-a=explore]').click()
    await page.locator('.exploring #road:not(:empty)').waitFor({state:'attached'})
+   if(rain){
+     await page.locator('[data-a=map]:visible').first().click()
+     await page.locator('[data-opt=weather]').selectOption('rain')
+     await page.locator('.atlas-list button').first().click()
+     await page.locator('[data-nav=jump]').click()
+   }
    const cdp=mobile?await page.context().newCDPSession(page):null
    async function throttle(down){
      if(!mobile)return down?page.keyboard.down('w'):page.keyboard.up('w')
@@ -116,7 +123,7 @@ async function profile(mobile){
 }
 
 try{
- console.log('Portable Chrome '+browser.version()+' • medium • adaptive off • spring 09:00 • Thunder X1')
+ console.log('Portable Chrome '+browser.version()+' • medium • adaptive off • spring 09:00 • Thunder X1 • '+(rain?'rain':'clear'))
  await profile(true)
  await profile(false)
 }finally{await browser.close()}

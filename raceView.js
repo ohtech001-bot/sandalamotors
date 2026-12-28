@@ -141,7 +141,9 @@ export function createRaceView(run,save,ghost){
    const intro=run.wait>1.4&&!save.reduceMotion
    if(intro)p.orbit=(run.wait-1.4)*.65
    else p.orbit=0
-   renderer.render(scene,camera.update(p,playback?{...save,camera:4}:save,dt,track))
+   const activeCamera=camera.update(p,playback?{...save,camera:4}:save,dt,track)
+   venue.reflect(renderer,activeCamera,p,dt,save.graphics)
+   renderer.render(scene,activeCamera)
  }
  function dispose(){
    const items=new Set()

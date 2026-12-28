@@ -24,12 +24,36 @@ function base(c,geo,k){
  }
  c.fillStyle='#a8b6c163'
  for(const house of geo.buildings)polygon(c,house)
+ if(geo.village){
+   c.setLineDash([5/k,5/k])
+   road(c,{points:geo.village.ring},'#ffcd8aab',1.4/k)
+   c.setLineDash([])
+ }
  for(const s of geo.roads)road(c,s,'#17212a',Math.max(1.6/k,s.width)+1.7/k)
  for(const s of geo.roads){
    const paved=s.surface==='asphalt'
    road(c,s,paved?'#d5e2e5':s.surface==='path'?'#84918c':'#d69e61',Math.max((paved?1.65:1.2)/k,s.width))
  }
  for(const e of geo.exclusions||[]){c.fillStyle='#14202a';c.beginPath();outline(c,e);c.fill()}
+ if(geo.village){
+   for(const {x,z,r} of geo.village.circles){
+     c.beginPath();c.arc(x,z,r,0,Math.PI*2);c.fillStyle='#56784f';c.fill()
+   }
+   for(const way of geo.roads){
+     if(!way.oneway||k<.8)continue
+     let next=way.roundabout?8:15
+     for(let i=1;i<way.points.length;i++){
+       const [a,b]=way.points[i-1],dx=way.points[i][0]-a,dz=way.points[i][1]-b,len=Math.hypot(dx,dz)
+       while(next<len){
+         c.save();c.translate(a+dx*next/len,b+dz*next/len);c.rotate(Math.atan2(dz,dx))
+         c.scale(1/k,1/k);c.fillStyle='#194758'
+         c.beginPath();c.moveTo(4.7,0);c.lineTo(-3,-3.4);c.lineTo(-1.7,0);c.lineTo(-3,3.4);c.fill();c.restore()
+         next+=way.roundabout?22:42
+       }
+       next-=len
+     }
+   }
+ }
  c.restore();c.lineWidth=1.1/k;c.strokeStyle='#b3d7da91';c.setLineDash([5/k,7/k]);c.strokeRect(l,t,r-l,b-t);c.setLineDash([])
 }
 export function viewport(width,height,focus,k){
@@ -45,15 +69,23 @@ const dot=(c,x,y,r,fill,stroke='#101e2a')=>{
 const service=s=>['start','race','garage','delivery','lookout','trail'].includes(s.kind)
 const distance=d=>d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m'
 export function createAtlas(state){
- const {geo,p,stops,net,t}=state
+ const {geo,p,net,t}=state
+ const layers={stops:state.stops,local:state.local,shops:state.shops,entries:state.entries}
+ let stops=state.stops
  const label=s=>t(s.ar,s.en)
  const cache=document.createElement('canvas')
  const [l,u,r,b]=geo.playable
- let miniScale=.69
+ const cacheScale=.85,levels=[1,2,.5]
+ let level=0
+ document.getElementById('radarZoom').textContent='1×'
+ function zoomRadar(){
+   level=(level+1)%levels.length
+   return levels[level]+'×'
+ }
  function cacheMap(){
-   cache.width=Math.ceil((r-l)*miniScale)+2;cache.height=Math.ceil((b-u)*miniScale)+2
+   cache.width=Math.ceil((r-l)*cacheScale)+2;cache.height=Math.ceil((b-u)*cacheScale)+2
    const c=cache.getContext('2d')
-   c.scale(miniScale,miniScale);c.translate(-l,-u);base(c,geo,miniScale)
+   c.scale(cacheScale,cacheScale);c.translate(-l,-u);base(c,geo,cacheScale)
  }
  cacheMap()
  function paint(canvas,focus,k,full,selected){
@@ -67,7 +99,7 @@ export function createAtlas(state){
    const {screen}=viewport(w,h,focus,k)
    c.save();c.translate(w/2,h/2);c.scale(k,k);c.translate(-focus.x,-focus.z)
    if(full)base(c,geo,k)
-   else c.drawImage(cache,l,u,cache.width/miniScale,cache.height/miniScale)
+   else c.drawImage(cache,l,u,cache.width/cacheScale,cache.height/cacheScale)
    if(state.route){
      c.lineCap='round';c.lineJoin='round'
      road(c,state.route,'#19222dd1',7/k)
@@ -75,9 +107,24 @@ export function createAtlas(state){
    }
    c.restore()
    c.textAlign='center';c.textBaseline='middle'
+   if(full&&geo.village){
+     const markers=[]
+     for(const s of geo.roads){
+       if(s.ref!=='60'||s.roundabout)continue
+       const [x,z]=s.points[Math.floor(s.points.length/2)]
+       const [a,b]=screen(x,z)
+       if(a<60||a>w-37||b<65||b>h-46||markers.some(y=>Math.abs(y-b)<142))continue
+       const obstacles=[...stops,p]
+       if(obstacles.some(o=>gap(o,{x,z})*k<37))continue
+       markers.push(b)
+       c.fillStyle='#a43835';c.strokeStyle='#eee9dc';c.lineWidth=1.4
+       c.beginPath();c.roundRect(a-14,b-10,28,20,4);c.fill();c.stroke()
+       c.fillStyle='#fff';c.font='bold 13px Arial';c.fillText('60',a,b+1)
+     }
+   }
    for(let i=stops.length-1;i>=0;i--){
      const s=stops[i],[x,y]=screen(s.x,s.z),hot=selected===s
-     const color=service(s)?'#ff9146':'#7cdbe7'
+     const color=s.kind==='entry'?'#d8b6ff':s.kind==='shop'?'#84e3b1':s.decor?'#ffda81':service(s)?'#ff9146':'#7cdbe7'
      if(x<-20||y<-20||x>w+20||y>h+20)continue
      if(full){
        dot(c,x,y,hot?13:9.5,hot?'white':color)
@@ -115,7 +162,7 @@ export function createAtlas(state){
      c.strokeStyle='#10222e';c.lineWidth=3;c.strokeText(distance(metres),18,h-28);c.fillText(distance(metres),18,h-28)
    }
  }
- function mini(canvas){paint(canvas,p,miniScale,false)}
+ function mini(canvas){paint(canvas,p,.69*levels[level],false)}
  function open({panel,close,dispose}){
    const button=(key,name,style='')=>'<button data-nav="'+key+'" class="'+style+'">'+name+'</button>'
    const select=(id,items,current)=>'<select aria-label="'+items[0]+'" data-opt="'+id+'">'+items[1].map(([v,text])=>'<option value="'+v+'" '+(v===current?'selected':'')+'>'+text+'</option>').join('')+'</select>'
@@ -126,16 +173,19 @@ export function createAtlas(state){
     select('clock',[t('الوقت','Time'),[['live',t('وقت متحرّك','Cycle')],['6',t('شروق','Dawn')],['9',t('الصباح','Morning')],['13',t('الظهيرة','Midday')],['17.7',t('غروب','Sunset')],['22',t('الليل','Night')]]],o.clock)+'</div>'
    panel('district',t('صندلة  /  خريطة العالم','Sandala  /  World map'),
      '<div class="atlas"><div class="atlas-view"><canvas aria-label="'+t('اختر طريقًا لتحديد الوجهة','Select a road for directions')+'"></canvas><div class="atlas-pad">'+
-     button('in','+')+button('out','−')+button('center','◎')+button('fit','⛶')+'</div><span class="atlas-coords" dir="ltr"></span></div>'+
+     button('in','+')+button('out','−')+button('center','◎')+button('fit','⛶')+'</div>'+button('arrival',t('جولة من طريق 60','Ride in from Route 60'),'atlas-arrival')+'<span class="atlas-coords" dir="ltr"></span></div>'+
      '<aside>'+climate+'<div class="atlas-place"></div><div class="atlas-tools">'+button('gps',t('ارسم المسار','Navigate'),'primary')+button('jump',t('انتقال','Go there'))+button('view',t('مشاهدة','View'))+'</div>'+
      '<div class="atlas-tools">'+button('reset',t('استعادة','Recover'))+button('clear',t('إلغاء المسار','Clear route'))+button('home',t('الرئيسية','Home'))+'</div>'+
-     '<div class="atlas-list"></div><div class="atlas-legend">'+t('البرتقالي للأنشطة الخيالية، والأزرق للمواقع المرسومة. اختر طريقًا أو موقعًا لبدء الملاحة.','Orange game stops and blue mapped sites. Choose a road or site to navigate.')+
+     '<div class="atlas-tools atlas-filter">'+button('stops',t('المحطات','Stops'))+button('entries',t('المداخل','Entries'))+button('local',t('البلد','Local'))+button('shops',t('المحلات','Shops'))+'</div>'+
+     '<div class="atlas-list"></div><div class="atlas-legend"><span></span>'+
      ' <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a></div></aside></div>')
    const el=/** @type {HTMLElement} */ (document.querySelector('.atlas')),canvas=el.querySelector('canvas')
    const list=el.querySelector('.atlas-list'),info=el.querySelector('.atlas-place')
    const min=()=>Math.min(canvas.clientWidth/(r-l+90),canvas.clientHeight/(b-u+90))
    let k=Math.max(min(),Math.min(canvas.clientWidth/850,canvas.clientHeight/680)),focus={x:p.x,z:p.z},drag
-   let selected=state.goal?.site||stops.find(s=>s.id==='fields')||stops[0]
+   const active=state.goal?.site
+   const initial=Object.keys(layers).find(key=>layers[key].includes(active))||'stops'
+   let selected=active||state.stops.find(s=>s.id==='fields')||state.stops[0]
    const repaint=()=>{
      paint(canvas,focus,k,true,selected)
      const {lat,lon}=pin(geo.origin,focus.x,focus.z)
@@ -149,20 +199,35 @@ export function createAtlas(state){
      title.textContent=label(s)
      const path=net.route(p.x,p.z,s.stop)
      subtitle.textContent=path?'\u2066'+distance(path.meters)+'\u2069 · '+(service(s)?t('نشاط في اللعبة','Game activity'):s.id==='pin'?t('طريق محدد','Road pin'):t('إلى أقرب طريق مناسب','To nearby road')):t('لا يوجد اتصال طرقي','Disconnected road')
+     if(s.kind==='entry'&&path)subtitle.textContent='\u2066'+distance(path.meters)+'\u2069 · '+(s.surface==='asphalt'?t('طريق معبّد','Paved road'):t('مسار زراعي','Farm track'))
      info.append(title,subtitle)
      el.querySelector('[data-nav=gps]').toggleAttribute('disabled',!path)
      Array.from(list.children).forEach((item,i)=>item.classList.toggle('current',stops[i]===s))
      repaint()
    }
-   stops.forEach((s,i)=>{
+   function showLayer(key,first=false){
+    stops=layers[key]
+    list.replaceChildren()
+    el.querySelectorAll('.atlas-filter button').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-nav')===key)))
+    el.querySelector('.atlas-legend span').textContent=key==='shops'?
+      t('محلات خيالية. اختر مشاهدة لاستلام طلب توصيل.','Fictional shops. Choose View to collect an order.'):
+      key==='entries'?t('النقاط عند تقاطع الطرق مع حدود القرية المرسومة.','Roads crossing the mapped village boundary.'):
+      key==='local'?t('الواجهات تقريبية. المشتل من Overture · Meta · CDLA 2.0.','Illustrative designs. Nursery from Overture · Meta · CDLA 2.0.'):
+      t('البرتقالي للأنشطة الخيالية والأزرق للمواقع المرسومة.','Orange game stops and blue mapped sites.')
+    stops.forEach((s,i)=>{
      const item=document.createElement('button')
      const id=document.createElement('span'),name=document.createElement('b'),d=document.createElement('bdi')
      id.textContent=i+1;name.textContent=label(s);d.textContent=distance(gap(p,s.stop))
      if(service(s))item.className='gamepoint'
+     if(s.kind==='shop')item.className='shop-pin'
+     if(s.kind==='entry')item.className='entry-pin'
+     if(s.decor)item.className='local-pin'
      if(state.seen(s.id))name.textContent+=' ✓'
      item.append(id,name,d);item.onclick=()=>show(s);list.append(item)
-   })
-   show(selected,false)
+    })
+    show(first?selected:stops[0],!first)
+   }
+   showLayer(initial,true)
    function zoom(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2){
      const next=clamp(k*factor,min(),6)
      focus.x+=(x-canvas.clientWidth/2)*(1/k-1/next)
@@ -201,6 +266,7 @@ export function createAtlas(state){
      if(!(e.target instanceof Element))return
      const key=e.target.closest('[data-nav]')?.getAttribute('data-nav')
      if(!key)return
+     if(Object.hasOwn(layers,key)){showLayer(key);return}
      if(key==='in'||key==='out')return zoom(key==='in'?1.7:1/1.7)
      if(key==='fit'){k=min();focus={x:(l+r)/2,z:(u+b)/2};repaint();return}
      if(key==='center'){focus={x:p.x,z:p.z};k=Math.max(k,1);repaint();return}
@@ -210,5 +276,5 @@ export function createAtlas(state){
    const observer=new ResizeObserver(()=>{k=Math.max(k,min());repaint()})
    observer.observe(canvas);dispose(()=>observer.disconnect())
  }
- return {open,mini}
+ return {open,mini,zoomRadar}
 }

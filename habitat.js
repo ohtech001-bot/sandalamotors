@@ -4,6 +4,8 @@ import {generator,neighborhood} from './habitatIndex.js'
 import {districts} from './architecture.js'
 import {greenery,plantCell} from './groves.js'
 import {customModels} from './landmarkModels.js'
+import {filmMaterial} from './fieldRoofs.js'
+import {arch,ribbedCap} from './frontage.js'
 
 // Stream one representation per cell. The staged group replaces the old one
 // in a single frame. Collision queries use the full survey regardless of LOD.
@@ -14,10 +16,16 @@ export function createHabitat(scene,data,height,crop){
  scene.add(world)
  const {leaves,wind,cards}=greenery()
  const materials=new T.MeshStandardMaterial({roughness:.74})
- const plastic=new T.MeshStandardMaterial({roughness:.36,side:T.DoubleSide,vertexColors:true})
+ const plastic=filmMaterial()
+ const canopy=new T.MeshStandardMaterial({map:leaves.map,side:leaves.side,alphaTest:leaves.alphaTest,
+   roughness:.83,envMapIntensity:.59})
+ canopy.onBeforeCompile=leaves.onBeforeCompile
+ canopy.customProgramCacheKey=()=>'sandala-canopy-1'
+ const shopFronts=new Map()
  const shapes={
+   arch:arch(),
    box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),
-   cap:new T.SphereGeometry(1,20,10,0,2*Math.PI,0,Math.PI/2),
+   cap:ribbedCap(),planter:new T.DodecahedronGeometry(.94),
    hoop:new T.TorusGeometry(1,.078,5,16),
    crescent:new T.TorusGeometry(1,.162,6,18,Math.PI*1.55).rotateZ(Math.PI*.73),
    rock:new T.DodecahedronGeometry(.94),olive:cards[0],pine:cards[1],bush:cards[2],stalk:cards[3]
@@ -75,22 +83,27 @@ export function createHabitat(scene,data,height,crop){
 
  const pool=new Map(),helper=new T.Object3D(),tone=new T.Color()
  let pooled=0
- function batches(group,near){
+ function batches(group,near,cell,quality){
    const lists=new Map()
    return {
      put(type,color,x,y,z,w,h,d,angle=0,tilt=0){
-       let list=lists.get(type)
-       if(!list){list=[];lists.set(type,list)}
+       // Small metalwork and frames dominate triangle counts. Binning only
+       // these boxes lets the camera cull whole streets behind the rider.
+       const key=near&&type==='box'?type+((x>cell.x+size/2?1:0)+(z>cell.z+size/2?2:0)):type
+       let list=lists.get(key)
+       if(!list){list=[];lists.set(key,list)}
        list.push(x,y,z,w,h,d,angle,tilt,color)
      },
      finish(){
-       for(const [type,items] of lists){
+       for(const [key,items] of lists){
+         const type=key.startsWith('box')?'box':key
          const count=items.length/9,capacity=2**Math.ceil(Math.log2(count))
          const bucket=type+capacity
          const vegetation=cards.includes(shapes[type])
          let m=pool.get(bucket)?.pop()
          if(m)pooled--
          else m=new T.InstancedMesh(shapes[type],vegetation?leaves:materials,capacity)
+         if(vegetation)m.material=near&&type!=='stalk'?canopy:leaves
          m.name=bucket
          m.count=count
          for(let j=0;j<count;j++){
@@ -102,7 +115,10 @@ export function createHabitat(scene,data,height,crop){
            m.setColorAt(j,tone.setHex(items[k+8]))
          }
          m.instanceColor.needsUpdate=m.instanceMatrix.needsUpdate=true
-         m.castShadow=near&&type!=='stalk'&&type!=='bush'&&type!=='rock'
+         // The complete stone shell always casts in near cells. Reserve
+         // shadow passes for fine railings and shutters for higher presets.
+         const moulding=type==='box'||type==='planter'||type==='arch'
+         m.castShadow=near&&type!=='stalk'&&type!=='bush'&&type!=='rock'&&(!moulding||quality>1)
          m.receiveShadow=near
          m.boundingSphere=null
          group.add(m)
@@ -129,8 +145,8 @@ export function createHabitat(scene,data,height,crop){
    const near=cell.target===2
    const group=new T.Group()
    group.name='Cell '+cell.id
-   const batch=batches(group,near)
-   const ctx={height,crop,index,batch,facades:stone(quality),plastic}
+   const batch=batches(group,near,cell,quality)
+   const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality}
    districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
    plantCell(cell,near,ctx,season,quality)
    batch.finish()
@@ -176,7 +192,13 @@ export function createHabitat(scene,data,height,crop){
    }
  }
  return {
-   update,blocked:index.blocked,sanctuary:index.sanctuary,
+   update,blocked:index.blocked,sanctuary:index.sanctuary,clearance:index.clearance,
+   setShops(places){
+     shopFronts.clear()
+     for(const shop of places)shopFronts.set(shop.building,shop)
+     for(const cell of cells.values())if(cell.group)cell.dirty=true
+     modelChanged=true
+   },
    stats:()=>({cells:world.children.length,near:[...cells.values()].filter(c=>c.lod===2).length,
       pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length}),
    dispose(){
@@ -185,8 +207,9 @@ export function createHabitat(scene,data,height,crop){
      for(const items of pool.values())for(const m of items)m.dispose()
      pool.clear();pooled=0;queue.length=0
      for(const geo of Object.values(shapes))geo.dispose()
-     leaves.map.dispose();leaves.dispose();materials.dispose();plastic.dispose()
-     if(facades){facades.map.dispose();facades.roughnessMap.dispose();facades.dispose()}
+     leaves.map.dispose();leaves.dispose();canopy.dispose();materials.dispose()
+     plastic.map.dispose();plastic.normalMap.dispose();plastic.dispose()
+     if(facades){facades.map.dispose();facades.roughnessMap.dispose();facades.normalMap.dispose();facades.dispose()}
      world.removeFromParent()
    }
  }

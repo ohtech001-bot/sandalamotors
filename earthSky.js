@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {visorRain} from './atmosphere.js'
+import {weatherVolume} from './stormSky.js'
 import environment from './horizon.png'
 import {geo,height} from './geo.js'
 import {sampleGrid} from './data.js'
@@ -49,9 +50,9 @@ function skyline(){
  }
  return {tex,update}
 }
-function sky(group,env,solar,horizon,ridges){
+function sky(group,env,solar,horizon,ridges,clouds){
  const uniforms={skyTexture:{value:env},lightDir:{value:solar},mist:{value:horizon},
-   profile:{value:ridges.tex},
+   profile:{value:ridges.tex},...clouds.uniforms,
    cloudTime:{value:0},day:{value:1},evening:{value:0},overcast:{value:0}}
  const material=new T.ShaderMaterial({depthWrite:false,side:T.BackSide,uniforms,
   vertexShader:`
@@ -66,6 +67,7 @@ function sky(group,env,solar,horizon,ridges){
   uniform sampler2D skyTexture,profile;
   uniform vec3 lightDir,mist;
   uniform float day,evening,overcast,cloudTime;
+  ${clouds.shader}
   void main(){
     vec3 d=normalize(ray);
     float h=max(0.,d.y);
@@ -84,12 +86,13 @@ function sky(group,env,solar,horizon,ridges){
     sky+=smoothstep(.997,1.,stars)*(1.-smoothstep(.04,.38,length(fract(cell)-.5)))*(1.-day)*smoothstep(.11,.51,h);
     vec3 litCloud=mix(vec3(.905,.959,1.),vec3(1.,.53,.3),evening);
     litCloud=mix(litCloud,vec3(.496,.524,.546),overcast);
-    sky=mix(sky,litCloud*(.039+.961*day),masses*smoothstep(.02,.19,h));
+    sky=mix(sky,litCloud*(.039+.961*day),masses*smoothstep(.02,.19,h)*.52);
     float glow=max(0.,dot(lightDir,d));
     float disc=1.-smoothstep(.014,.017,length(d-lightDir));
     vec3 beam=mix(vec3(1.,.91,.81),vec3(1.,.457,.183),evening);
     sky+=beam*(2.*disc+.47*pow(glow,190.)+.29*pow(glow,17.))*(1.-overcast)*(1.-masses*.85)*smoothstep(-.03,.008,d.y);
     sky+=vec3(.65,.77,.88)*(1.-smoothstep(.011,.013,length(d+lightDir)))*(1.-overcast)*(1.-day);
+    sky=cloudLayer(sky,d,lightDir,day,evening,overcast);
     vec3 ridge=texture2D(profile,vec2(uv.x,.5)).rgb*.249;
     vec3 cover=smoothstep(vec3(-.0011),vec3(.0011),ridge-d.y);
     vec3 rangeColor=mist*mix(vec3(.47,.603,.665),vec3(.69,.476,.46),evening);
@@ -153,10 +156,10 @@ export function valleySky(scene,group,settings){
  sun.shadow.normalBias=.058;sun.shadow.bias=-.00019
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.autoUpdate=false
- const ridges=skyline()
- const direction=new T.Vector3(),uniforms=sky(group,env,direction,scene.fog.color,ridges)
+ const ridges=skyline(),volume=weatherVolume(settings.graphics??1)
+ const direction=new T.Vector3(),uniforms=sky(group,env,direction,scene.fog.color,ridges,volume)
  const rain=showers(group,low)
- let lastHour=-42,lastSeason,lastX=Infinity,lastZ=0,t=0
+ let lastHour=-42,lastSeason,lastX=Infinity,lastZ=0,t=0,stormAge=0
  function update(player,dt,settings){
    const {season='spring',weather='clear',hour=16,reduceMotion=false}=settings
    const wet=weather==='rain',fog=weather==='fog'
@@ -171,6 +174,8 @@ export function valleySky(scene,group,settings){
    uniforms.evening.value=gold
    uniforms.overcast.value=clouds
    uniforms.cloudTime.value=reduceMotion?0:t*.00076
+   stormAge=wet&&!reduceMotion?stormAge+dt:0
+   volume.update(t,stormAge,reduceMotion,a)
    rain(t,player.v||0,wet,!reduceMotion)
    scene.fog.density=fog?.013:wet?.0047:low?.0036:.00249
    scene.fog.color.copy(haze).lerp(amber,gold).lerp(storm,clouds).lerp(night,1-day)
@@ -195,7 +200,7 @@ export function valleySky(scene,group,settings){
    return lamps
  }
  return {update,dispose(){
-    sun.shadow.dispose();scene.fog=null;scene.environment=null;env.dispose();ridges.tex.dispose()
+    sun.shadow.dispose();scene.fog=null;scene.environment=null;env.dispose();ridges.tex.dispose();volume.dispose()
     group.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})
  }}
 }

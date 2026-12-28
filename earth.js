@@ -4,6 +4,7 @@ import {sampleGrid} from './data.js'
 import {groundMaterials} from './earthFields.js'
 import {roadMask,streetDetail,indexStreets,streetMaterials} from './earthRoads.js'
 import {valleySky} from './earthSky.js'
+import {wetMirror} from './wetMirror.js'
 
 const {max,min,ceil,hypot,abs}=Math
 
@@ -61,7 +62,7 @@ function hills(group,empty,material){
    dispose(){geom.dispose();cover.material.dispose()}}
 }
 
-function terrainStream(group){
+function terrainStream(group,mirror,clearFront){
  const {grid,bounds}=geo
  const [x0,z0,x1,z1]=bounds
  const size=grid.step*max(1,Math.round(geo.chunkSize/grid.step))
@@ -70,7 +71,7 @@ function terrainStream(group){
  const masks=[[80,256,576],[96,320,768],[112,400,960],[144,480,1152]]
  const active=new Map(),pool=[[],[],[]]
  const makeTile=indexStreets()
- const land=groundMaterials(),detail=streetMaterials()
+ const land=groundMaterials(mirror),detail=streetMaterials()
  const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
  empty.needsUpdate=true
  const border=hills(group,empty,land.surface)
@@ -96,7 +97,7 @@ function terrainStream(group){
    const patch=terrainPatch(x,z,size,levels[level],pool[level].pop())
    const mesh=new T.Mesh(patch,material)
    mesh.receiveShadow=true
-   const objects=level>0?streetDetail(tile,detail):[]
+   const objects=level>0?streetDetail(tile,detail,clearFront):[]
    if(old)release(old)
    mesh.name='Sandala tile '+key
    group.add(mesh)
@@ -162,19 +163,28 @@ function terrainStream(group){
  }}
 }
 
-export function createEarth(scene,options={}){
+export function createEarth(scene,options={},clearFront=/** @type {(x:number,z:number)=>boolean} */(()=>true)){
  const terrain=new T.Group(),sky=new T.Group()
  scene.add(terrain,sky)
  const lighting=valleySky(scene,sky,options)
- const surface=terrainStream(terrain)
+ const mirror=wetMirror(),surface=terrainStream(terrain,mirror,clearFront)
+ const point=new T.Vector3(),normal=new T.Vector3()
  return {stats:surface.stats,
    update(camera,player,dt,settings=options){
      const lamps=lighting.update(player,dt,settings)
      surface.update(player,settings,lamps)
    },
+   reflect(renderer,camera,{x,z},dt,settings,viewing){
+     const tier=settings.weather==='rain'&&!viewing?settings.graphics:0
+     if(tier){
+       point.set(x,height(x,z),z)
+       normal.set(height(x-2,z)-height(x+2,z),4,height(x,z-2)-height(x,z+2)).normalize()
+     }
+     mirror.capture(renderer,scene,camera,point,normal,[terrain],tier,dt)
+   },
    dispose(){
      scene.remove(terrain,sky)
-     surface.dispose();lighting.dispose()
+     surface.dispose();lighting.dispose();mirror.dispose()
      terrain.clear();sky.clear()
    }
  }

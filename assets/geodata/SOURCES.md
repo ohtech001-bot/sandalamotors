@@ -4,6 +4,8 @@ This report describes the geographic exploration area in dataset 1.0.0. All geog
 
 ## Scope and coordinate system
 
+The road supplement `routes.json` is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. Overpass timestamp 2026-12-27T14:03:57Z. It adds tagged travel direction, roundabout and road references, the [community-mapped village ring](https://www.openstreetmap.org/relation/21236810) and inferred crossings. Single-lane widths, sign placement, islands, markings, traffic, frontage, greenhouse and shed rendering are illustrative. [Google Maps](https://www.google.com/maps/@32.52312,35.32377,17z) and the July 2012 Street View approach were visual references only. No Google imagery or tiles are distributed.
+
 The local origin is 32.52312° N, 35.32377° E. One unit is one metre. East is positive X, south is positive Z and north is up on the map. Conversion uses the WGS84 ellipsoid at the origin with 93,952.70918 m per degree longitude and 110,896.00487 m per degree latitude. The local linear approximation introduces sub-metre scale errors over this window. Centimetre rounding of vertices does not imply survey precision.
 
 | Extent | Coverage |

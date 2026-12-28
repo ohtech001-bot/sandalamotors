@@ -16,6 +16,16 @@ The validation command checks the distributed GeoJSON and JSON geographic layers
 
 ## Rebuilding with sources
 
+The packaged map includes the compiled OSM routing attributes in `assets/geodata/routes.json`. To refresh these after rebuilding the base map, request the following JSON from an Overpass endpoint and save the response locally at `.local-tools/geodata/streets-raw.json`.
+
+```text
+[out:json][timeout:48];
+(way["highway"](32.5169,35.3098,32.5409,35.3318);relation(21236810););
+out geom;
+```
+
+Run `node tools/geodata/roads.mjs` after rebuilding world.json. It checks each clipped road against the corresponding source way before writing the road profiles, boundary and inbound crossings. Review changed OSM geometry and entrance order against `villageRoads.js` before accepting a refresh. The numerical tolerance measures processing consistency only. Run `node --test tools/test_routes.mjs tools/test_traffic.mjs` from the full source package, then rebuild and run `npm run test:district`.
+
 ```sh
 python tools/geodata/acquire.py
 python tools/geodata/build.py

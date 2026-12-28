@@ -1,6 +1,9 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {weatherBackdrop} from './atmosphere.js'
+import {racingCloth} from './raceFabric.js'
+import {normalFromHeight} from './roadSurface.js'
+import {wetMirror} from './wetMirror.js'
 
 const {PI,sin,cos,abs,min,max,floor,atan2}=Math
 const tau=PI*2
@@ -288,7 +291,12 @@ export function createVenue(track,{quality=1,env=null}={}){
   let night,mode
   const rain=precipitation(group,random,low?700:1900)
   const {map,grain}=asphalt(surface,random,low?512:1024)
-  const roadMat=new T.MeshStandardMaterial({map,roughnessMap:grain,bumpMap:low?null:grain,bumpScale:offroad?.028:.009})
+  const pixels=grain.image.getContext('2d')
+  const n=grain.image.width
+  const normalMap=low?null:normalFromHeight(pixels.getImageData(0,0,n,n).data,n,offroad?1.24:.67)
+  const roadMat=new T.MeshStandardMaterial({map,roughnessMap:grain,normalMap})
+  const mirror=wetMirror(),ribbons=[]
+  roadMat.onBeforeCompile=shader=>mirror.shade(shader,'clamp(.92-roughnessFactor,0.,.84)')
   const metal=new T.MeshStandardMaterial({roughness:.54,metalness:.21})
   const solid=new T.MeshLambertMaterial()
   const bright=new T.MeshBasicMaterial({toneMapped:false})
@@ -343,6 +351,7 @@ export function createVenue(track,{quality=1,env=null}={}){
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.setIndex(idx);geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,mat)
+    if(mat===roadMat)ribbons.push(mesh)
     mesh.receiveShadow=true;group.add(mesh)
   }
   const lanes=id===0||city?1:4
@@ -607,23 +616,24 @@ export function createVenue(track,{quality=1,env=null}={}){
     for(const side of [-1,1])floodlight(22,side*(w+5.1))
   }
   if(city)for(let s=0;s<L;s+=31)for(const side of [-1,1])floodlight(s+side*5,side*(w+4.5))
-  // Tall race pennants swaying in the wind.
-  const pennant=new T.MeshLambertMaterial({side:T.DoubleSide})
-  pennant.onBeforeCompile=shader=>{
-    shader.uniforms.beat=beat
-    shader.uniforms.breeze=breeze
-    shader.vertexShader='uniform float beat,breeze;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `#include <begin_vertex>
-       transformed.z+=.21*breeze*sin(beat*4.+uv.x*5.+uv.y*4.+instanceMatrix[3].x)*uv.x;`)
-  }
-  const cloth=new T.PlaneGeometry(1,1,5,2)
+  // Simulate only two pieces of fabric. The track batcher draws all
+  // pennants with their own transforms, colours and a shared stitched hem.
+  const fabric=[racingCloth(low),racingCloth(low,1.74)]
+  const weave=texture(128,256,c=>{
+    c.fillStyle='#fff';c.fillRect(0,0,128,256)
+    c.fillStyle='#202435'
+    for(let j=0;j<16;j++)c.fillRect(94+j%2*16,j*16,16,16)
+    c.fillRect(0,0,4,256)
+    c.fillStyle='#0002'
+    for(let j=0;j<256;j+=4)c.fillRect(5,j,123,1)
+  })
+  const pennant=new T.MeshStandardMaterial({side:T.DoubleSide,map:weave,roughness:.83})
   for(let i=0;i<24;i++){
     const s=L*(i+.08)/24
     const d=(Math.sign(at(s).curvature)||1)*(w+3.5)
     if(s<38&&id===0)continue
     pole(silver,s,d,3,.047,6,.047)
-    on(cloth,pennant,i%2?theme.paint:cream,s+.68,d,4.16,1.43,3.4,.8,PI/2-.29)
+    on(fabric[i%2].mesh,pennant,i%2?theme.paint:cream,s,d,4.16,1,1,1,PI/2-.29)
   }
   for(const crest of track.jumps)for(const side of [-1,1]){
     for(let i=0;i<4;i++){
@@ -894,7 +904,8 @@ export function createVenue(track,{quality=1,env=null}={}){
     sunlight.intensity=dark?1.12:storm?.62:snow?1.13:2.2
     sunlight.color.set(dark?0x789aff:storm?0xc5d6e7:theme.light)
     roadMat.roughness=storm||city?.4:ice?.46:1.27
-    roadMat.metalness=storm||city?.21:ice?.11:.04
+    roadMat.metalness=0
+    roadMat.normalScale.setScalar(storm?.42:ice?.35:.92)
     roadMat.color.set(storm?0xaaaebc:0xffffff)
   }
   function update({time=0,gate=null,weather=null,gateOffset=null,countdown=null,player=null,reduceMotion=false}={}){
@@ -903,10 +914,11 @@ export function createVenue(track,{quality=1,env=null}={}){
     const gust=1+.23*sin(time*1.7)+.11*sin(.69*time)
     beat.value=reduceMotion?0:time
     breeze.value=reduceMotion?0:(mode==='rain'?1.5:1)*gust*(.73+theme.wind*.15)
+    for(const sheet of fabric)sheet.update(time,breeze.value,reduceMotion)
     if(player&&!reduceMotion)leader.value.set(player.x,player.y,player.z)
     else leader.value.set(0,-200,0)
     rain(beat.value,mode,theme.wind)
-    sky(city?'night':mode,time,reduceMotion)
+    sky(city?'night':mode,time,reduceMotion,player?.a)
     lightMat.color.set(countdown>0?0xff2817:0x52ff7d)
     checkpoint.visible=Number.isFinite(gate)
     if(checkpoint.visible){
@@ -921,7 +933,21 @@ export function createVenue(track,{quality=1,env=null}={}){
       }
     }
   }
+  const sample=new T.Vector3(),normal=new T.Vector3(),across=new T.Vector3()
+  function reflect(renderer,camera,player,dt,tier){
+    const {s,offset=0}=player
+    if(!Number.isFinite(s)||mode!=='rain'||offroad||ice)tier=0
+    if(tier){
+      const mid=at(s,offset),fore=at(s+1,offset),side=at(s,offset+1)
+      sample.set(mid.x,mid.y,mid.z)
+      across.set(side.x-mid.x,side.y-mid.y,side.z-mid.z)
+      normal.set(fore.x-mid.x,fore.y-mid.y,fore.z-mid.z).cross(across).normalize()
+      if(normal.y<0)normal.negate()
+    }
+    mirror.capture(renderer,scene,camera,sample,normal,ribbons,tier,dt)
+  }
   function dispose(){
+    mirror.dispose()
     const resources=new Set()
     group.traverse(obj=>{
       if(obj.isInstancedMesh)resources.add(obj)
@@ -939,5 +965,5 @@ export function createVenue(track,{quality=1,env=null}={}){
     scene.background=null
   }
   update({})
-  return {scene,update,dispose}
+  return {scene,update,reflect,dispose}
 }

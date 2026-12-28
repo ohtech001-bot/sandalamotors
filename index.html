@@ -5,6 +5,7 @@
 <body class="loading">
 <button data-a="skip" id="skip" hidden>تخطّي</button>
 <div id="overlook" hidden><b></b><bdi dir="ltr"></bdi><small></small></div>
+<button id="pickup" class="primary" data-a="pickup" hidden>استلم الطلب</button>
 <section id="tour" hidden aria-label="جولة في صندلة">
  <div role="group" aria-label="المشهد">
   <button data-a="scene-0">القرية</button>
@@ -90,6 +91,8 @@
 <button id="skytime" data-a="map" aria-label="الوقت والطقس" dir="ltr"></button>
 <button id="safeRoad" data-a="recover" aria-label="العودة للطريق"><i data-i="RotateCcw"></i><span>R</span></button>
 <button id="mini" data-a="map" aria-label="خريطة صندلة"><canvas width="180" height="180" id="radar"></canvas></button>
+<button id="radarZoom" data-a="zoomradar" aria-label="تكبير وتصغير خريطة الطريق" dir="ltr">1×</button>
+<div id="maneuver" hidden><b dir="ltr"></b><span></span></div>
 <div id="speed" dir="ltr"><bdi id="model"></bdi></div>
 <div id="road"></div><div id="streak"></div>
 <button id="action" data-a="interact"></button><div id="task"></div>
@@ -150,5 +153,11 @@
 <section id="care"><h2>قسم الطوارئ</h2><span id="diagnosis"></span><progress value="0" max="4" id="health"></progress><button data-a="discharge" class="primary">العودة إلى المدينة</button></section>
 </section>
 <dialog><div class="top"><h2></h2><button data-a="close" aria-label="إغلاق"><i data-i="X"></i></button></div><article></article></dialog>
+<dialog id="rotatePhone" aria-labelledby="turnTitle" aria-describedby="turnDetail">
+<svg aria-hidden="true" viewBox="0 0 120 112" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path stroke="#ff982f" d="M8 46Q12 12 50 8L41 2M50 8L42 16M112 66Q108 100 70 104L79 110M70 104L78 96"/>
+<rect x="6" y="27" width="108" height="58" rx="10"/><path d="M16 50V62"/><path stroke="#ff982f" d="M46 46L37 66M63 46L54 66M80 46L71 66"/></svg>
+<h2 id="turnTitle" tabindex="-1" autofocus></h2><p id="turnDetail"></p><button id="turnFull"></button>
+</dialog>
 <output hidden aria-live="polite"></output>
 <script type="module" src="./main.js"></script></body></html>

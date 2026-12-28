@@ -5,7 +5,12 @@ import {itinerary,stepExplore,relocate} from './expedition.js'
 import {createEarth} from './earth.js'
 import {createHabitat} from './habitat.js'
 import {createWayside} from './wayside.js'
+import {createShops} from './shopWindows.js'
+import {streetStops} from './streetStops.js'
+import {roadWake} from './roadWake.js'
 import {createAtlas} from './atlas.js'
+import {guidance,inbound,islandBlocked,locationName,villageEntries} from './villageRoads.js'
+import {entryScenery} from './entryScenery.js'
 import {graphics,pose,resolution} from './graphics.js'
 import {createRaceCamera} from './raceCamera.js'
 import {bike} from './world.js'
@@ -25,13 +30,39 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
  const profile=save.district??={season:'spring',weather:'clear',clock:'9',visits:[],completed:false}
  const options={...profile,graphics:save.graphics,hour:profile.clock==='live'?8:solarHour(profile.clock,profile.season),reduceMotion:save.reduceMotion}
  const scene=new T.Scene(),renderer=graphics(),cam=createRaceCamera()
- const net=createNetwork(geo),earth=createEarth(scene,options)
+ const wake=roadWake(scene)
+ const net=createNetwork(geo)
  const habitat=createHabitat(scene,geo,height,crop)
- const busy=(x,z,r)=>habitat.sanctuary(x,z,r)||habitat.blocked(x,z,r)
+ const busy=(x,z,r)=>habitat.sanctuary(x,z,r)||habitat.blocked(x,z,r)||islandBlocked(geo.village.circles,x,z)
  const route=itinerary(geo,net,height,busy)
+ const store=createShops(scene,geo,height,habitat,net)
+ const shops=store.places.map((shop,i)=>{
+   let stop=net.project(shop.x,shop.z,net.segments,net.largest)
+   if(!stop||!route.safe(stop.x,stop.z)){
+     const edge=net.segments.filter(e=>e.a.island===net.largest&&route.safe(e.a.x,e.a.z)&&route.safe(e.b.x,e.b.z))
+     stop=net.project(shop.x,shop.z,edge)
+     if(stop&&!route.safe(stop.x,stop.z))stop={...stop,...stop.edge.a,u:0}
+   }
+   if(!stop)return null
+   const targets=route.stops.filter(q=>['race','garage','delivery','lookout','trail'].includes(q.kind)&&gap(q.stop,stop)>85)
+   const dest=targets[i%targets.length]
+   const trip=dest&&net.route(stop.x,stop.z,dest.stop)
+   if(!trip)return null
+   return {...shop,stop,dest,meters:Math.round(trip.meters),coins:Math.round(60+trip.meters*.24)}
+ }).filter(Boolean)
+ const local=streetStops(scene,geo,height,habitat,net,route)
+ const entries=villageEntries(geo,net,route)
+ const scenery=entryScenery(scene,geo,height,habitat,net,local)
+ const fronts=[...local.places.map(s=>s.decor),...shops]
+ const earth=createEarth(scene,options,(x,z)=>fronts.every(f=>{
+   const dx=x-f.x,dz=z-f.z
+   const depth=dx*f.nx+dz*f.nz
+   return depth< -1.1||depth>6.2||Math.abs(dx*f.nz-dz*f.nx)>f.width*.5+.5
+ }))
  const wayside=createWayside(scene,geo,net,habitat,height)
  const p={x:0,z:0,a:0,v:0,distance:0,fall:0,gear:0,rpm:1200,fuel:100}
- const state={geo,p,net,habitat,height,options,t,...route,toast,obstacle:wayside.obstacle,goal:null,route:null,trail:0,command,
+ const state={geo,p,net,habitat,height,options,t,...route,shops,entries,local:local.places,toast,
+   obstacle:(x,z)=>islandBlocked(geo.village.circles,x,z)||scenery.blocked(x,z)||wayside.obstacle(x,z)||local.blocked(x,z,.45),goal:null,route:null,trail:0,command,
    seen:id=>profile.visits.includes(id),
    setClimate(){
      if(options.clock!=='live')options.hour=solarHour(options.clock,options.season)
@@ -51,7 +82,9 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    document.body.classList.toggle('survey',show)
    overlook.hidden=!show
    el('skip').hidden=!show
-   view=show?{site,yaw:-1.97,tilt:0}:null
+   const detail=site?.decor||(site?.kind==='shop'?site:null)
+   view=show?{site,detail,yaw:detail?Math.atan2(detail.nx,detail.nz):site.kind==='entry'?site.a:-1.97,tilt:0}:null
+   el('pickup').hidden=site?.kind!=='shop'
    if(!show)return
    el('skip').textContent=t('العودة للقيادة','Back to ride')
    const coords=pin(geo.origin,site.x,site.z)
@@ -60,6 +93,16 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    overlook.querySelector('small').textContent=geo.landmarks.some(s=>s.id===site.id)?
       t('موقع من الخريطة · المبنى والمحيط تقديريان','Mapped site · Illustrative exterior'):
       t('مشهد من عالم اللعبة','Game viewpoint')
+   if(site.kind==='shop'){
+     overlook.querySelector('bdi').textContent=site.meters+' m   /   +'+site.coins+' ϟ'
+     overlook.querySelector('small').textContent=t('توصيل إلى ','Deliver to ')+name(site.dest)
+     el('pickup').textContent=t('استلم الطلب','Collect order')
+   }else if(site.kind==='entry'){
+     overlook.querySelector('small').textContent=t('تقاطع الطريق مع حدود القرية المرسومة','Road crossing the mapped village boundary')
+   }else if(site.decor){
+     overlook.querySelector('small').textContent=site.kind==='nursery'?
+       t('الموقع والواجهة تقريبيان','Approximate pin and facade'):t('موقف حافلة · تصميم تقريبي','Mapped bus stop · Illustrative design')
+   }
    document.querySelector('output').hidden=true
  }
  const canvas=renderer.domElement
@@ -82,9 +125,28 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
  })
  listen('lostpointercapture',()=>{drag=null})
  const ring=new T.Mesh(new T.TorusGeometry(1.96,.065,6,44),new T.MeshBasicMaterial({color:0xffc52f}))
- const arrow=new T.Mesh(new T.ConeGeometry(.32,.92,5).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x55edfc}))
+ // Two painted chevrons follow the local grade, like the route in the atlas.
+ const guidanceMesh=new T.BufferGeometry(),coords=[],indices=[]
+ for(const z of [-.63,.34])for(const sign of [-1,1]){
+   const n=coords.length/3
+   coords.push(0,0,z,.58*sign,0,z+.55,.58*sign,0,z+.89,0,0,z+.34)
+   indices.push(n,n+1,n+2,n,n+2,n+3)
+ }
+ guidanceMesh.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+ guidanceMesh.setIndex(indices)
+ const arrow=new T.Mesh(guidanceMesh,new T.MeshBasicMaterial({color:0xffce53,transparent:true,opacity:.88,side:T.DoubleSide,depthWrite:false}))
+ arrow.material.forceSinglePass=true
  ring.visible=arrow.visible=false;scene.add(ring,arrow)
  function jump(point){
+   wake.reset()
+   // Projected stops sit on the road centre. Face the intended direction
+   // and start in the right lane on two-way roads with enough room.
+   const edge=point.edge
+   if(edge&&!edge.road.oneway&&edge.road.surface==='asphalt'&&edge.r>=2.6&&!point.inLane){
+     const shift=Math.min(1.55,edge.r*.46)
+     const x=point.x+Math.cos(point.a)*shift,z=point.z-Math.sin(point.a)*shift
+     if(route.safe(x,z)&&!state.obstacle(x,z)&&net.contact(x,z))point={...point,x,z,inLane:true}
+   }
    clearKeys();relocate(p,point,height)
    rewind=point;carry=0;cam.reset();orbit=lift=0
    recheck=stamp=0;arrival=elapsed+.6
@@ -94,7 +156,7 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    toast(msg+'  +'+value+' ϟ')
  }
  function identify(s){
-   if(!s||s.id==='pin'||state.seen(s.id))return
+   if(!s||!route.stops.includes(s)||state.seen(s.id))return
    profile.visits.push(s.id);sync()
    if(profile.visits.length===5)reward(150,t('مستكشف صندلة','Sandala explorer'))
    else if(route.stops.every(a=>state.seen(a.id)))reward(320,t('كل المحطات','All stops'))
@@ -114,6 +176,11 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
      jump(rewind);toast(t('عدت إلى طريق آمن','Back on the road'));return
    }
    clear()
+   if(key==='arrival'){
+     jump({...inbound(geo,net),inLane:true})
+     target(route.start,t('وسط صندلة','Sandala centre'),route.stops[0])
+     return
+   }
    if(key==='clear')return
    if(key==='jump'||key==='view'){
      jump(site.stop)
@@ -123,8 +190,14 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    }
    if(key==='gps'){
      target(site.stop,name(site),site)
-     toast(t('اتبع المسار الذهبي','Follow the gold route'));return
    }
+ }
+ function pickup(){
+   const shop=view?.site
+   if(shop?.kind!=='shop')return
+   overview()
+   clear()
+   target(shop.dest.stop,t('توصيل إلى ','Deliver to ')+name(shop.dest),shop.dest,shop.coins)
  }
  function interact(){
    const site=closeBy
@@ -168,7 +241,19 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    el('model').textContent=bikes[save.id].name
    el('hud').classList.remove('boosting')
    const surface=({sand:t('خارج الطريق','Off road'),gravel:t('حصى','Gravel'),dirt:t('تراب','Dirt'),wet:t('مبلّل','Wet road')})[p.surface]||t('أسفلت','Asphalt')
-   el('road').textContent=t('صندلة','Sandala')+'  /  '+surface
+   const here=net.contact(p.x,p.z)
+   el('road').textContent=locationName(geo,{x:p.x,z:p.z,edge:here?.edge},t)+'  /  '+surface
+   const wrong=here?.edge.road.oneway&&Math.cos(here.a-p.a)<-.58&&p.v>1
+   const cue=guidance(state.route,p),nav=el('maneuver')
+   nav.hidden=!wrong&&!cue
+   if(!nav.hidden){
+     const [symbol,title]=wrong?['!',t('عكس السير','Wrong way')]:({
+       back:['↶',t('استدر','Turn back')],left:['↰',t('يسار','Left')],right:['↱',t('يمين','Right')],ahead:['↑',t('تابع أمامك','Straight ahead')]
+     })[cue.direction]
+     nav.classList.toggle('warning',!!wrong)
+     nav.firstElementChild.textContent=symbol
+     nav.lastElementChild.textContent=title+(!wrong&&cue.direction!=='ahead'&&cue.metres>4?'  ·  '+cue.metres+t(' م',' m'):'')
+   }
    el('skytime').textContent=timeText(options.hour)
    closeBy=null
    let closest=18
@@ -180,6 +265,13 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    el('action').textContent=closeBy?
      (closeBy.kind==='trail'?t('ابدأ درب الحقول','Ride field trail'):
        (['race','delivery','garage'].includes(closeBy.kind)?'':t('شاهد ','View '))+name(closeBy))+'  E':''
+   if(!state.goal&&!closeBy){
+     for(const s of shops){
+       const d=gap(s,p)
+       if(d<closest&&d<12){closeBy=s;closest=d}
+     }
+     if(closeBy)el('action').textContent=t('طلب من ','Order from ')+name(closeBy)
+   }
    const goal=state.goal
    el('task').textContent=goal?goal.title+(state.trail?'  \u2066'+state.trail+'/'+(route.gates.length-1)+'\u2069':'')+'  ·  '+
     (state.route?Math.round(state.route.meters)+t(' م',' m'):t('عد إلى طريق متصل','Rejoin the road network')):''
@@ -218,7 +310,9 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    const d=p.distance
    while(carry>=.01){
      carry-=.01
+     const incoming=p.v
      const reason=stepExplore(state,drive,spec,.01)
+     if(reason==='blocked')wake.hit(p,height(p.x,p.z)+.032,elapsed,incoming,options)
      if(reason&&elapsed>=lastAlert+2.3){
        toast(reason==='boundary'?t('وصلت إلى حدود الجولة','Exploration boundary'):
          reason==='quiet'?t('منطقة هادئة','Quiet zone'):t('ارجع للخلف أو اضغط R للاستعادة','Reverse or press R to recover'))
@@ -235,6 +329,7 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    if(!view)advance()
    if(!view&&elapsed>=stamp){hud();stamp=elapsed+.065}
    const y=height(p.x,p.z)+p.airHeight+.032
+   wake.update(p,y,elapsed,options,!!view)
    model.g.position.set(p.x,y,p.z);pose(model,p)
    model.tail.material.color.setScalar(p.brake?3:1)
    for(const flame of model.flames){
@@ -245,7 +340,21 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    const eye=helmetEye(model,save.camera===3)
    cam.resize(innerWidth,innerHeight)
    let camera
-   if(view){
+   if(view?.site.kind==='entry'){
+     const {x,z}=view.site,a=view.yaw,y=height(x,z)
+     survey.aspect=innerWidth/innerHeight;survey.updateProjectionMatrix()
+     survey.position.set(x,y+2.2+view.tilt*5,z)
+     survey.lookAt(x-Math.sin(a)*25,y+1.43,z-Math.cos(a)*25)
+     camera=survey
+   }else if(view?.detail){
+     const {x,z,width}=view.detail
+     const d=Math.max(6.8,width*.96)*Math.max(1,1.72*innerHeight/innerWidth)
+     const y=height(x,z)
+     survey.aspect=innerWidth/innerHeight;survey.updateProjectionMatrix()
+     survey.position.set(x+Math.sin(view.yaw)*d,y+1.97+view.tilt*3,z+Math.cos(view.yaw)*d)
+     survey.lookAt(x,y+1.58,z)
+     camera=survey
+   }else if(view){
      const {x,z,kind}=view.site
      if(!drag&&!save.reduceMotion)view.yaw+=dt*.047
      const shrine=kind==='mosque',field=kind==='trail'||kind==='lookout',wide=field||kind==='start'
@@ -261,7 +370,11 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
    habitat.update(p.x,p.z,p.a,save.graphics,options.season,save.reduceMotion?0:dt,
      Math.max(0,Math.min(1,Math.sin((options.hour-6)/12*Math.PI)*2.2)))
    earth.update(camera,p,dt,options)
-   wayside.update(p,dt,save.reduceMotion?0:elapsed,options)
+   scenery.update(p,save.graphics)
+   const streetView=!!view?.detail||view?.site.kind==='entry'
+   wayside.update(p,dt,save.reduceMotion?0:elapsed,options,streetView)
+   store.update(p,options)
+   model.g.visible=!streetView
    ring.visible=!!state.goal&&gap(p,state.goal)<130&&!!state.trail
    arrow.visible=!!state.route&&state.route.meters>13
    if(ring.visible){
@@ -269,20 +382,28 @@ export function createExplorer({save,toast,sync,meters,action,controls,sound,men
      ring.position.set(g.x,height(g.x,g.z)+1.47,g.z);ring.rotation.y=g.a
    }
    if(arrow.visible){
-     const v=onLine(state.route.points,Math.min(state.route.meters,12+Math.max(0,p.v*.55)))
-     arrow.position.set(v.x,height(v.x,v.z)+.5,v.z);arrow.rotation.y=v.a
+     const v=onLine(state.route.points,Math.min(state.route.meters,13+Math.max(0,p.v*.58)))
+     const e=net.contact(v.x,v.z)?.edge,s=Math.sin(v.a),c=Math.cos(v.a)
+     const shift=e&&!e.road.oneway&&e.road.surface==='asphalt'&&e.r>=2.6?Math.min(1.55,e.r*.46):0
+     const x=v.x+c*shift,z=v.z-s*shift
+     const pitch=Math.atan((height(x-s,z-c)-height(x+s,z+c))/2)
+     const bank=Math.atan((height(x+c,z-s)-height(x-c,z+s))/2)
+     arrow.position.set(x,height(x,z)+.054,z)
+     arrow.rotation.set(pitch,v.a,bank,'YXZ')
    }
    resolution(save,dt)
+   earth.reflect(renderer,camera,p,dt,options,!!view)
    renderer.render(scene,camera)
  }
  function dispose(){
    if(view)overview()
-   controller.abort();releaseBike();habitat.dispose();wayside.dispose();earth.dispose()
+   store.dispose();local.dispose();scenery.dispose();el('maneuver').hidden=true
+   controller.abort();releaseBike();wake.dispose();habitat.dispose();wayside.dispose();earth.dispose()
    for(const item of [ring,arrow]){item.material.dispose();item.geometry.dispose()}
    scene.clear();renderer.renderLists.dispose()
    el('action').textContent=el('task').textContent=''
  }
  jump(route.start);identify(route.stops[0])
- return {p,ride,dispose,get viewing(){return !!view},back:()=>overview(),map:()=>atlas.open(menu),interact,reset:()=>command('reset'),
-   stats:()=>({district:habitat.stats(),terrain:earth.stats}),state}
+ return {p,ride,dispose,get viewing(){return !!view},back:()=>overview(),map:()=>atlas.open(menu),zoomRadar:atlas.zoomRadar,interact,pickup,reset:()=>command('reset'),
+   stats:()=>({district:habitat.stats(),terrain:earth.stats,signs:scenery.markers.length}),state}
 }
