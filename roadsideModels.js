@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {parkedCar} from './parkedCar.js'
+import {acquireStreetCars,carDetailDistance,streetFinish} from './streetCars.js'
 import {planMargins} from './streetMargins.js'
 
 // Geometry is manufactured once per prop type. Per-instance transforms are
@@ -88,6 +89,7 @@ export function roadsideModels(scene,geo,height,habitat,keepOut){
  const plan=planMargins(geo,habitat,keepOut)
  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.76})
  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.27,metalness:.29})
+ const fleet=acquireStreetCars(),finish=streetFinish()
  const wire=new T.MeshBasicMaterial({color:0x302e2b,side:T.DoubleSide})
  const shadow=new T.MeshBasicMaterial({map:contactMap(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1})
  const batches=[],temp=new T.Object3D()
@@ -96,7 +98,12 @@ export function roadsideModels(scene,geo,height,habitat,keepOut){
    batches.push({g,m,cast,pool,mesh:null})
    return (x,z,color=0xffffff)=>pool.push({x,z,matrix:temp.matrix.clone(),color:new T.Color(color)})
  }
- const cars=[0,1,2,3].map(i=>bucket(parkedCar(i),paint))
+ // Both levels use precisely the same placement and tint data.
+ const cars=fleet.models.map((near,i)=>{
+   const add=bucket(parkedCar(i),paint)
+   batches.push({g:near,m:finish,cast:true,pool:batches.at(-1).pool,mesh:null})
+   return add
+ })
  const bin=bucket(wheelBin(),material),concrete=bucket(linePole(false),material),steel=bucket(linePole(true),material)
  const span=bucket(cable(),wire,false)
  const shade=bucket(new T.PlaneGeometry().rotateX(-Math.PI/2),shadow,false)
@@ -138,12 +145,15 @@ export function roadsideModels(scene,geo,height,habitat,keepOut){
  function update(x,z,q){
    if((x-lastX)**2+(z-lastZ)**2<16&&q===quality)return
    lastX=x;lastZ=z;quality=q
+   const cut=carDetailDistance[q]
    for(const {mesh,m,pool} of batches){
-     const radius=(m===wire?29:0)+[49,72,96,124][q]
+     const radius=m===finish?cut:(m===wire?29:0)+[49,72,96,124][q]
      let count=0
-     for(const it of pool)if((it.x-x)**2+(it.z-z)**2<=radius*radius){
+     for(const it of pool){
+       const d=(it.x-x)**2+(it.z-z)**2
+       if(d>radius*radius||m===paint&&d<=cut*cut)continue
        mesh.setMatrixAt(count,it.matrix)
-       if(m===paint||m===material)mesh.setColorAt(count,it.color)
+       if(m===paint||m===finish||m===material)mesh.setColorAt(count,it.color)
        count++
      }
      mesh.visible=count>0;mesh.count=count
@@ -152,9 +162,10 @@ export function roadsideModels(scene,geo,height,habitat,keepOut){
    }
  }
  function dispose(){
-   for(const {g,mesh} of batches){mesh.removeFromParent();mesh.dispose();g.dispose()}
+   for(const {g,mesh,m} of batches){mesh.removeFromParent();mesh.dispose();if(m!==finish)g.dispose()}
+   fleet.release()
    shadow.map.dispose()
-   for(const m of [material,paint,wire,shadow])m.dispose()
+   for(const m of [material,paint,finish,wire,shadow])m.dispose()
  }
  return {update,blocked:plan.blocked,at:plan.at,dispose}
 }

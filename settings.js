@@ -1,4 +1,5 @@
 import {presets} from './graphics.js'
+import {applyPadScale} from './ridePads.js'
 export function showSettings({save,panel,controls,sync,sound,setVolume,language,toast,active}){
  const t=(ar,en)=>save.lang==='en'?en:ar
  const button=(action,label,style='')=>`<button class="${style}" data-a="${action}">${label}</button>`
@@ -13,10 +14,12 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
  ${toggle('assist',t('مساعدة المنعطفات في الحلبات','Circuit steering assist'))}
  ${toggle('autoGas',t('تسارع تلقائي','Auto throttle'))}
  ${range('sensitivity',t('حساسية التوجيه','Steering sensitivity'),save.sensitivity*100,50,150)}
+ ${range('padScale',t('حجم أزرار اللمس','Touch control size'),(save.padScale??1)*100,85,125)}
  ${toggle('tilt',t('التوجيه بإمالة الهاتف','Tilt steering'))}
  ${save.tilt?'<button id="calibrate">'+t('ثبّت الهاتف واضغط للمعايرة','Hold still and calibrate')+'</button>':''}
  ${toggle('haptics',t('اهتزاز عند الاصطدام','Impact vibration'))}
  ${range('volume',t('الصوت العام','Master volume'),save.volume*100)}
+ ${button('soundmix',t('الصوت والهاتف','Sound & phone'))}
  ${range('engineVolume',t('المحرك','Engine'),save.engineVolume*100)}
  ${range('effectsVolume',t('المؤثرات','Effects'),save.effectsVolume*100)}
  ${range('view',t('زاوية الرؤية','Field of view'),save.fov,50,85)}
@@ -50,6 +53,7 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
      else if(id==='view')save.fov=+el.value
      else if(id==='volume')setVolume(+el.value/100)
      else save[id]=+el.value/100
+     if(id==='padScale')applyPadScale(save.padScale)
      sound.mix(save.engineVolume,save.effectsVolume)
      sync()
    })

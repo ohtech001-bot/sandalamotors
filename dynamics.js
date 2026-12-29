@@ -336,7 +336,18 @@ export function stepRide(p,input,spec,dt,opts={}) {
   p.slide=prevSlip
   let yaw=demand
   const lean=clamp(atan(v*demand/G),sim?-.86:-.7,sim?.86:.7)
-  if(sim){
+  if(spec.car){
+    // Front-steered two-axle approximation. Limit lateral load by the same
+    // tyre patch as the bikes without applying motorcycle counter-steer.
+    const lockAngle=.55/(1+.009*speed*speed)
+    const radiusYaw=v*Math.tan(p.steer*lockAngle)/spec.wheelbase
+    const limit=grip*G/Math.max(.5,speed)
+    yaw=air?0:smooth(p.yawRate||0,clamp(radiusYaw,-limit,limit),sim?6:10,dt)
+    p.yawRate=yaw
+    p.lean=p.riderLean=p.rollRate=0
+    p.forkYaw=p.steer*lockAngle
+    p.slide=smooth(prevSlip,p.steer*p.slip*.085,air?.6:6,dt)
+  }else if(sim){
     yaw=bankTurn(p,spec,v,demand,(p.steer-oldSteer)/dt,grip,mass,air,dt)
   }else{
     p.yawRate=yaw

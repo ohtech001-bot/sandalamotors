@@ -102,6 +102,7 @@ try{
  await press('m')
  await click('[data-nav=home]')
  await click('#home [data-a=play]')
+ await click('[data-nav=jump]')
  await press('q')
  await orders.first().waitFor()
  assert.equal(await orders.count(),3)
@@ -111,5 +112,5 @@ try{
  await click('[data-abandon]')
  await timer.waitFor({state:'detached'})
  assert.deepEqual(errors,[])
- console.log('Live offers, timer, pause, cancellation, anti-teleport, classic, nitrous, Ctrl wheelie and Space drift passed')
+ console.log('Live offers, timer, pause, cancellation, anti-teleport, facilities, nitrous, Ctrl wheelie and Space drift passed')
 }finally{await browser.close()}

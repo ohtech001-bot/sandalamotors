@@ -23,6 +23,7 @@ const habitat={...h,blocked:(x,z,r)=>h.blocked(x,z,r)||plots.blocked(x,z,r),rese
 const signs=createHumps(scene,g,height)
 const margins=planMargins(g,habitat,(x,z,r)=>shopObstacle(shops,x,z,r)||signs.blocked(x,z,r))
 test('Furnishings stay off mapped streets and away from shops, across bends and intersections',()=>{
+ assert.equal(margins.items.filter(q=>q.second===206&&q.kind==='car').length,1)
  for(const k of ['bin','pole','car'])assert.ok(margins.items.filter(t=>t.kind===k).length>60)
  assert.ok(margins.wires.length>60)
  for(const item of margins.items){
@@ -46,6 +47,8 @@ test('Furnishings stay off mapped streets and away from shops, across bends and 
 test('Street tour follows six linked stops, through the central junction to Liwan',()=>{
  const ride=villageRide(streets,shops,net)
  assert.equal(ride.start.edge.road.id,'w123803816')
+ const first=net.route(ride.start.x,ride.start.z,ride.stops[0].stop)
+ assert.ok(Math.cos(ride.start.a-onLine(first.points,4).a)>.99)
  assert.equal(ride.stops.length,6)
  assert.equal(ride.stops.at(-1).trade,'liwan')
  let p=ride.start,total=0
@@ -58,7 +61,8 @@ test('Street tour follows six linked stops, through the central junction to Liwa
    }
    total+=path.meters;p=site.stop
  }
- assert.ok(total>700&&total<850)
+ assert.equal(ride.stops[0].trade,'piano')
+ assert.ok(Math.abs(total-963)<2)
  console.log('guided ride',total.toFixed(1),'m')
 })
 test('All four parked car silhouettes fit the common collision rectangle',()=>{

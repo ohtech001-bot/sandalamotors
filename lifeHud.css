@@ -1,0 +1,191 @@
+/* Screen-space anchors are shared with the touch pads. Leave the centre
+   clear for camera drags, pedestrians, turn arrows and the bike itself. */
+body.riding{
+ --side-l:max(2.65vw,calc(env(safe-area-inset-left) + 6px));
+ --side-r:max(2.65vw,calc(env(safe-area-inset-right) + 6px));
+ --foot:max(4dvh,calc(env(safe-area-inset-bottom) + 8px));
+ --ceiling:max(3dvh,calc(env(safe-area-inset-top) + 5px));
+ --radar:clamp(112px,min(15vw,23dvh),185px);
+ --glass:#101b22d6;--pearl:#faf9f5;--gold:#ffc364;--jade:#78dfce;
+ --utility-y:calc(var(--ceiling) + 49px);
+ --clock-width:109px;--reset-width:65px;--orders-width:115px;
+ --cue-x:50%;--cue-w:34vw;
+ overscroll-behavior:none
+}
+body.riding header{
+ direction:ltr;justify-content:flex-start;top:var(--ceiling);
+ left:var(--side-l);right:auto
+}
+body.riding header nav,.race-buttons{gap:0}
+body.riding header nav,.race-buttons{
+ overflow:hidden;border-radius:10px 4px;box-shadow:0 2px 7px #101b2224
+}
+body.riding header nav button,#series.live .race-buttons button,
+body.exploring #hud :is(#safeRoad,#skytime,#orders,.change-mode),body.riding header nav .balance{
+ width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+ background:#101b22d6;color:#faf9f4;border:0;border-radius:0;box-shadow:none;
+ backdrop-filter:none;-webkit-tap-highlight-color:transparent;
+ transition:background-color .14s,color .14s
+}
+body.riding header nav [data-a=pause],#series.live .race-buttons [data-e=pause]{
+ order:-1;background:#ffc364;color:#101b22
+}
+body.riding header nav [data-a=pause] svg{fill:currentColor}
+body.riding header nav button svg,#series.live .race-buttons button svg,
+body.exploring #hud :is(#safeRoad,#orders,.change-mode) svg{width:21px;height:21px;stroke-width:1.8}
+body.riding header nav .balance{
+ color:var(--pearl);width:auto;padding:0 13px;gap:8px;pointer-events:none;
+ font:italic 900 23px/1 'Barlow Condensed',Arial;
+ box-shadow:inset 1px 0 0 #faf9f531
+}
+body.riding header nav .balance em{
+ color:var(--gold);background:none;box-shadow:none;width:18px;height:18px;
+ border:1.6px solid currentColor;font:bold 15px/15px Arial;text-shadow:none
+}
+body.riding header nav .balance b{
+ max-width:12ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+body.exploring #hud :is(#safeRoad,#skytime,#orders,.change-mode){
+ position:absolute;top:var(--utility-y);gap:7px;color:var(--pearl);
+ line-height:1;font-size:14px;border-radius:4px
+}
+body.exploring #hud #skytime{
+ left:var(--side-l);width:var(--clock-width);font:700 13px/1 Arial;
+ font-variant-numeric:tabular-nums
+}
+body.exploring #hud #skytime::before{
+ width:12px;height:12px;border:1.5px solid var(--gold);background:
+ linear-gradient(var(--gold) 0 0) 5px 2px/1.5px 5px no-repeat,
+ linear-gradient(var(--gold) 0 0) 5px 6px/4px 1.5px no-repeat
+}
+body.exploring #hud #safeRoad{
+ left:calc(var(--side-l) + var(--clock-width) + 2px);width:var(--reset-width)
+}
+body.exploring #hud #safeRoad svg{color:inherit}
+body.exploring #hud #orders{
+ left:calc(var(--side-l) + var(--clock-width) + var(--reset-width) + 4px);
+ width:var(--orders-width);color:var(--gold)
+}
+body.exploring #hud .change-mode{
+ left:calc(var(--side-l) + var(--clock-width) + var(--reset-width) + var(--orders-width) + 6px);
+ color:var(--jade)
+}
+body.exploring #hud .change-mode svg{stroke-width:3;width:23px;height:23px}
+body.riding header nav button:focus-visible,#series.live .race-buttons button:focus-visible{
+ outline:2px solid #fff;outline-offset:-4px
+}
+body.exploring.on-foot #hud :is(#safeRoad,#bike-wear){display:none}
+body.exploring.on-foot #hud .change-mode{left:calc(var(--side-l) + var(--clock-width) + 2px)}
+body.exploring.on-foot #hud #orders{left:calc(var(--side-l) + var(--clock-width) + 48px);top:var(--utility-y)}
+body.riding header nav button:is(:hover,:focus-visible,:active),
+#series.live .race-buttons button:is(:hover,:focus-visible,:active),
+body.exploring #hud :is(#safeRoad,#skytime,#orders,.change-mode):is(:hover,:focus-visible,:active){
+ color:#101b22;background:#ffdeaa
+}
+body.riding #hud #mini{
+ top:var(--ceiling);right:var(--side-r);border:2px solid #ffffff9e;
+ background:var(--glass);box-shadow:0 0 0 3px #101b228c,0 3px 12px #06141d42
+}
+body.riding #hud #radar{width:var(--radar);height:var(--radar)}
+body.exploring #hud #radarZoom{
+ top:calc(var(--ceiling) + var(--radar) * .72 - 17px);
+ right:calc(var(--side-r) + var(--radar) - 17px);
+ border:1px solid #f8f7ef80;width:44px;height:44px;
+ background:#101b22e8;font:italic 900 17px/1 'Barlow Condensed',Arial
+}
+body.riding:not(.indoor):not(.crossing):not(.survey) #osm{
+ right:var(--side-r);top:calc(var(--ceiling) + var(--radar) + 10px);
+ font:10px/1.2 Arial;color:#fff;background:#101b22ad;text-decoration:none
+}
+body.riding:not(.indoor):not(.crossing) #osm:hover{text-decoration:underline}
+body.riding #hud #speed{right:var(--side-r);bottom:var(--foot)}
+body.riding #hud #road{
+ bottom:var(--foot);left:var(--side-l);padding:6px 14px;
+ border-radius:3px 3px 9px 3px;background:var(--glass);font-size:14px;
+ text-shadow:none;max-width:30vw;line-height:1.5
+}
+body.riding #hud #road::before{width:3px;height:17px;background:var(--gold);transform:none}
+body.exploring #hud #maneuver:not([hidden]),body.exploring #hud #ride-status{
+ top:var(--ceiling);left:var(--cue-x);max-width:var(--cue-w);width:max-content;
+ text-shadow:none;pointer-events:none
+}
+body.exploring #hud #maneuver:not([hidden]){
+ min-height:40px;gap:9px;line-height:1.32;color:var(--pearl);background:var(--glass);
+ border:0;border-radius:6px;box-shadow:none;padding:3px 12px
+}
+body.exploring #hud #maneuver b{color:var(--gold)}
+body.exploring #hud #maneuver.warning:not([hidden]){background:#982d23ef}
+body.exploring #hud #maneuver:not([hidden])~#ride-status{top:calc(var(--ceiling) + 44px)}
+body.exploring #hud #ride-status span{border:0;border-radius:4px;background:#221c19eb;color:#ffcb8e}
+body.exploring #hud #ride-status .critical{color:white;background:#a92e23f5}
+body.exploring #hud #ride-status #pursuit{background:#112d44ed;color:white;border-inline-start:4px solid #fa7364}
+body.riding #hud :is(#task,#action){
+ bottom:var(--foot);left:50%;transform:translateX(-50%);
+ padding:9px 14px;color:var(--pearl);background:var(--glass);
+ border-radius:6px;border:0;font:700 15px/1.45 Cairo,Arial;
+ max-width:34vw;text-shadow:none
+}
+body.riding #hud #action{background:var(--gold);color:#101b22;font-weight:900}
+body.riding #hud #action:not(:empty)~#task{bottom:calc(var(--foot) + 56px)}
+body.riding #hud #task:has(.courier-run){padding:0}
+body.riding #hud #road-service:not([hidden]){
+ left:var(--side-l);border:0;border-inline-start:3px solid #ff9678;
+ background:#101b22ed;border-radius:5px;text-shadow:none
+}
+body.riding #hud #road-service button{border:0;background:var(--gold);color:#101b22;border-radius:4px}
+#series.live .hud-panel{border-color:#ffc364;background:#101b22c9}
+#series.live .race-rank{color:#ffc364}
+#series.live .race-next{background:#101b22db;border-bottom-color:#ffc364}
+
+@media(pointer:coarse),(max-width:1060px){
+ body.riding{
+   --cue-x:54%;--cue-w:34vw;--reset-width:44px;--orders-width:44px;
+   --radar:clamp(82px,min(21vw,28dvh),154px)
+ }
+ body.riding header nav [data-a=full],body.exploring #hud #safeRoad span,
+ body.exploring #hud #orders :is(span,kbd){display:none}
+ body.riding header nav .balance{font-size:20px;padding:0 9px;gap:6px}
+ body.riding header nav .balance b{max-width:7ch}
+ body.riding:not(.indoor):not(.crossing):not(.survey) #osm{font-size:9px}
+ body.exploring #hud #maneuver:not([hidden]){font-size:13px;padding:3px 8px}
+ body.exploring #hud #ride-status{font-size:11px;gap:3px}
+ body.exploring #hud #ride-status span{padding:3px 6px}
+}
+@media(pointer:coarse){
+ body.riding #hud #speed{bottom:var(--above)}
+ body.riding #hud #road{display:none}
+ body.riding #hud :is(#task,#action){
+   bottom:var(--above);left:var(--side-l);transform:none;
+   max-width:42%;font-size:13px;padding:7px 11px
+ }
+ body.riding #hud #action{min-height:44px}
+ body.riding #hud #action:not(:empty)~#task{bottom:calc(var(--above) + 49px)}
+ body.on-foot #hud :is(#task,#action){
+   left:50%;transform:translateX(-50%);max-width:46vw;bottom:var(--foot)
+ }
+ body.on-foot #hud #action:not(:empty)~#task{bottom:calc(var(--foot) + 51px)}
+}
+@media(max-width:720px){
+ body.riding{--clock-width:90px;--cue-w:30vw;--cue-x:58%}
+ body.riding header nav [data-a=settings]{display:none}
+ body.riding header nav .balance b{max-width:5ch}
+ body.exploring #hud #skytime{font-size:12px;gap:4px}
+ body.exploring #hud #skytime::before{display:none}
+ body.exploring #hud #ride-status{white-space:normal;line-height:1.35;font-size:10px}
+ body.exploring #hud #maneuver:not([hidden]){font-size:12px}
+}
+@media(max-width:540px){
+ body.riding{--cue-x:59%;--cue-w:29vw;--radar:min(20vw,27dvh)}
+ body.exploring #hud #orders{top:calc(var(--utility-y) + 46px);left:var(--side-l)}
+ body.exploring #hud .change-mode{left:calc(var(--side-l) + var(--clock-width) + var(--reset-width) + 4px)}
+ body.exploring #hud #radarZoom{right:calc(var(--side-r) + var(--radar) - 20px)}
+ body.riding #hud #road-service:not([hidden]){top:53%;font-size:11px}
+}
+@media(max-height:440px){
+ body.riding #hud #road-service:not([hidden]){top:49%}
+ body.riding #hud:has(#road-service:not([hidden])) #task{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ body.riding header nav button,#series.live .race-buttons button,
+ body.exploring #hud :is(#safeRoad,#skytime,#orders,.change-mode){transition:none}
+}

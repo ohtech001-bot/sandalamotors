@@ -90,6 +90,8 @@ try{
   await page.locator('[data-nav=home]').click()
   console.log('Offline geographic layers, driving and field viewpoint verified.')
   await page.locator('[data-a="play"]').click()
+  await page.locator('[data-nav=facilities][aria-pressed=true]').waitFor()
+  await page.locator('[data-nav=jump]').click()
   await page.locator('#km:visible').waitFor()
   await page.keyboard.down('w')
   await page.waitForFunction(()=>Number(document.querySelector('#km').textContent)>6)

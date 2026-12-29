@@ -15,7 +15,7 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text().slice(0,180));console.log(errors.at(-1))}})
  await page.addInitScript(()=>{
-   if(!localStorage.sandala)localStorage.sandala=JSON.stringify({cash:20000,owned:[0,137],items:[0,1,4,7],quality:1.25,graphics:2})
+   if(!localStorage.sandala)localStorage.sandala=JSON.stringify({district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},cash:20000,owned:[0,137],items:[0,1,4,7],quality:1.25,graphics:2})
  })
  await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
  const sel=selector=>page.locator(selector)
@@ -26,7 +26,7 @@ try{
    await page.screenshot({path:'tools/works-'+name+'.jpg',quality:91})
  }
  await sel('body:not(.loading) [data-a=dealer]').click()
- await click('skip')
+ await page.locator('#display:visible').waitFor()
  await sel('#worksToggle').click()
  assert.equal(await sel('#brand').inputValue(),worksBrand)
  assert.equal(await sel('#models option').count(),12)
@@ -70,7 +70,7 @@ try{
    assert.ok(result.owned.includes(id)&&result.owned.includes(137))
    console.log(bike.name,stats)
  }
- await click('leave');await click('skip')
+ await click('leave');await page.keyboard.press('m');await page.locator('[data-nav=home]').click()
  await click('garage')
  for(const key of ['levels','brakes','tires','suspension']){
    await click(key)

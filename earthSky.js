@@ -9,8 +9,9 @@ import {sampleGrid} from './data.js'
 const color=v=>new T.Color(v)
 const {sin,cos,PI}=Math
 const {smoothstep}=T.MathUtils
+const limestone=color(0xd8c9af),wetGround=color(0x858c99),duskGround=color(0x645978)
 const haze=color(0xbad6e6),amber=color(0xf8b78c),night=color(0x263659),storm=color(0x899bae)
-const sunDay=color(0xfff2d9),sunLow=color(0xff975b),moon=color(0x99afff)
+const sunDay=color(0xfff6e8),sunLow=color(0xff975b),moon=color(0x99afff)
 
 // Approximate solar time, not a clock or a weather service. South is +Z.
 export function sunVector(hour,season,v){
@@ -187,6 +188,9 @@ export function valleySky(scene,group,settings){
    scene.environmentIntensity=.16+.54*day*(1.-clouds*.52)
    ambient.intensity=.61+.49*day+.25*clouds
    ambient.color.copy(haze).lerp(sunDay,gold*.46).lerp(moon,1-day)
+   // Pale walls and limestone return a broad warm fill. When the road
+   // darkens under rain, taper the bounce without dimming the horizon.
+   ambient.groundColor.copy(limestone).lerp(wetGround,wet?.88:clouds*.3).lerp(duskGround,1-day)
    sun.intensity=(.43+2.52*day)*(1-.86*clouds)
    sun.color.copy(sunDay).lerp(sunLow,gold).lerp(moon,1-day)
    if(Math.abs(hour-lastHour)>.05||lastSeason!==season||Math.abs(x-lastX)+Math.abs(z-lastZ)>21){

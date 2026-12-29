@@ -1,14 +1,15 @@
 import * as T from 'three'
 
-// Four generic traffic silhouettes in metres. The nose points down -Z.
-// Each shell, including the glazing and wheels, is a single indexed mesh.
-export function parkedCar(type){
- const [half,w,tyre,front,back,belt,tall,lo,hi,rf,rr,paint]=[
+// Dimensions shared by both traffic LODs in metres. The nose points down -Z.
+export const carProfiles=[
    [2.006,.862,.302,-1.28,1.264,.856,1.477,-1.132,1.879,-.47,1.304,0xe7e5dd],
    [2.277,.889,.314,-1.436,1.364,.889,1.437,-1.187,1.724,-.396,.941,0x9ca4ac],
    [2.211,.906,.348,-1.391,1.359,1.008,1.635,-1.192,2.087,-.544,1.391,0x373d44],
    [2.232,.886,.336,-1.407,1.406,.963,1.865,-1.427,2.172,-.806,1.963,0xe0ded7]
- ][type]
+]
+// Distant shell, including the glazing and wheels, in a single indexed mesh.
+export function parkedCar(type,paint=carProfiles[type][11]){
+ const [half,w,tyre,front,back,belt,tall,lo,hi,rf,rr]=carProfiles[type]
  const van=type===3,suv=type===2
  const positions=[],normals=[],colors=[],indices=[]
  const col=new T.Color(paint)

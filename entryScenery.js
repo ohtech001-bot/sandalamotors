@@ -1,8 +1,69 @@
 import * as T from 'three'
 import {onLine,gap,lengthOf} from './wayfinding.js'
 import {generator} from './habitatIndex.js'
+import {pianoFrontage} from './shopCorrections.js'
 
 const {sin,cos,PI}=Math
+// The cafe's foreground tree is visible all the way down to its roots.
+// Tapered limbs split from a winding stem with continuous bark ridges.
+function cafeTree(){
+ const p=[],tint=[],faces=[],sprays=[]
+ function branch(n,sections){
+   const start=p.length/3
+   for(const [j,[x,y,z,r]] of sections.entries()){
+     for(let i=0;i<n;i++){
+       const a=2*PI*i/n+.042*j,flute=sin(i*13.7)+.55*sin(i*29.4+.57*j)
+       const radius=r*(1+.12*flute),shade=(.88+.173*flute)*(j?.96:.58)
+       p.push(x+radius*cos(a),y,z+radius*sin(a))
+       tint.push(.177*shade,.12*shade,.079*shade)
+       if(!j)continue
+       const u=start+j*n+i,v=start+j*n+(i+1)%n
+       faces.push(u-n,u,v-n,v-n,u,v)
+     }
+   }
+ }
+ branch(18,[[0,-.21,0,.36],[0,.067,0,.287],[.06,.29,-.022,.195],[.09,.86,.036,.167],
+   [.03,1.28,.064,.156],[-.02,1.76,.024,.191],[-.034,2.09,-.031,.133],[.23,3.62,-.18,.056]])
+ for(let i=0;i<6;i++){
+   const a=i*2.4,c=cos(a),s=sin(a)
+   branch(8,[[0,1.57+.073*i,0,.102],[.28*c,2.03+.09*i,.28*s,.093],
+     [.69*c-.14*s,2.55+.074*i,.69*s+.14*c,.082],[.91*c,3.24+.082*i,.91*s,.056],
+     [1.25*c,4.12+.081*i,1.25*s,.026]])
+ }
+ // A light, open canopy as seen above the pale car at 03:26–03:29.
+ // Connect successive forks instead of placing complete olive trees aloft.
+ // Bark and secondary shoots are a single batch even on mobile.
+ const rand=generator('piano-winter-tree')
+ for(let i=0;i<6;i++){
+   const a=i*2.4,c=cos(a),sn=sin(a)
+   for(const fork of [-1,0,1]){
+     const angle=a+fork*(.46+.45*rand())
+     const out=.85+rand()*.94
+     const start=fork?[.91*c,3.24+.082*i,.91*sn,.051]:[1.25*c,4.12+.081*i,1.25*sn,.028]
+     const [x,y,z]=start
+     const rise=1.24+rand()*1.14
+     const point=u=>[x+cos(angle)*out*u+.17*sin(u*5.9),y+rise*u,z+sin(angle)*out*u+.12*sin(u*8),.039*(1-u)+.008]
+     branch(5,[start,point(.28),point(.58),point(1)])
+     for(const t of [.28,.58,1]){
+       const [u,h,v]=point(t)
+       const b=angle+(t===.58?1.1:-1.19)*(.46+rand()),d=.55+rand()*.53
+       const tx=u+cos(b)*d,tz=v+sin(b)*d,ty=h+.27+rand()*.79
+       branch(4,[[u,h,v,.017],[u+.54*(tx-u),h+.23,v+.38*(tz-v),.012],[tx,ty,tz,.003]])
+       for(const sign of [-1,1]){
+         const turn=b+sign*1.05
+         branch(3,[[tx,ty,tz,.006],[tx+.32*cos(turn),ty+.34+rand()*.11,tz+.32*sin(turn),.0015]])
+       }
+       if(rand()>.32)sprays.push([tx,ty,tz,b,.46+rand()*.86])
+     }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.userData.sprays=sprays
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ g.setIndex(faces);g.computeVertexNormals()
+ return g
+}
 // Fronds curve in their own vertical plane. Split leaflets cast broken shadows.
 function palmCrown(){
  const pos=[],colors=[],tri=[]
@@ -57,6 +118,7 @@ export function entryScenery(scene,geo,height,habitat,net,local){
  const group=new T.Group(),all=new Set(),markers=[]
  scene.add(group)
  const trunk=new T.CylinderGeometry(.13,.22,1,8)
+ const cafeStem=cafeTree()
  const cylinder=new T.CylinderGeometry(1,1,1,40)
  const box=new T.BoxGeometry(),crown=palmCrown(),sphere=new T.IcosahedronGeometry(1,0)
  const white=new T.MeshStandardMaterial({roughness:.8}),green=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -77,7 +139,7 @@ export function entryScenery(scene,geo,height,habitat,net,local){
      const inst=new T.InstancedMesh(geometry,m,objects.length)
      for(const [i,[matrix,color]] of objects.entries()){inst.setMatrixAt(i,matrix);inst.setColorAt(i,color)}
      inst.receiveShadow=true
-     inst.castShadow=geometry===crown||geometry===trunk||geometry===habitat.foliage.olive
+     inst.castShadow=geometry===crown||geometry===trunk||geometry===cafeStem||geometry===habitat.foliage.olive
      part.add(inst);all.add(inst)
    }
    batches.clear();group.add(part);clusters.push({part,x,z,r})
@@ -193,8 +255,40 @@ export function entryScenery(scene,geo,height,habitat,net,local){
  }
  // Palms and olive crowns seen over courtyard walls on the local drive.
  // Evaluate after shop and parking placement. Preserve the approach signs.
- function streetTrees(clear){
-   const trees=[],groups=new Map(),{leaves,olive}=habitat.foliage
+ function streetTrees(clear,clearApron=/** @type {(x:number,z:number,r:number)=>boolean} */(()=>true)){
+   // Entry verge instances predate the interactive lots. Compact their
+   // existing buffers in place so grass never pierces paved forecourts.
+   const matrix=new T.Matrix4(),shade=new T.Color()
+   for(const mesh of all){
+     if(mesh.geometry!==habitat.foliage.stalk)continue
+     let count=0
+     for(let i=0;i<mesh.count;i++){
+       mesh.getMatrixAt(i,matrix)
+       const xyz=matrix.elements
+       if(!clearApron(xyz[12],xyz[14],1.34))continue
+       if(count!==i){
+         mesh.setMatrixAt(count,matrix)
+         mesh.getColorAt(i,shade);mesh.setColorAt(count,shade)
+       }
+       count++
+     }
+     mesh.count=count
+   }
+   const trees=[],groups=new Map(),{leaves,olive,bush}=habitat.foliage
+   // 03:26. A high, spreading crown behind the pale car. Leave the sign
+   // visible below the branches and reserve the trunk before filling plots.
+   const {anchor,nx,nz}=pianoFrontage(geo)
+   const x=anchor.x+12.65*nz-2.93*nx,z=anchor.z-12.65*nx-2.93*nz
+   if(clear(x,z)&&habitat.clearance(x,z,5)>2.7&&!habitat.blocked(x,z,1.4)){
+     const y=height(x,z)
+     trees.push({x,z,date:false,size:1})
+     stems.push({x,z})
+     put(cafeStem,x,y,z,1,1,1,0,0xffffff,green)
+     for(const [u,h,v,a,w] of cafeStem.userData.sprays){
+       put(bush,x+u,y+h-.23,z+v,w,w*.62,w*.83,a,h>5.24?0xf0e6ba:0xb5bb98,leaves)
+     }
+     flush(x,z,5)
+   }
    for(const road of geo.roads){
      if(!road.section||road.section==='yard')continue
      const len=lengthOf(road.points),rng=generator('garden'+road.id)
@@ -237,7 +331,7 @@ export function entryScenery(scene,geo,height,habitat,net,local){
  },dispose(){
    group.removeFromParent()
    for(const mesh of all)mesh.dispose()
-   for(const g of [trunk,cylinder,box,crown,sphere,panel,pointer])g.dispose()
+   for(const g of [trunk,cafeStem,cylinder,box,crown,sphere,panel,pointer])g.dispose()
    white.dispose();green.dispose();sign.map.dispose();sign.dispose()
  }}
 }

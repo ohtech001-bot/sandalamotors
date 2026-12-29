@@ -94,19 +94,22 @@ export function createControls(save){
     const tilt=save.tilt&&neutral!==undefined&&screenAngle===rotation()?
       deadzone((neutral-angle)/25,.095):0
     const sensitivity=clamp(save.sensitivity||1,.5,1.5)
-    const turn=digital||dpad||stick||tilt
+    // A captured thumb on the walk pad also suppresses sensor steering at
+    // its neutral point. It must be possible to walk straight on a tilted phone.
+    const turn=digital||dpad||stick||(keys.walkPad?keys.walkTurn||0:tilt)
     drive.sensitivity=sensitivity
     // Change the stick response around its neutral point, retaining enough
     // steering travel for hairpins even at the lowest sensitivity.
     drive.turn=Math.sign(turn)*Math.abs(turn)**(1/sensitivity)
-    const gas=Math.max(+!!(keys.KeyW||keys.ArrowUp),button(pad,0),deadzone(button(pad,7),.05))
-    drive.brake=Math.max(+!!(keys.KeyS||keys.ArrowDown),button(pad,1),deadzone(button(pad,6),.05))
+    const gas=Math.max(+!!(keys.KeyW||keys.ArrowUp),button(pad,0),deadzone(button(pad,7),.05),keys.walkForward||0)
+    drive.brake=Math.max(+!!(keys.KeyS||keys.ArrowDown),button(pad,1),deadzone(button(pad,6),.05),keys.walkBack||0)
     drive.manualGas=gas
     drive.gas=drive.brake?0:save.autoGas?1:gas
     drive.reverse=!save.autoGas
     drive.drift=!!keys.Space
     drive.trick=!!(keys.ControlLeft||keys.ControlRight)||button(pad,3)>.5
     drive.boost=!!(keys.ShiftLeft||keys.ShiftRight)||button(pad,2)>.5
+    drive.sprint=drive.boost||!!keys.Sprint
     drive.camera=button(pad,4)>.5
     drive.reset=button(pad,5)>.5
     drive.pause=button(pad,9)>.5

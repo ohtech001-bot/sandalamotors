@@ -1,184 +1,121 @@
-#walk [data-k] span{display:block;pointer-events:none}
-#walk [data-k] svg{width:25px;height:25px;display:block}
+@import './lifeHud.css';
 
-/* Shared physical left / right controls. Leave the road between thumbs
-   clear of hit targets so a swipe there still orbits the chase camera. */
-@media (pointer:coarse),(max-width:900px){
+/* Compact, physical L/R controls in either language. Width is limited by
+   the size of both banks together, not just the height of the screen. */
+#touch .change-mode,#touch .sprint,#touch .walk-stick,#inside #walk div{display:none}
+#walk [data-k] span,#walk [data-k] svg{display:block;pointer-events:none}
+@media (pointer:coarse){
  #hud,.race-hud{
-   --side-l:max(2.7vw,calc(env(safe-area-inset-left) + 7px));
-   --side-r:max(2.7vw,calc(env(safe-area-inset-right) + 7px));
-   --foot:max(4.6dvh,calc(env(safe-area-inset-bottom) + 9px));
-   --key:clamp(56px,min(17dvh,11.3vw),85px);
-   --gap:clamp(6px,1vw,11px);
-   --stack:var(--key);
-   --above:calc(var(--foot) + var(--stack) + 12px)
+   --key:clamp(48px,min(16dvh * var(--pad-scale,1),10.5vw * var(--pad-scale,1),11.1vw),90px);
+   --gap:clamp(4px,.92vw,11px);
+   --above:calc(var(--foot) + var(--key) + 12px)
+ }
+ .race-hud{
+   --side-l:max(2.6vw,calc(env(safe-area-inset-left) + 7px));
+   --side-r:max(2.6vw,calc(env(safe-area-inset-right) + 7px));
+   --foot:max(4dvh,calc(env(safe-area-inset-bottom) + 7px))
  }
  #touch,#series .race-keys{
-   display:flex;align-items:end;justify-content:space-between;gap:0;
-   position:absolute;left:var(--side-l);right:var(--side-r);bottom:var(--foot);
-   direction:ltr;pointer-events:none;user-select:none;-webkit-touch-callout:none
+   display:flex;justify-content:space-between;align-items:flex-end;
+   position:absolute;inset:0;pointer-events:none;direction:ltr;
+   user-select:none;-webkit-touch-callout:none;
+   padding:0 var(--side-r) var(--foot) var(--side-l)
  }
  #touch .pad-bank,.race-keys .pad-bank{
    position:relative;display:flex;align-items:end;gap:var(--gap)
  }
- /* The hit area stays in place while the face depresses. */
- :is(#touch,#series.live .race-keys) button.pad,#inside #walk button[data-k]{
-   --rim:#abc5e291;--light:#445366f2;--dark:#101b29f7;--ink:#f6faff;
-   --accent:#ff9243;--radius:24%;
+ :is(#touch,#series.live .race-keys) button.pad,#inside #walk button[data-k],#touch .walk-stick{
+   --rim:#fbf8ec80;--fill:#101b22ae;--icon:#faf9f3;
    pointer-events:auto;position:relative;padding:0;border:0;isolation:isolate;
    background:transparent;box-shadow:none;backdrop-filter:none;
-   color:var(--ink);width:var(--key);height:var(--key);min-height:0;
-   border-radius:var(--radius);flex-direction:column;gap:1px;flex:none;
+   color:var(--icon);width:var(--key);height:var(--key);min-height:0;
+   border-radius:50%;flex:none;flex-direction:column;gap:1px;
    touch-action:none;-webkit-tap-highlight-color:transparent;
    transition:none;transform:none;line-height:1;overflow:visible
  }
- .pad::before,#walk [data-k]::before{
+ .pad::before,#walk [data-k]::before,#touch .walk-stick::before{
    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-   border-radius:inherit;border:1.5px solid var(--rim);
-   background:linear-gradient(165deg,var(--light),var(--dark) 73%);
-   box-shadow:0 3px 0 #030c1ade,0 6px 12px #02060b4a,
-     inset 0 1px 1px #fff3,inset 0 -4px 0 #04091345;
-   transition:transform 80ms ease-out,box-shadow 80ms ease-out
+   border-radius:inherit;border:1px solid var(--rim);background:var(--fill);
+   box-shadow:0 2px 7px #07131d44,inset 0 0 0 3px #101b221a;
+   transition:transform 90ms ease-out,background-color 90ms ease-out
  }
  :is(#touch,#series.live .race-keys) .pad svg,#inside #walk [data-k] svg{
-   display:block;width:calc(var(--key)*.48);height:calc(var(--key)*.48);
-   pointer-events:none;filter:drop-shadow(0 2px 1px #020b1866)
+   display:block;width:48%;height:48%;pointer-events:none
  }
  .pad span{
-   font:900 clamp(12px,calc(var(--key)*.2),17px)/1.25 Cairo,Arial;
-   text-shadow:0 1px 2px #090b18a6;pointer-events:none;white-space:nowrap
- }
- .pad:is(.turn,.aux)::after{
-   content:"";position:absolute;bottom:9%;width:26%;height:3px;border-radius:4px;
-   background:var(--accent);pointer-events:none
+   font:700 clamp(11px,calc(var(--key)*.185),16px)/1.1 Cairo,Arial;
+   text-shadow:none;pointer-events:none;white-space:nowrap
  }
  :is(#touch,#series.live .race-keys) button.turn{
-   width:calc(var(--key)*1.17);height:calc(var(--key)*.94);
-   --radius:45% 18% 18% 45% / 52% 20% 20% 52%
+   width:calc(var(--key)*1.2);height:var(--key);
+   border-radius:50% 10% 10% 50% / 55% 12% 12% 55%
  }
  :is(#touch,#series.live .race-keys) button.right{
-   --radius:18% 45% 45% 18% / 20% 52% 52% 20%
+   border-radius:10% 50% 50% 10% / 12% 55% 55% 12%;
+   margin-left:calc(3px - var(--gap))
  }
  .pad.right svg{transform:rotate(180deg)}
- .pad.turn svg{margin-bottom:5%}
  :is(#touch,#series.live .race-keys) button.gas{
-   --light:#ffbc68;--dark:#ff641c;--ink:#21150a;--rim:#ffd5a2;
-   width:calc(var(--key)*1.13);--radius:24% 39% 24% 24% / 24% 44% 24% 24%
+   --icon:#132128;--rim:#ffedc9;--fill:#ffc364f2;
+   width:calc(var(--key)*1.14);border-radius:30% 58% 30% 30% / 35% 62% 35% 35%
  }
- :is(#touch,#series.live .race-keys) .gas svg{filter:none}
- .pad.gas span{text-shadow:none}
  :is(#touch,#series.live .race-keys) button.brake{
-   --rim:#ff9388;--light:#582d36f5;--dark:#291924f7;
-   width:calc(var(--key)*1.05);height:calc(var(--key)*.94)
+   --rim:#ffb9a8cf;--icon:#ffd3c7;--fill:#281c21c7;
+   border-radius:30%
  }
- .pad.brake svg{color:#ff9286}
  :is(#touch,#series.live .race-keys) button.aux{
-   --radius:50%;--rim:#ffb172ba;--ink:#ffe6cc;
-   width:calc(var(--key)*.86);height:calc(var(--key)*.86);
-   margin:0 calc(var(--gap)*.5) calc(var(--key)*.04)
+   --rim:#efefed8f;--fill:#101b22bf;
+   width:max(44px,calc(var(--key)*.87));height:max(44px,calc(var(--key)*.87));
+   margin-bottom:calc(var(--key)*.05)
  }
  :is(#touch,#series.live .race-keys) button.aux svg{width:44%;height:44%}
- .pad.aux span{font-size:clamp(11px,calc(var(--key)*.16),14px);margin-bottom:5%}
- .pad.aux::after{display:none}
- :is(#touch,#series.live .race-keys) button.drift{
-   --ink:#ffe298;--rim:#ffd079dd;--light:#584126f5;--dark:#201a13f7
- }
- .pad.drift span{font-size:clamp(10px,calc(var(--key)*.15),13px)}
+ .pad.aux span{font-size:clamp(10px,calc(var(--key)*.158),13px)}
  :is(#touch,#series.live .race-keys) button.nitro{
-   --ink:#73f5ff;--rim:#5ceaffdd;--light:#09566af5;--dark:#061d34f7;
-   --accent:#0cc7ef
+   --icon:#9df3e5;--rim:#78dfce;--fill:#0d2e33c7
  }
- .pad.nitro span{font:italic 900 clamp(14px,calc(var(--key)*.23),18px)/1 'Barlow Condensed',Arial}
+ .pad.nitro span{font:italic 900 clamp(13px,calc(var(--key)*.23),18px)/1 'Barlow Condensed',Arial}
  :is(#touch,#series.live .race-keys) button.pad.on,#inside #walk button[data-k].on{
-   --ink:#fff;--rim:#ffdaac;--light:#fa9c3d;--dark:#c54310;--accent:#ff832e
+   --icon:#102027;--rim:white;--fill:#ffd389
  }
- :is(#touch,#series.live .race-keys) button.brake.on{
-   --rim:#ffd5ce;--light:#ff7566;--dark:#b9172b;--accent:#ff665b
- }
- .pad.brake.on svg{color:white}
- :is(#touch,#series.live .race-keys) button.nitro.on{
-   --rim:#ddffff;--light:#24c8e8;--dark:#035cb7;--accent:#2ce6ff
- }
- :is(#touch,#series.live .race-keys) button.gas.on{
-   --rim:#fff8db;--light:#ffe9ad;--dark:#ff9421;--ink:#1c1612
- }
+ :is(#touch,#series.live .race-keys) button.brake.on{--fill:#ff9d8d}
+ :is(#touch,#series.live .race-keys) button.nitro.on{--fill:#78dfce}
+ :is(#touch,#series.live .race-keys) button.gas.on{--fill:#ffebc7}
  .pad.on::before,#walk [data-k].on::before{
-   transform:translateY(2px) scale(.96);
-   box-shadow:inset 0 3px 5px #3b100734,0 0 0 2px var(--accent),0 0 16px var(--accent)
+   transform:scale(.93);box-shadow:0 0 0 3px #101b2269,0 0 0 5px var(--fill)
  }
- .pad.on::after{background:white}
  :is(#touch,#series.live .race-keys) .pad:focus-visible,#inside #walk button[data-k]:focus-visible{
    outline:3px solid #fff;outline-offset:4px
  }
  #hud #speed,.race-hud .race-speed{bottom:var(--above);right:var(--side-r)}
  .race-hud .race-radar{bottom:var(--above);left:var(--side-l)}
- #hud #action,#hud #task{bottom:var(--above);left:var(--side-l);border-radius:11px}
- #hud #action:not(:empty)~#task{bottom:calc(var(--above) + 54px)}
- #hud #action:not(:empty){min-height:44px;line-height:1.32;background:linear-gradient(140deg,#352517f2,#071425fa);color:#ffbd73}
- #inside #walk{--key:clamp(50px,14.6vw,63px);bottom:max(4dvh,calc(env(safe-area-inset-bottom) + 9px))}
- #walk [data-a=inspect]{margin-bottom:10px}
- /* Matching utility buttons, separate from the driving pads. */
- body.riding header{
-   top:max(3.2dvh,env(safe-area-inset-top));left:max(2.7vw,env(safe-area-inset-left));
-   direction:ltr;justify-content:flex-start
+ body.exploring #touch .change-mode{display:flex}
+ #touch .change-mode span>span{
+   position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
  }
- body.riding nav,.race-buttons{gap:6px}
- body.riding nav button,#series.live .race-buttons button,.exploring #safeRoad,.exploring #skytime{
-   height:44px;min-height:44px;min-width:44px;width:44px;padding:0;border-radius:13px;
-   background:linear-gradient(145deg,#2a3749ed,#091321ed);
-   border:1px solid #b8d1ef77;box-shadow:inset 0 1px #fff2,0 2px 4px #0108124d
+ #touch .change-mode>span{display:flex;align-items:center}
+ body.on-foot #touch .leave-seat,body:not(.on-foot) #touch .take-seat,
+ .on-foot #touch .pad-bank{display:none}
+ .on-foot #touch .sprint,.on-foot #touch .walk-stick{display:flex}
+ .on-foot #touch .walk-stick{
+   width:clamp(86px,var(--key)*1.85,155px);aspect-ratio:1;height:auto;--fill:#101b227d
  }
- body.riding nav button svg,#series.live .race-buttons button svg{width:22px;height:22px}
- .exploring #safeRoad,.exploring #skytime{top:calc(max(3.2dvh,env(safe-area-inset-top)) + 50px);left:max(2.7vw,env(safe-area-inset-left))}
- .exploring #skytime{width:94px}
- .exploring #safeRoad{left:calc(max(2.7vw,env(safe-area-inset-left)) + 100px)}
- .exploring #safeRoad span{display:none}
- .exploring #safeRoad svg{width:21px;height:21px}
- body.riding nav button:active,.exploring #skytime:active,.exploring #safeRoad:active,
- #series.live .race-buttons button:active{border-color:#ffb169;color:#ffb169}
- body.riding nav .balance{height:44px;border-radius:13px;padding-inline:10px}
- #hud #mini{top:max(3.2dvh,env(safe-area-inset-top));right:var(--side-r)}
+ .on-foot #touch .walk-stick svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .walk-stick i{
+   width:41%;aspect-ratio:1;pointer-events:none;border-radius:50%;background:#f8f8eccf;
+   border:1px solid #fff9;box-shadow:0 1px 6px #101b2288
+ }
+ .walk-stick[aria-pressed=true] i{background:#ffc364}
+ #inside #walk{--key:clamp(44px,calc(15dvh * var(--pad-scale,1)),70px);bottom:max(4dvh,calc(env(safe-area-inset-bottom) + 9px))}
+ #inside #walk div{display:flex;direction:ltr}
+ #inside #walk [data-k] span{width:100%;height:100%;display:grid;place-items:center}
+ #walk [data-a=inspect]{margin-bottom:6px}
 }
-@media(max-width:540px){
- #hud,.race-hud{
-   --key:clamp(52px,18vw,78px);--gap:clamp(5px,1.8vw,9px);
-   --aux:clamp(47px,14vw,61px);--stack:calc(var(--key) + var(--gap) + var(--aux));
-   --foot:max(3dvh,calc(env(safe-area-inset-bottom) + 10px))
- }
- .exploring.on-foot #hud{--stack:var(--key)}
- :is(#touch,#series.live .race-keys) button.aux{
-   position:absolute;bottom:calc(100% + var(--gap));margin:0;
-   width:var(--aux);height:var(--aux)
- }
- .pad.lift{right:1%}
- .pad.nitro{left:1%}
- .pad.drift{right:1%}
- .race-hud .race-radar{width:min(29vw,110px)}
- #hud .instruments,.race-hud .instruments{width:min(40vw,195px)}
- #hud #action,#hud #task{max-width:47%;padding:7px 10px}
- body.riding nav{display:grid;grid-template-columns:repeat(3,44px);pointer-events:none}
- body.riding nav button{pointer-events:auto}
- body.exploring nav{grid-template-rows:44px 44px auto}
- body.riding nav .balance{grid-row:2;grid-column:1/4;justify-self:start;width:max-content}
- body.exploring nav .balance{grid-row:3}
- body.riding nav .balance{height:34px;min-height:34px;gap:6px;font-size:15px}
- #hud #mini{border-width:2px}
- #hud #mini #radar{width:min(29vw,124px)}
-}
-@media(max-width:540px) and (orientation:landscape){
- #hud,.race-hud{--key:clamp(47px,13vw,56px);--gap:4px;--stack:var(--key)}
- :is(#touch,#series.live .race-keys) button.aux{
-   position:relative;inset:auto;width:44px;height:44px
- }
-}
-@media(max-width:435px) and (orientation:landscape){
+@media(pointer:coarse) and (max-width:450px){
  :is(#touch,#series.live .race-keys) button.pad:not(.aux){width:44px}
 }
-@media(max-width:360px) and (orientation:landscape){
- #hud,.race-hud{--stack:calc(var(--key) + 48px)}
- :is(#touch,#series.live .race-keys) button.drift{
-   position:absolute;bottom:calc(100% + 4px);left:0
- }
+@media(pointer:coarse) and (max-width:370px){
+ :is(#touch,#series.live .race-keys) button.drift{position:absolute;bottom:calc(100% + 5px);left:0}
+ #hud,.race-hud{--above:calc(var(--foot) + var(--key) + 55px)}
 }
 @media(prefers-reduced-motion:reduce){
  .pad::before,#walk [data-k]::before{transition:none}

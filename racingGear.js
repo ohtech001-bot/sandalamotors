@@ -10,8 +10,8 @@ export function gearFinish(leather,armor,windowRange){
  mask.fill(1,...windowRange)
  armor.geometry.setAttribute('lens',new T.BufferAttribute(mask,1))
  const lacquer=armor.material
- lacquer.roughness=.26;lacquer.metalness=.19
- lacquer.customProgramCacheKey=()=>'sandala-iridium-1'
+ lacquer.roughness=.32;lacquer.metalness=.12
+ lacquer.customProgramCacheKey=()=>'sandala-iridium-2'
  lacquer.onBeforeCompile=s=>{
    s.vertexShader='attribute float lens; varying float vLens;\n'+s.vertexShader.replace(
      '#include <begin_vertex>','#include <begin_vertex>\nvLens=lens;')
@@ -22,15 +22,15 @@ export function gearFinish(leather,armor,windowRange){
     vec3 eye=normalize(vViewPosition);
     vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
     float rim=pow(1.-clamp(dot(normal,eye),0.,1.),2.);
-    vec3 metalTint=mix(vec3(.36,.135,.036),vec3(.045,.205,.34),smoothstep(.08,.65,ray.y+rim*1.27));
+    vec3 metalTint=mix(vec3(.028,.04,.07),vec3(.083,.181,.245),smoothstep(.08,.65,ray.y+rim*1.27));
     diffuseColor.rgb=mix(diffuseColor.rgb,metalTint,vLens);
    `).replace('#include <opaque_fragment>',`
     float sky=smoothstep(-.18,.58,ray.y);
     float horizon=1.-smoothstep(.0,.11,abs(ray.y-.075));
     float strip=pow(max(0.,dot(ray,normalize(vec3(.3,.93,-.22)))),55.);
-    vec3 hue=mix(vec3(.19,.045,.019),vec3(.063,.21,.42),sky);
-    outgoingLight+=vLens*((.27+sky*.58)*hue+vec3(.62,.40,.16)*horizon*.55);
-    outgoingLight+=(.06+vLens*.65+rim*.33)*(strip*vec3(1.,.94,.81)+sky*vec3(.039,.075,.094));
+    vec3 hue=mix(vec3(.009,.014,.021),vec3(.062,.145,.222),sky);
+    outgoingLight+=vLens*((.27+sky*.58)*hue+vec3(.58,.69,.73)*horizon*.26);
+    outgoingLight+=(.034+vLens*.42+rim*.22)*(strip*vec3(1.,.94,.81)+sky*vec3(.039,.075,.094));
     #include <opaque_fragment>
    `)
  }
@@ -61,9 +61,12 @@ export function slider(p,s,base,w,h,d,angle,c){
  const ring=(band,t)=>{
    const [q,depth]=band
    const v=h*q*cos(t),x=w*depth
-   return off(base,s*(x*a-b*v),x*b+a*v,d*q*sin(t))
+   // Taper towards the lower edge. The moulded knee and shoulder cups
+   // follow the limb instead of ending in concentric metal discs.
+   const rim=d*q*sin(t)*(.91+.12*cos(t))+.22*v
+   return off(base,s*(x*a-b*v),x*b+a*v,rim)
  }
- const bands=[[.53,-.64,ink],[1,.03,ink],[.92,.41,tar],[.82,.56,c],[.71,.73,metal],[.45,.92,graphite],[0,1,tar]]
+ const bands=[[.53,-.64,ink],[1,.03,ink],[.91,.41,tar],[.86,.52,c],[.77,.65,graphite],[.45,.86,tar],[0,.92,tar]]
  for(let k=1;k<bands.length;k++)p.grid(bands[k][2],2,12,(i,j)=>ring(bands[k-1+i],j*PI/6))
 }
 
@@ -131,6 +134,14 @@ export function fullFace(m,p,y,z,shell,c){
    const bolt=(color,x,w,r)=>p.pipe(color,at(x,.012,-.023),at(x+w,.012,-.023),r,r,12)
    bolt(ink,.152,.019,.03);bolt(graphite,.17,.003,.021)
    bolt(metal,.173,.003,.01);bolt(ink,.176,.001,.005)
+   // Recessed fastening plate, hinge screw, chin intake and rubber seal.
+   for(const h of [-.011,.011]){
+     p.pipe(metal,at(.17,.012+h,-.038),at(.175,.012+h,-.038),.003,.003,7)
+   }
+   for(let j=0;j<3;j++){
+     const h=-.088-j*.009
+     p.pipe(ink,at(.07,h,-.191),at(.101,h+.018,-.164),.003,.002,6)
+   }
    p.shell(ink,[[z-.16,y+.107,.008,.004,s*.047],[z-.142,y+.12,.019,.01,s*.055],
      [z-.089,y+.148,.013,.008,s*.056],[z-.044,y+.158,.002,.001,s*.044]],8,.73)
    p.shell(shell,[[z+.034,y+.113,.018,.004,s*.103],[z+.096,y+.103,.043,.016,s*.091],

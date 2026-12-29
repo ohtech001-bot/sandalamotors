@@ -1,18 +1,3 @@
-/* Closed-course screens share the home treatment and use real venue stills. */
-#home main{width:min(35vw,58dvh,740px)}
-#home h1{margin-bottom:6cqw}
-@media(max-aspect-ratio:1/1){
- #home main{width:min(86vw,43dvh,520px)}
- #home .launch{gap:1.6cqw}
- #home h1{margin-bottom:4cqw}
-}
-@media(max-height:600px) and (min-aspect-ratio:1/1){
- #home main{width:min(38vw,56dvh);top:51%}
- #home h1{margin-bottom:3cqw}
- #home .launch{gap:1.2cqw}
- #home .launch button{min-height:clamp(30px,8.5dvh,43px);padding:0 5cqw;gap:3cqw}
- #home .launch .play{min-height:clamp(36px,10dvh,52px)}
-}
 .prefs label{min-height:48px;display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff19;font-size:15px;line-height:1.45}
 .prefs label :is(select,input){width:44%;min-height:36px;accent-color:var(--sun);margin:5px 0}
 .prefs label input[type=checkbox]{width:24px;height:24px}

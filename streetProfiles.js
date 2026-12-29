@@ -3,7 +3,10 @@
 export function streetFinish(road,x,z,seed){
  const id=road.id, lane=road.section==='lane'
  let binder=seed,dust=0
- if(id==='w123803818'&&z>=136&&z<194||id==='w123803812'&&x< -165||
+ if(id==='w678236166'&&x> -168){
+   // 03:08–03:23. Continuous unlined, pale pavement around the bend.
+   binder=229;dust=24
+ }else if(id==='w123803818'&&z>=136&&z<194||id==='w123803812'&&x< -165||
     id==='w123803822'&&x< -95&&z<5){
    // 07:36, 09:00, 15:14 · darker stretches of newly sealed pavement.
    binder=162;dust=2
@@ -32,7 +35,13 @@ export function streetFinish(road,x,z,seed){
 // left of the direction in the map data, which may differ from the camera.
 export function kerbPaint(road,x,z,s){
  const id=road.id
+ if(id==='w678236166'&&x> -174){
+   if(z> -166&&z< -144&&s===-1)return 'stop'
+   if(z> -193&&z< -143&&s===1)return 'red'
+   return 'black'
+ }
  if(id==='w123803822'){
+   if(x< -79&&z< -106)return 'black'
    if(s===1&&x>133&&x<153&&z< -96||
       s===1&&x>151&&z>130&&z<153||
       s===1&&x> -6&&x<9&&z< -135||

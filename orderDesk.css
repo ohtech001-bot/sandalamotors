@@ -1,6 +1,6 @@
 /* The route ticket shares the ink, amber and type of the riding instruments. */
 #orders{display:none}
-body.exploring:not(.on-foot) #orders{
+body.exploring #orders{
  position:absolute;display:flex;align-items:center;gap:8px;top:calc(4% + 58px);
  left:calc(max(4%,env(safe-area-inset-left)) + 194px);padding:0 12px;
  min-height:36px;background:#0e1c2deb;color:#ffbd75;border-radius:9px;border-color:#ffb05499;
@@ -57,7 +57,7 @@ dialog[data-panel=dispatch] article{position:relative}
 .courier-run.urgent bdi:first-child{color:#ff9071}
 .courier-run.urgent i{background:#ff7954}
 @media(pointer:coarse),(max-width:900px){
- body.exploring:not(.on-foot) #orders{
+ body.exploring #orders{
   top:calc(max(3.2dvh,env(safe-area-inset-top)) + 50px);left:calc(max(4%,env(safe-area-inset-left)) + 167px);
   min-height:44px;padding:0 10px;border-radius:12px
  }
@@ -84,7 +84,7 @@ dialog[data-panel=dispatch] article{position:relative}
 @media(max-width:740px){
  body.exploring #maneuver:not([hidden]){left:55%;max-width:26vw;font-size:11px;padding:3px 6px}
  #orders span{display:none}
- body.exploring:not(.on-foot) #orders{width:44px}
+ body.exploring #orders{width:44px}
  #hud #task:has(.courier-run){max-width:43%}
  .order-desk{grid-template-columns:1.24fr 1fr;gap:8px}
  .order-totals span+span{display:none}
@@ -94,7 +94,7 @@ dialog[data-panel=dispatch] article{position:relative}
 }
 @media(max-width:540px){
  body.exploring #maneuver:not([hidden]){left:54%}
- body.exploring:not(.on-foot) #orders{top:max(3.2dvh,env(safe-area-inset-top));left:calc(max(2.7vw,env(safe-area-inset-left)) + 150px)}
+ body.exploring #orders{top:max(3.2dvh,env(safe-area-inset-top));left:calc(max(2.7vw,env(safe-area-inset-left)) + 150px)}
  .courier-run{gap:4px;font-size:11px;padding:5px 6px 8px}
  .courier-run bdi{font-size:12px;min-width:0}
  .order-detail p{font-size:10px}

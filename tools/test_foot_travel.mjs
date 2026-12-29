@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {beginWalk,stepWalk} from '../footTravel.js'
+import {createControls} from '../controls.js'
 import {createNetwork,gap} from '../wayfinding.js'
 import {integrateStreetData,inbound,villageEntries,islandBlocked} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
@@ -46,6 +47,31 @@ test('Dismount leaves an independent stationary bike on grade and preserves mile
    assert.equal(s.frontSpin,143);assert.equal(s.rearSpin,145)
    assert.equal(s.v,0);assert.equal(s.fuel,54);assert.equal(s.rpm,0)
  }
+})
+
+test('Analog walking and sprint respect obstacles without spending nitro or changing mileage',()=>{
+ const state=make(),{p}=state
+ beginWalk(state)
+ const controls=createControls({autoGas:true})
+ const half=controls.read({walkPad:true,walkForward:.5,walkTurn:.25})
+ near(half.turn,.25)
+ stepWalk(state,half,1)
+ near(p.walkVelocity,.81)
+ near(p.a,.52)
+ p.a=0
+ const sprint=controls.read({walkPad:true,walkForward:1,Sprint:true})
+ assert.equal(sprint.boost,false)
+ stepWalk(state,sprint,1)
+ near(p.walkVelocity,3.84)
+ state.obstacle=(x,z)=>z< -5&&z> -5.05
+ assert.equal(stepWalk(state,controls.read({KeyW:true,ShiftLeft:true}),1),'blocked')
+ assert.ok(p.z>=-5)
+ stepWalk(state,controls.read({walkBack:1,Sprint:true}),1)
+ near(p.walkVelocity,-1.08)
+ stepWalk(state,controls.read({}),1)
+ near(p.walkVelocity,0)
+ near(p.fuel,54);near(p.distance,143)
+ controls.dispose()
 })
 
 test('Try the opposite side when necessary, never dismount through a fence or in midair',()=>{

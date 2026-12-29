@@ -12,7 +12,7 @@ export function collisionSpeed(speed,dx,dz,x,z,occupied){
  return n<1e-6?speed:Math.min(speed,speed*Math.abs(dx*nx+dz*nz)/n)
 }
 
-export function createImpact({save,sync,sound,patrol,pedestrians,kindAt,clock}){
+export function createImpact({save,sync,sound,patrol,pedestrians,kindAt,clock,rescue}){
  let last=-1
  return function impact(x,z,speed,dx,dz,spec){
    if(speed<.35)return false
@@ -26,6 +26,7 @@ export function createImpact({save,sync,sound,patrol,pedestrians,kindAt,clock}){
      sound.event('hit')
      if(save.haptics)navigator.vibrate?.(loss>=15?[60,35,40]:24)
      patrol.incident(kind,speed)
+     if(loss>=35&&normalSpeed>=20)rescue?.()
      last=clock()
      return true
    }

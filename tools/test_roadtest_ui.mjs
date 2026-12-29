@@ -14,7 +14,7 @@ try{
   page.setDefaultTimeout(30000)
   await page.addInitScript(()=>{
     if(!localStorage.sandala)localStorage.sandala=JSON.stringify({
-      owned:[0,138,139],id:0,simulation:true,cash:180,quality:1.25,graphics:2
+      owned:[0,138,139],id:0,district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},simulation:true,cash:180,quality:1.25,graphics:2
     })
   })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})

@@ -23,9 +23,10 @@
     "streetMargins.js","roadsideModels.js","parkedCar.js","liwanYard.js","trafficCalming.js","residential.js",
     "shopWindows.js","streetLife.js","districtAudio.js","buildingKit.js","rideLens.js","roomRays.js","daylight.js",
     "flock.js","bikeLight.js","bikeSurfaces.js","dispatch.js","orderDesk.js","courierCase.js",
+    "phoneData.js","phoneHand.js","phonePhotos.js","radio.js","audio.js","phoneApps.js","phone.js",
     "villageTime.js","villageWeather.js","villageLife.js","prayerAudio.js","footTravel.js",
     "motoFinish.js","racingGear.js","bike.js","superbike.js","coachwork.js","raceTrim.js",
     "roadSurface.js","wetMirror.js","raceFabric.js","landscape.js","roadWake.js","stormSky.js","armIK.js",
-    "localize.js", "raceHud.js", "settings.js", "friends.js", "tools/browser.d.ts"
+    "notifications.js", "lifePanels.js", "lifeProfiles.js", "localize.js", "raceHud.js", "settings.js", "friends.js", "tools/browser.d.ts"
   ]
 }

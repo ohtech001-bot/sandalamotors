@@ -1,6 +1,7 @@
 import {gap,onMap,yaw} from './wayfinding.js'
 import {inbound,islandBlocked} from './villageRoads.js'
 import {generator} from './habitatIndex.js'
+import {advanceChassis,trafficProfile} from './trafficMotion.js'
 
 // Directed lanes share actual junction nodes. A turn joins the two trimmed
 // tangents with a quadratic curve, sampled once and measured in road metres.
@@ -165,12 +166,14 @@ export function advanceTraffic(fleet,p,dt){
    c.limit=limit
  }
  for(const c of fleet){
-   c.speed+=Math.max(-dt*8,Math.min(2*dt,c.limit-c.speed))
+   const oldSpeed=c.speed,oldYaw=c.a
+   c.speed+=Math.max(-dt*8,Math.min(trafficProfile(c.id)[2]*dt,c.limit-c.speed))
    c.d+=dt*c.speed
    while(c.d>=c.link.length){
      c.d-=c.link.length
      c.link=choose(c.link.next,c)
    }
    lanePosition(c.link,c.d,c)
+   advanceChassis(c,dt,oldSpeed,oldYaw)
  }
 }

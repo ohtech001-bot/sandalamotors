@@ -29,11 +29,11 @@ The atlas links to individual public Google Maps listings. Five pins use the cen
 | [سوبر ماركت أبناء مصطفى قاسم](https://www.google.com/maps?cid=13267553132395059361) | 8G4QG8CF+R3 | The grocery sign on the historical canopy informed this display. The business name may have changed. |
 | [سوبر ماركت الريم](https://www.google.com/maps?cid=13286553343038050703) | 8G4QG8FF+PW | Approximate wall and original display. |
 | [سوبرماركت وخضار مهند العمري](https://www.google.com/maps?cid=13122282426435700335) | 8G4QG8CF+2P | Original freestanding produce stall. |
-| [ملحمة العمري](https://www.google.com/maps?cid=15899336550278451788) | 8G4QG8CC+GG | Arabic interpretation of מעדניית עומרי בשר ועוד. Original pavilion. |
+| [ملحمة العمري](https://www.google.com/maps?cid=15899336550278451788) | 8G4QG8CC+GG | Source cell retained. Owner correction places the atlas marker and counter on the opposite side of the same street. |
 | [مغسلة القرية](https://www.google.com/maps?cid=1969044598442172997) | 8G4QG8CF+QC | Arabic translation of רחיצת הכפר. Original shallow facade. |
 | [مشتل أزهار المرج](https://www.google.com/maps?cid=12805995297172921238) | 8G4QG8G9+5X | Roadside nursery display, see the Overture record above. |
 | [ليوان كافيه](https://www.google.com/maps/search/?api=1&query=32.520325,35.323380) | 32.520325, 35.323380 | Owner-supplied pin overrides the centre of the public listing cell. |
 | [بيتسا البلد](https://www.google.com/maps/search/?api=1&query=32.521061,35.325188) | 32.521061, 35.325188 | Owner-supplied pin. |
-| بيانو كافيه | Pending | Owner-supplied name. The temporary game location has no external address or Maps link. |
+| بيانو كافيه | Entrance junction 2 | Owner direction and drive video 03:25–03:28. Right immediately after the left turn. The door location is approximate. |
 
 The graphics, signs and window contents are original drawings. No Google map tiles, photographs, logos or 3D meshes are bundled. Delivery routes, rewards and parcels are simulated gameplay.

@@ -33,7 +33,7 @@ try{
  })
  page.setDefaultTimeout(55000)
  await page.goto(new URL(target,import.meta.url).href)
- await page.locator('body:not(.loading) [data-a=play]').tap()
+ await page.locator('body:not(.loading) [data-a=explore]').tap()
  const shot=async place=>{
    await page.waitForTimeout(1200)
    await page.evaluate(()=>{window.stats.length=0;window.track=true})
@@ -52,7 +52,7 @@ try{
    if(!baseline){
      assert.deepEqual(report.resolution,[844,390])
      // Leave some headroom for different placements of traffic and pedestrians.
-     const [triangles,calls]=place==='mountain'?[480000,135]:[650000,255]
+     const [triangles,calls]=place==='fields'?[480000,135]:[650000,255]
      assert.ok(report.triangles<triangles,place+' triangle budget exceeded')
      assert.ok(report.calls<calls,place+' draw call budget exceeded')
    }
@@ -60,8 +60,8 @@ try{
  }
  await shot('village')
  const tap=a=>page.locator('[data-a="'+a+'"]:visible').first().tap()
- for(const [index,place] of [[2,'shops'],[8,'mountain']]){
-   await tap('map');await tap('go-'+index);await shot(place)
+ for(const [index,place] of [[3,'shops'],[4,'fields']]){
+   await tap('map');await page.locator('.atlas-list button').nth(index).tap();await page.locator('[data-nav=jump]').tap();await shot(place)
  }
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import {transfer} from './phoneData.js'
 import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { createElement, Rotate3d, Plus, Minus, Scan, Gauge, PaintBucket, Shirt, ArrowRightLeft,
@@ -33,7 +34,7 @@ function release(root) {
   resources.forEach(resource => resource.dispose())
 }
 
-function studio(host, bike, save, label, signal) {
+export function studio(host, bike, save, label, signal) {
   renderer ??= new T.WebGLRenderer({antialias:true, powerPreference:'low-power'})
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.07
@@ -52,6 +53,7 @@ function studio(host, bike, save, label, signal) {
   scene.background = new T.Color(0x222c38)
   scene.fog = new T.FogExp2(0x141b26,.057)
   let frame, disposed = false, model, rider = false, tilt = .18, zoom = 1
+  let car=false,cockpit=false
   const initialYaw = 2.13
   pivot.rotation.y = initialYaw
   function draw() {
@@ -61,12 +63,19 @@ function studio(host, bike, save, label, signal) {
       const w = host.clientWidth, h = host.clientHeight
       if (!w || !h) return
       camera.aspect = w/h
-      const target = rider ? .83 : .57
-      const scale = Math.max(rider ? 2.35 : 1.95, 2.96/camera.aspect)
+      const target = car?.8:rider ? .83 : .57
+      const scale = car?Math.max(3.15,5.9/camera.aspect):Math.max(rider ? 2.35 : 1.95, 2.96/camera.aspect)
       const distance = Math.max(3.5,scale/(2*Math.tan(16*Math.PI/180)))
       camera.position.set(0,target+distance*Math.sin(tilt),distance*Math.cos(tilt))
       camera.lookAt(0,target,0)
-      camera.zoom = zoom
+      camera.fov=cockpit?76:32
+      if(cockpit){
+        pivot.rotation.y=0
+        const eye=model.g.userData.eye
+        camera.position.copy(eye)
+        camera.lookAt(eye.x,eye.y-.22,eye.z-1)
+      }
+      camera.zoom = cockpit?1:zoom
       camera.updateProjectionMatrix()
       renderer.render(scene,camera)
     })
@@ -137,7 +146,7 @@ function studio(host, bike, save, label, signal) {
   ctx.fillRect(0,0,128,128)
   const map = new T.CanvasTexture(shadowCanvas)
   const shadow = new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})
-  mesh(new T.PlaneGeometry(1.1,2.6),shadow,[0,-.001,0],true,pivot)
+  const shade=mesh(new T.PlaneGeometry(1.1,2.6),shadow,[0,-.001,0],true,pivot)
   const contacts = [1,-1].map(() => mesh(new T.PlaneGeometry(.37,.54),shadow,[0,0,0],true,pivot))
   let wheelbase = 0, basePaint, activeId, paints
   function show(id, draft, withRider) {
@@ -145,6 +154,8 @@ function studio(host, bike, save, label, signal) {
       pivot.remove(model.g)
       release(model.g)
     }
+    car=cockpit=false
+    shade.scale.setScalar(1)
     activeId = id
     rider = withRider
     basePaint = bikes[id].color
@@ -168,13 +179,15 @@ function studio(host, bike, save, label, signal) {
   }
 
   function adjust(action, amount) {
+    if(action==='interior'&&car)cockpit=!cockpit
+    else if(cockpit){cockpit=false;pivot.rotation.y=initialYaw}
     if (action==='reset') {
       zoom = 1
       pivot.rotation.y = initialYaw
       tilt = .18
     } else if (action==='rotate') pivot.rotation.y += amount
     else if (action==='tilt') tilt = clamp(tilt+amount,.015,.92)
-    else zoom = clamp(zoom * amount,.78,2.7)
+    else if(action!=='interior')zoom = clamp(zoom * amount,.78,2.7)
     host.classList.toggle('pit-detail',zoom>1.15)
     draw()
   }
@@ -212,7 +225,15 @@ function studio(host, bike, save, label, signal) {
     e.stopPropagation()
     adjust(...change)
   },{signal})
-  return { show, finish, adjust, dispose() {
+  function display(g,isCar){
+    if(model){pivot.remove(model.g);release(model.g)}
+    model={g};pivot.add(g)
+    car=isCar;cockpit=false;rider=false
+    shade.scale.set(isCar?2.9:1,isCar?2.3:1,1)
+    for(const [i,spot] of contacts.entries())spot.position.z=(i?1:-1)*(isCar?1.3:.54)
+    draw()
+  }
+  return {show,finish,adjust,display,dispose() {
     disposed = true
     cancelAnimationFrame(frame)
     resize.disconnect()
@@ -307,7 +328,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
   closeButton.setAttribute('aria-label',t('إغلاق','Close'))
   const funds = document.createElement('div')
   funds.className = 'pit-funds'
-  funds.innerHTML = icon('Coins')+'<b dir="ltr"></b>'
+  funds.innerHTML = '₪ <b dir="ltr"></b>'
   funds.setAttribute('aria-live','polite')
   label.after(funds)
   const updateFunds = () => { funds.lastElementChild.textContent = save.cash.toLocaleString('en-US') }
@@ -383,11 +404,11 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
         <div class="pit-wear"><i style="width:${damage}%"></i></div>
       </div>
       <button data-a="repair" ${price>save.cash?'disabled':''}>
-        ${icon('Wrench')}${t('إصلاح','Repair')}${icon('Coins')}<b dir="ltr">${price}</b>
+        ${icon('Wrench')}${t('إصلاح','Repair')}₪ <b dir="ltr">${price}</b>
       </button>
       ${required?'<small>'+t('توقّفت الدراجة. يلزم الإصلاح عند تلف 30٪.','Bike stopped. Repair required at 30% damage.')+'</small>':''}
-      ${price>save.cash?'<small>'+t('ينقصك ','Short by ')+(price-save.cash)+t(' عملة',' coins')+'</small>':''}
-      ${shiftPay(save)?'<button class="pit-work" data-a="workshop">'+t('اعمل في الورشة','Work in the garage')+' +'+shiftPay(save)+' ϟ</button>':''}`
+      ${price>save.cash?'<small>'+t('ينقصك ','Short by ')+(price-save.cash)+t(' ₪',' ₪')+'</small>':''}
+      ${shiftPay(save)?'<button class="pit-work" data-a="workshop">'+t('اعمل في الورشة','Work in the garage')+' +'+shiftPay(save)+' ₪</button>':''}`
   }
   function repair() {
     if(!repairBike(save))return
@@ -419,7 +440,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
       </div>
       <button data-a="upgrade" class="pit-primary" ${full || !afford?'disabled':''}>
         ${full ? icon('Check')+selected : (afford ? t('ترقية','Upgrade')+' '+selected : t('تحتاج إلى','Need'))+
-          ' '+icon('Coins')+' <b>'+ (afford?cost():cost()-save.cash) +'</b>'}
+          ' '+'₪ <b>'+ (afford?cost():cost()-save.cash) +'</b>'}
       </button>`
   }
   function compareTab() {
@@ -478,7 +499,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
   function upgrade() {
     const price = cost()
     if (level(part)>=maxLevel || save.cash<price) return
-    save.cash -= price
+    transfer(save,-price,'tuning')
     save[part][id] = level(part)+1
     sync()
     updateFunds()
@@ -531,6 +552,7 @@ export function openPaddock({dialog, body, save, bike, sync, toast, dealer, gear
   },{signal})
   body.addEventListener('change',({target}) => {
     if (target.dataset.pick==='owned' && save.owned.includes(Number(target.value))) {
+      save.market.active = ''
       save.id = id = Number(target.value)
       selectBike()
       sync()

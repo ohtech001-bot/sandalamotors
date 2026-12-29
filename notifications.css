@@ -1,0 +1,49 @@
+/* One compact rail, kept above the riding controls. Also works when moved
+   into a native modal, which sits in a separate browser top layer. */
+#notices:not([hidden]){
+ --signal:#ffc364;
+ position:fixed;z-index:12;top:max(var(--notice-top,max(14vh,104px)),calc(env(safe-area-inset-top) + 8px));
+ left:50%;right:auto;transform:translateX(-50%);pointer-events:none;
+ display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+ grid-template-rows:auto auto;column-gap:13px;width:max-content;max-width:min(41vw,400px);
+ padding:9px 15px 10px;border:0;border-inline-start:3px solid var(--signal);border-radius:3px;
+ color:#f7f6ef;background:rgba(16,27,34,.94);box-shadow:0 5px 17px #030e1652;
+ text-align:start;font:700 15px/1.42 Cairo,Arial,sans-serif;overflow-wrap:anywhere;
+ animation:notice-in .2s ease-out both
+}
+#notices[data-tone=positive]{--signal:#78dfce}
+#notices[data-tone=warning]{--signal:#ffb678}
+#notices[data-tone=critical]{--signal:#ff9485}
+#notices svg{width:25px;height:25px;stroke-width:1.8;grid-row:1/3;color:var(--signal)}
+#notices b{color:var(--signal);font-size:13px;font-weight:900}
+#notices span{font-variant-numeric:tabular-nums;text-wrap:balance}
+#notices[data-phase=exit]{animation:notice-out .16s ease-in both}
+#notices.still{animation:none}
+dialog #notices{--notice-top:7vh}
+@keyframes notice-in{
+ from{opacity:0;transform:translate(-50%,-6px)}
+ to{opacity:1;transform:translate(-50%,0)}
+}
+@keyframes notice-out{to{opacity:0;transform:translate(-50%,-4px)}}
+@media(prefers-reduced-motion:reduce){
+ #notices:not([hidden]){animation:none}
+}
+@media(pointer:coarse),(max-height:610px),(max-width:900px){
+ #notices:not([hidden]){
+   top:max(var(--notice-top,56px),calc(env(safe-area-inset-top) + 4px));
+   column-gap:8px;max-width:min(43vw,340px);padding:5px 10px;
+   font-size:13px;line-height:1.35
+ }
+ #notices svg{width:20px;height:20px}
+ #notices b{font-size:11px}
+ dialog #notices{max-width:68vw}
+}
+@media(max-width:1060px),(pointer:coarse),(max-height:610px){
+ /* Keep the center lane clear of the two HUD tool rows and both thumb zones. */
+ body.riding>#notices:not([hidden]){
+   top:calc(var(--ceiling,3dvh) + 4px + var(--notice-turn,0px) + var(--notice-wear,0px));
+   left:var(--cue-x,54%);max-width:min(var(--cue-w,34vw),350px)
+ }
+ body.exploring:has(#maneuver:not([hidden]))>#notices{--notice-turn:44px}
+ body.exploring:has(#ride-status span:not(:empty))>#notices{--notice-wear:28px}
+}

@@ -6,7 +6,7 @@ import {chromium} from 'playwright'
 const game=new URL('../Sandala.html',import.meta.url)
 const errors=[]
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const required=['explore','play','events','dealer','garage','shop','help','settings','full','audio']
+const required=['piano','continue','newlife','multiplayer','explore','play','events','market','dealer','garage','shop','help','settings','full','audio']
 
 function inspectMenu(actions){
   const problems=[]
@@ -40,7 +40,7 @@ async function testDevice(touch,sizes){
   page.setDefaultTimeout(40000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,240))})
-  await page.addInitScript(()=>{localStorage.sandala=JSON.stringify({cash:1975,meters:4567,volume:.37})})
+  await page.addInitScript(()=>{localStorage.sandala=JSON.stringify({district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},cash:1975,meters:4567,volume:.37})})
   await page.goto(game.href,{waitUntil:'networkidle'})
   await page.waitForSelector('body:not(.loading) #home main')
   const home=page.locator('#home')
@@ -75,13 +75,15 @@ async function testDevice(touch,sizes){
   await activate(audio)
   assert.equal(await volume(),.37)
   if(!touch){
-    for(const [key,expected] of [['ArrowDown','explore'],['ArrowUp','shop'],['ArrowDown','explore'],['ArrowDown','play'],['ArrowDown','events'],['ArrowDown','garage']]){
+    for(const [key,expected] of [['ArrowDown','continue'],['ArrowUp','help'],['ArrowDown','continue'],['ArrowDown','newlife'],['ArrowDown','explore'],['ArrowDown','garage']]){
       await page.keyboard.press(key)
       assert.equal(await page.evaluate(()=>document.activeElement.dataset.a),expected)
     }
     await page.keyboard.press('Enter')
     await page.locator('dialog[open][data-panel="garage"]').waitFor()
     await page.keyboard.press('Escape')
+    await page.keyboard.press('m');await page.locator('[data-nav=home]').click()
+    await home.waitFor()
   }
   for(const panel of ['help','settings','garage']){
     await activate(page.locator(`:is(#home,header) [data-a="${panel}"]:visible`).first())
@@ -90,6 +92,7 @@ async function testDevice(touch,sizes){
     if(panel==='settings')await page.keyboard.press('Escape')
     else await activate(dialog.locator('[data-a=close]').first())
     await dialog.waitFor({state:'hidden'})
+    if(panel==='garage'){await page.keyboard.press('m');await activate(page.locator('[data-nav=home]'))}
     await home.waitFor()
   }
   const {cash,meters}=await page.evaluate(()=>JSON.parse(localStorage.sandala))

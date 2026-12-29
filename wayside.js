@@ -1,7 +1,9 @@
 import * as T from 'three'
-import {vehicle} from './effects.js'
+import {carProfiles,parkedCar} from './parkedCar.js'
+import {acquireStreetCars,streetFinish,carDetailDistance} from './streetCars.js'
 import {gap,yaw,onMap,inside} from './wayfinding.js'
 import {trafficLanes,seedTraffic,advanceTraffic} from './traffic.js'
+import {addTrafficMotion,trafficProfile} from './trafficMotion.js'
 import {createFlock} from './flock.js'
 
 // A small fictional fleet. Each vehicle follows its mapped lane, slows
@@ -13,9 +15,31 @@ export function createWayside(scene,geo,net,habitat,height){
  // Small audio-only snapshots keep the scene graph out of the audio mixer.
  const echo={cars:fleet.map(({id})=>({id,x:0,z:0,a:0,speed:0,visible:false})),town:false,quiet:false}
  let soundX=Infinity,soundZ=Infinity
+ const detail=acquireStreetCars()
+ const farPaint=new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.25})
+ const paints=new Set(),shells=new Map()
+ function addCar(id,moving){
+   const [type,paint]=trafficProfile(id)
+   const key=type+':'+paint
+   if(!shells.has(key))shells.set(key,parkedCar(type,paint))
+   const far=shells.get(key),near=detail.models[type]
+   const finish=streetFinish(type,paint)
+   const move=moving&&addTrafficMotion(finish,carProfiles[type])
+   paints.add(finish)
+   const body=new T.Mesh(far,farPaint)
+   body.receiveShadow=true;body.visible=false;root.add(body)
+   body.userData.lod=(visible,range,q,time=0)=>{
+     body.visible=visible
+     if(!visible)return
+     const close=range<carDetailDistance[q]+(body.geometry===near?4:0)
+     body.geometry=close?near:far;body.material=close?finish:farPaint
+     body.castShadow=close
+     if(move&&close)move(moving,time,.3+2.3*(1-T.MathUtils.smoothstep(scene.environmentIntensity,.19,.54)))
+   }
+   return body
+ }
  for(const car of fleet){
-   car.body=vehicle([0x4f6b7c,0x943626,0xd9d1c6,0x1a303b,0xadaeba][car.id%5])
-   car.body.visible=false;root.add(car.body)
+   car.body=addCar(car.id,car)
  }
  // Only use marked parking areas. Keep stalls outside the driveable
  // corridor and never infer an owner from a nearby house.
@@ -28,10 +52,10 @@ export function createWayside(scene,geo,net,habitat,height){
        if((Math.floor(z)+Math.floor(x))%3===0||!inside(lot.points,x,z)||!onMap(geo,x,z,3))continue
        const point=net.project(x,z)
        if(point.distance<point.edge.r+3||habitat.blocked(x,z,3)||!fleet.length)continue
-       const body=fleet[stalls.length%fleet.length].body.clone()
+       const body=addCar(stalls.length,null)
        body.position.set(x,height(x,z)+.035,z)
        body.rotation.set(Math.atan((height(x-2,z)-height(x+2,z))/4),Math.PI/2,0,'YXZ')
-       root.add(body);stalls.push({body})
+       stalls.push({body})
      }
    }
  }
@@ -71,7 +95,10 @@ export function createWayside(scene,geo,net,habitat,height){
    shadow.position.set(x-.62*s,y+.043+.62*p.pitch,z-.62*u)
    shadow.rotation.set(p.pitch,a,Math.atan(across),'YXZ')
    shadow.visible=p.airHeight<.35
-   for(const {body} of stalls)body.visible=gap(p,body.position)<175
+   for(const {body} of stalls){
+     const d=gap(p,body.position)
+     body.userData.lod(d<175,d,q)
+   }
    const relocated=Math.hypot(x-bikeX,z-bikeZ)>8
    if(Math.hypot(x-soundX,z-soundZ)>3){
      soundX=x;soundZ=z
@@ -86,7 +113,8 @@ export function createWayside(scene,geo,net,habitat,height){
      // Do not materialise underneath a rider who jumped via the map.
      if((!body.visible||relocated)&&range<4)car.hidden=true
      if(range>limit)car.hidden=false
-     body.visible=!car.hidden&&!(q===0&&car.id>1&&car.id%2)&&range<limit+(body.visible?12:0)
+     const visible=!car.hidden&&!(q===0&&car.id>1&&car.id%2)&&range<limit+(body.visible?12:0)
+     body.userData.lod(visible,range,q,time)
      const voice=echo.cars[car.id]
      voice.visible=body.visible
      if(body.visible){
@@ -120,6 +148,9 @@ export function createWayside(scene,geo,net,habitat,height){
  }
  function dispose(){
    const geometries=new Set(),materials=new Set()
+   for(const {body} of cars)body.removeFromParent()
+   detail.release()
+   for(const part of [farPaint,...paints,...shells.values()])part.dispose()
    root.traverse(o=>{
      if(o.geometry)geometries.add(o.geometry)
      if(o.material)materials.add(o.material)

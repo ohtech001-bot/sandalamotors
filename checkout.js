@@ -70,7 +70,7 @@ function noteArt(amount,i){
     c.restore()
     label(c,'صندلة موتورز',337,68,'bold 35px Arial',ink,'right')
     label(c,amount,221,213,'900 132px Arial',ink,'center',203)
-    label(c,'SANDALA   •   GAME CREDIT',47,256,'bold 21px Arial',ink)
+    label(c,'SANDALA   •   GAME ILS',47,256,'bold 21px Arial',ink)
     label(c,'SM   0092  108'+i,47,313,'22px monospace',ink)
     label(c,amount,731,314,'bold 52px Arial',ink,'right',93)
     const foil=c.createLinearGradient(0,0,0,352)

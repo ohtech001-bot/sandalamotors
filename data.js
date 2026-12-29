@@ -157,4 +157,6 @@ for(const [i,bike] of bikes.entries()){
  if(i%3===2)bike.color=i%2?'#e6ecec':'#292e37'
 }
 bikes.push(...fictional)
+// Append only. Index 150 uses the existing approximate sport body.
+bikes.push({brand:'Kawasaki',type:'رياضية',name:'Kawasaki Ninja 500 SE',color:'#83b833',power:5,price:47985,pitch:1.03,stockKph:188,electric:false})
 export const gear=[['خوذة الكربون','#151928',0],['خوذة الثلج','#ffffff',95],['خوذة السباق','#f8202c',150],['خوذة ذهبية','#ffba19',250],['بدلة الليل','#171e30',0],['بدلة الصحراء','#ffa520',130],['بدلة الحلبة','#e32034',220],['بدلة المحترفين','#1551ff',300],['بدلة أبطال صندلة','#55c5c8',0]]

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bikes,gear,height} from './data.js'
+import {carryPhone,checkScreen,reachPocket} from './handsetProp.js'
 
 export const duration=6
 const {sin,cos,PI,abs,sqrt}=Math
@@ -224,9 +225,10 @@ function gait(goal,t,reverse){
   return {center,yaw,boot,arms:-cos(phase*PI)*sway}
 }
 
-function pose(actor,spec,swing,goal,t,reverse){
+function pose(actor,spec,swing,goal,t,reverse,stride){
   const {torso,skull,limbs}=actor
-  const step=gait(goal,t,reverse)
+  const step=stride||gait(goal,t,reverse)
+  const phone=step.phone||0,lift=checkScreen(phone)
   const rotate=ease(1.82,firstStep,t)
   const walk=ease(firstStep-.06,firstStep+.3,t)
   const rise=ease(.16,.79,t),slide=ease(.44,1.69,t)
@@ -240,7 +242,7 @@ function pose(actor,spec,swing,goal,t,reverse){
   torso.rotation.set(-bendAngle,yaw+sway,-.126*sin(slide*PI),'YXZ')
   const anchor=(x,y,z)=>vec(x,y,z).applyQuaternion(torso.quaternion).add(center)
   skull.position.copy(anchor(0,.522,-.02)).add(rotated(0,.175,-.062-.075*(1-rise),yaw))
-  skull.rotation.set(-.036-.131*sin(slide*PI),yaw+.43*sin(PI*ease(1.15,2.4,t)),-.05*sin(slide*PI),'YXZ')
+  skull.rotation.set(-.036-.131*sin(slide*PI)-.23*lift,yaw+.43*sin(PI*ease(1.15,2.4,t))-.32*lift,-.05*sin(slide*PI),'YXZ')
   for(const {s,thigh,shin,foot,upper,lower,glove} of limbs){
     const hip=center.clone().add(rotated(s*.132,.017,0,yaw))
     const [x,d,z]=spec.heel
@@ -260,11 +262,16 @@ function pose(actor,spec,swing,goal,t,reverse){
     const relaxed=shoulder.clone().add(rotated(s*.094,-.533+.033*abs(step.arms),-.086+s*.194*step.arms,yaw))
     hand.lerp(relaxed,reach)
     hand.x+=s*.072*sin(reach*PI)
+    if(s>0){
+      if(phone)hand.lerp(anchor(.251,.036,-.078).lerp(anchor(.23,.375,-.413),lift),reachPocket(phone))
+      carryPhone(actor,torso.parent,hand,phone,yaw)
+    }
     const elbow=bend(shoulder,hand,rotated(s*.387,-.19,1,yaw),.309,.287)
     bone(upper,shoulder,elbow,.303,yaw)
     bone(lower,elbow,hand,.275,yaw)
     glove.position.copy(hand)
     glove.rotation.set(.45*(1-reach)+s*.22*step.arms,yaw,-s*.09,'YXZ')
+    if(s>0)glove.rotation.x+=2.76*lift
   }
   return center
 }
@@ -365,4 +372,51 @@ export function standingRider(save){
       materials.forEach(mat=>mat.dispose())
     }
   }
+}
+
+// Use the same suit, grip profile, leg clearance spline and two-bone
+// constraints outdoors. Ground is the district sampler, including humps.
+export function walkingRider(scene,ground){
+ const root=new T.Group(),suit=new T.Group()
+ root.visible=false;root.add(suit);scene.add(root)
+ const shadow=contactShadows(root)
+ let skin,actor,spec,path,phase=0,amount=0
+ function release(group){
+   group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
+   group.clear()
+ }
+ function update(model,save,p,parked,riseTime,dt){
+   const signature=[save.id,save.helmet,save.suit,save.colors[save.id]].join()
+   if(signature!==skin){
+     release(suit)
+     actor=buildSuit(suit,save)
+     spec=profile(save.id,model);path=swingPath(spec)
+     skin=signature
+   }
+   root.visible=true
+   const off=riseTime<1.32
+   const at=off?parked:p
+   const t=off?riseTime*firstStep/1.32:duration
+   const center=rotated(p.x-at.x,0,p.z-at.z,-at.a)
+   const mirror=off&&center.x>0?-1:1
+   center.x*=mirror
+   root.position.set(at.x,ground(at.x,at.z)+.026,at.z)
+   root.rotation.y=at.a;root.scale.x=mirror
+   const weight=1-Math.exp(-dt*12)
+   amount+=((off?0:clamp(p.walkSpeed/1.4))-amount)*weight
+   const stride=.67+.16*clamp((p.walkSpeed-1.6)/2)
+   phase=(phase+p.walkVelocity*dt*PI/stride)%(2*PI)
+   center.x+=.031*amount*sin(phase)
+   center.y=.944+amount*.028*cos(2*phase)
+   function boot(side){
+     const a=phase+(side>0?PI:0)
+     return vec(center.x+side*.118,.09+.137*Math.max(0,sin(a))*amount,center.z+.47*stride*cos(a)*amount)
+   }
+   const step={center,boot,yaw:0,arms:-cos(phase)*amount,phone:off?0:clamp(p.phone||0)}
+   const hips=pose(actor,spec,path,center,t,false,step)
+   if(off)root.position.y+=(ground(p.x,p.z)-ground(at.x,at.z))*ease(.7,firstStep,t)
+   shadow(actor,hips)
+   return root.localToWorld(hips.clone())
+ }
+ return {update,hide(){root.visible=false},dispose(){root.removeFromParent();release(root)}}
 }

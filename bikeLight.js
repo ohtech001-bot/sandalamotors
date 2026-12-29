@@ -47,7 +47,14 @@ const fragmentShader=/* glsl */`
      dark*=direct*(1.-smoothstep(3.7,4.9,range));
    }
    vec2 footprint=vec2(uv.x,uv.y-front.z*.5)*vec2(2.32,.96);
-   float ground=.58*exp(-dot(footprint,footprint));
+   // Where each tyre meets the road, narrow the soft chassis occlusion.
+   // The hub-to-road gap removes contact from the lifted wheel in a stunt.
+   vec2 rearPatch=(onBike.xz-rear.xz)*vec2(7.5,4.1);
+   vec2 frontPatch=(onBike.xz-front.xz)*vec2(9.5,4.65);
+   float rearWeight=1.-smoothstep(.055,.26,rear.y-onBike.y-tyre.x);
+   float frontWeight=1.-smoothstep(.055,.26,front.y-onBike.y-tyre.y);
+   float tyreShade=max(exp(-dot(rearPatch,rearPatch))*rearWeight,exp(-dot(frontPatch,frontPatch))*frontWeight);
+   float ground=1.-(1.-.65*exp(-dot(footprint,footprint)))*(1.-.84*tyreShade);
    vec2 trail=vec2(uv.x,uv.y-.42);
    float brake=red*exp(-5.6*trail.x*trail.x-2.7*trail.y*trail.y);
    float alpha=1.-(1.-ground*contact)*(1.-dark);

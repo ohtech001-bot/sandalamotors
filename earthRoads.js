@@ -103,7 +103,9 @@ export function indexStreets(){
    if(set.length<3)continue
    if(set.some(e=>e.road.roundabout)||!set.every(e=>roadDeck(e.road)))continue
    const edge=set.find(e=>e.l>13&&frontage(e)&&e.half>=3&&set.some(q=>q.road!==e.road&&q.x===e.a&&q.z===e.b))
-   if(edge)edge.cross=edge.l-8.4
+   // 03:19–03:25. One faded transverse band at the second junction,
+   // not the generic zebra crossing and blue pedestrian sign.
+   if(edge&&edge.road.id!=='w678236166')edge.cross=edge.l-8.4
  }
  planCorners(nodes,frontage,e=>e.village&&e.road.section==='lane'&&!e.road.estimated)
  return (x,z,size)=>{
@@ -295,6 +297,7 @@ function materialBatch(textured=false,paint=false){
 const tint=h=>new T.Color(h),white=tint(0xe3dbc5),yellow=tint(0xe5ab32),kerb=tint(0xb1a28f)
 const red=tint(0xb74236),pale=tint(0xbdae9c),cream=tint(0xddd6c8),gutter=tint(0x696055)
 const rail=tint(0x225747),charcoal=tint(0x464646)
+const seaGreen=tint(0x78a6a2),wornPaint=tint(0xc6bfac)
 const steel=tint(0x57595d),metal=tint(0x889099),shell=tint(0x40434b),signal=tint(0xffd592)
 const blue=tint(0x154c9d),ink=tint(0x29272a),drain=tint(0x49444a)
 const walk=tint(0xcbb6a7),lip=tint(0x837d75),lid=tint(0xf5f1eb),pitch=tint(0x625d58)
@@ -388,6 +391,20 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    }
    const strip=(t,u,a,b,h=.011)=>[corner(t,a,h),corner(u,a,h),corner(u,b,h),corner(t,b,h)]
    if(close&&!road.roundabout&&l>8)sealAsphalt(e,tile,paint,height,{pitch,gutter})
+   const bend=road.id==='w678236166'&&e.x>=-168.12
+   if(bend&&e.l>20&&e.z> -134){
+     const m=e.l-13.3,[x,z]=pos(e,m,0)
+     if(tile.within(x,z)){
+       for(let j=0;j<12;j++){
+         const edge=(j/6-1)*(half-.24),w=(half-.24)/6
+         paint.quad(...strip(m,m+.28+.056*sin(j*7),edge,edge+w-.02),wornPaint)
+       }
+       for(const k of [-1,1]){
+         const d=half*k*.52
+         paint.triangle(corner(m,d-.69),corner(m,d+.69),corner(m-k*1.58,d),white)
+       }
+     }
+   }
    for(const {at,steps,taper} of e.corners){
      const [x,z]=at(.5)
      if(!tile.within(x,z))continue
@@ -395,7 +412,8 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
      let a=face(0)
      for(let j=1;j<=steps;j++){
        const b=face(j/steps)
-       slab(a,b,j%3?kerb:pale,j);a=b
+       const turn=Math.hypot(x+104.61,z+111.69)<10||Math.hypot(x+157.28,z+205.09)<10
+       slab(a,b,turn?(j%2?cream:charcoal):j%3?kerb:pale,j);a=b
      }
    }
    if(e.arrow){
@@ -469,7 +487,7 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
    // Residential streets, service drives and roundabouts stay unlined.
    // Shoulders follow the rural section of a connector, ending at town.
    if(road.roundabout)continue
-   const spine=highway||road.kind==='tertiary'
+   const spine=highway||road.kind==='tertiary'&&!bend
    if(!spine&&!urban)continue
    const n=spine?Math.ceil(l/(e.cross?1.07:1.83)):0
    for(let i=0;i<n;i++){
@@ -556,10 +574,11 @@ export function streetDetail(tile,materials,clearFront=/** @type {(x:number,z:nu
          const [a,b]=pos(e,t+advance,d-offset*side)
          return [a,y+h,b]
       }
-      beam(body,point(0,-.2),point(0,6.3),.077,metal)
+      const lamp=bend||road.id==='w123803822'&&x<0&&z< -110?seaGreen:metal
+      beam(body,point(0,-.2),point(0,6.3),.077,lamp)
       beam(body,point(0,-.1),point(0,.56),.135,steel)
-      beam(body,point(0,6.25),point(.32,6.64),.058,metal)
-      beam(body,point(.32,6.64),point(1.32,6.8),.05,metal)
+      beam(body,point(0,6.25),point(.32,6.64),.058,lamp)
+      beam(body,point(.32,6.64),point(1.32,6.8),.05,lamp)
       beam(body,point(1.19,6.8),point(2.07,6.8),.131,shell)
       const pane=[point(1.19,6.66,-.137),point(2.06,6.66,-.137),point(2.06,6.66,.137),point(1.19,6.66,.137)]
       lenses.quad(...pane,signal)

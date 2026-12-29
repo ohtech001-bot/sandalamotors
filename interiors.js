@@ -1,3 +1,4 @@
+import {createMarketModel} from './marketModels.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -362,6 +363,73 @@ function showroom(env,bike,reflections) {
     }
     shadow(g,x,.005,z,r*2.6,r*2.6)
   }
+  // Reception is behind the two flanking displays, outside the central aisle.
+  block(g,wood,0,.53,-5.72,2.82,1.04,.68,.07)
+  block(g,steel,0,1.064,-5.72,2.96,.056,.76,.02)
+  block(g,accent,0,.94,-5.37,2.68,.018,.016)
+  block(g,black,.6,1.29,-5.77,.53,.348,.037,.015)
+  rod(g,steel,[.6,1.08,-5.78],[.6,1.23,-5.78],.018)
+  const navy=surface(0x1a2c41),skin=surface(0xb27653),hair=surface(0x271e1c)
+  sphere(g,navy,-.26,1.23,-6.24,.256,.367,.145)
+  rod(g,skin,[-.26,1.42,-6.24],[-.26,1.63,-6.24],.074)
+  sphere(g,skin,-.26,1.66,-6.24,.108,.144,.117)
+  sphere(g,hair,-.26,1.735,-6.263,.115,.083,.12)
+  sphere(g,skin,-.26,1.644,-6.123,.017,.026,.019)
+  sphere(g,hair,-.26,1.568,-6.176,.077,.05,.051)
+  for(const side of [-1,1]){
+    const x=-.26+side*.201
+    sphere(g,skin,-.26+.106*side,1.66,-6.246,.018,.032,.024)
+    sphere(g,hair,-.26+.045*side,1.675,-6.13,.012,.008,.006)
+    rod(g,navy,[x,1.404,-6.24],[x+side*.09,1.13,-6.17],.077,.055)
+    rod(g,navy,[x+side*.09,1.13,-6.17],[x,1.133,-5.94],.055,.043)
+    sphere(g,skin,x,1.134,-5.88,.044,.035,.08)
+  }
+  block(g,strip,-.375,1.365,-6.107,.083,.044,.008)
+  block(g,strip,-.26,1.416,-6.118,.065,.16,.008)
+  const deskMap=canvasMap(768,170,c=>{
+    c.fillStyle='#17222c';c.fillRect(0,0,768,170)
+    c.textAlign='center';c.fillStyle='#ebf1f9';c.font='bold 58px Arial'
+    c.fillText('صندلة   /   تسليم المفاتيح',384,101)
+  })
+  panel(g,lit(0xffffff,deskMap),0,.65,-5.36,1.92,.425)
+  const kiosk=new T.Group()
+  scene.add(kiosk)
+  const card=canvasMap(640,400,()=>{})
+  block(kiosk,charcoal,0,.53,0,.055,1.06,.055)
+  block(kiosk,steel,0,.024,0,.34,.035,.32)
+  block(kiosk,black,0,1.04,0,.58,.39,.04,.018)
+  panel(kiosk,lit(0xffffff,card),0,1.04,.022,.555,.35)
+  kiosk.rotation.y=.58
+  let floorKey,displayCar
+  function floorDisplay(floor){
+    const item=floor?.r
+    const token=item&&[item.key,floor.color,floor.price].join()
+    if(token===floorKey)return
+    floorKey=token;dirty=true
+    if(displayCar){
+      displayCar.removeFromParent();disposeTree(displayCar,false);displayCar=null
+    }
+    kiosk.visible=!!item
+    if(!item)return
+    if(item.shape){
+      displayCar=createMarketModel(item.shape,floor.color)
+      displayCar.position.set(-4.46,.016,2.14)
+      displayCar.rotation.y=Math.PI
+      scene.add(displayCar)
+      kiosk.position.set(-3.03,0,3.05)
+    }else kiosk.position.set(-1.52,0,.87)
+    const c=card.image.getContext('2d')
+    c.fillStyle='#1b2630';c.fillRect(0,0,640,400)
+    c.fillStyle='#ffc560';c.fillRect(0,0,640,16)
+    c.fillStyle='#ffffff';c.font='bold 54px Arial'
+    c.fillText(item.name,27,105,588)
+    c.font='34px Arial';c.fillText(item.trim||item.category,27,178,588)
+    c.fillStyle='#ffd081';c.font='bold 70px Arial'
+    c.fillText(floor.price?floor.price.toLocaleString('en-US')+' ₪':'—',27,298,588)
+    c.fillStyle='#ffffff';c.font='28px Arial';c.fillText('SANDALA   /   SIMULATION',27,366)
+    card.needsUpdate=true
+  }
+  kiosk.visible=false
   bake()
   bake(stage)
   stage.traverse(o=>{if(o.material===platform)o.receiveShadow=true})
@@ -395,16 +463,18 @@ function showroom(env,bike,reflections) {
   let selected,signature,neighbors,lastColor
   const flanks=[]
   function update(state,save){
+    floorDisplay(state.floor)
     const id=state.id??save.id
     const color=state.color||save.colors?.[id]||bikes[id].color
-    if(id!==signature){
+    if(id!==signature||state.floor?.r.make!==stage.userData.brand){
+      stage.userData.brand=state.floor?.r.make
       dirty=true
       if(selected){selected.removeFromParent();disposeTree(selected,false)}
       selected=mount(id,color,0,0,0,true)
       const bounds=new T.Box3().setFromObject(selected.children[0])
       selected.userData.height=bounds.max.y-.166
       selected.userData.length=bounds.max.z-bounds.min.z
-      drawLogo(bikes[id].brand)
+      drawLogo(state.floor?.r.make||bikes[id].brand)
       signature=id
       lastColor=color
       key.shadow.needsUpdate=true

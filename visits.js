@@ -1,3 +1,4 @@
+import {marketIndex} from './catalog.js'
 import {bikes,showroomPads} from './data'
 import {frameName} from './superbike'
 import {cashNotes, checkoutDuration} from './checkout'
@@ -70,7 +71,7 @@ export function setupVisits(save,sound,handlers){
    $('.mix').style.setProperty('--custom',color)
    $('#shade').textContent=name
    const changed=color!==original(id)
-   $('#ownership').textContent=owned?(changed?'تعديل الطلاء مجانًا':'في كراجك'):('السعر  '+format(b.price)+' عملة')
+   $('#ownership').textContent=owned?(changed?'تعديل الطلاء مجانًا':'في كراجك'):((marketIndex.get(String(id))?.classification==='retail'?'السعر  ':'سعر محاكاة  ')+format(b.price)+' ₪')
    buy.textContent=owned?(changed?'احفظ اللون وانطلق':'انطلق بالدراجة'):'شراء نقدًا'
    buy.disabled=!!b.unlock&&!owned
    if(buy.disabled){
@@ -123,19 +124,23 @@ export function setupVisits(save,sound,handlers){
    state.free=active?{x:0,z:4,yaw:0,pitch:-.15}:null
    $('#walk').hidden=!active;$('#display').hidden=active
  }
+ function byStand(){
+   const f=state.free
+   return state.floor?.r.shape&&f.x<-1.52&&f.z>-.68
+ }
  function nearest(){
    const {x,z}=state.free
    return showroomPads.map(([X,Z],j)=>({d:Math.hypot(x-X,z-Z),i:j?state.neighbors[j-1]:state.id}))
      .sort((a,b)=>a.d-b.d)[0]
  }
- function enter(type,fromHome,injured=false){
+ function enter(type,fromHome,injured=false,floor=null){
    home=fromHome;mode=type
    const show=mode==='showroom'
    resetView();drafts.clear()
-   Object.assign(state,{elapsed:show&&reduced.matches?4:0,id:save.id,payment:null})
+   Object.assign(state,{elapsed:show&&reduced.matches?4:0,id:floor?.r.kind==='bike'?Number(floor.r.key):save.id,payment:null,floor})
    overlay.hidden=false;document.body.classList.add('indoor')
    overlay.classList.toggle('dealer',show)
-   $('#place').textContent=show?'صالة الدراجات':'مستشفى صندلة'
+   $('#place').textContent=show?'صالة الدراجات':'المستشفى · مرفق خيالي'
    $('#care').hidden=show
    exit.hidden=!show&&injured
    walk(false)
@@ -144,6 +149,11 @@ export function setupVisits(save,sound,handlers){
    if(show){
      options(brand,[...new Set(['Yamaha',worksBrand,...bikes.map(b=>b.brand)])],bikes[state.id].brand)
      updateTypes()
+     if(floor){
+       if(floor.r.kind==='bike')preview(floor.color)
+       walk(true)
+       if(floor.r.shape)Object.assign(state.free,{x:-1.73,z:5.79,yaw:.74,pitch:-.19})
+     }
    }else{
      treated=false;$('#health').value=0
      $('#diagnosis').textContent=injured?'يُعالج الفريق الطبي إصاباتك':'يجري الفريق الطبي فحصًا للاطمئنان عليك'
@@ -163,8 +173,8 @@ export function setupVisits(save,sound,handlers){
    const b=bikes[state.id]
    $('#samplePaint').style.backgroundColor=state.color
    $('#chosenBike').textContent=b.name
-   $('#remaining').textContent='الرصيد بعد الشراء  '+format(save.cash-b.price)+' عملة'
-   $('[data-a="pay"] span').textContent='ادفع '+format(b.price)+' عملة'
+   $('#remaining').textContent='الرصيد بعد الشراء  '+format(save.cash-b.price)+' ₪'
+   $('[data-a="pay"] span').textContent='ادفع '+format(b.price)+' ₪'
    $('[data-a="cancelpay"]').focus()
  }
  function pay(){
@@ -199,7 +209,7 @@ export function setupVisits(save,sound,handlers){
    p.notes.forEach((n,k)=>{
      total+=n
      cue(.61+k*.64,'','paper')
-     cue(.84+k*.64,format(total)+' من '+format(p.price)+' عملة')
+     cue(.84+k*.64,format(total)+' من '+format(p.price)+' ₪')
    })
    cue(3.42,'تسليم المبلغ','tap')
    cue(3.53,'','slide')
@@ -222,7 +232,12 @@ export function setupVisits(save,sound,handlers){
    const j=list.indexOf(state.id),n=list.length
    if(act==='previous'||act==='next')select(list[(j+n+(act==='next'?1:-1))%n])
    if(act==='walk')walk(true)
-   if(act==='inspect'&&state.free){select(nearest().i);walk(false)}
+   if(act==='inspect'&&state.free){
+     if(state.floor&&(byStand()||!state.floor.r.shape&&nearest().i===+state.floor.r.key)){
+       leave();handlers.market();return
+     }
+     select(nearest().i);walk(false)
+   }
    if(act==='rev'){
      const bike=bikes[state.id]
      stopRev?.();stopRev=sound.throttle(bike.pitch,bike.electric)
@@ -238,7 +253,7 @@ export function setupVisits(save,sound,handlers){
      if(save.owned.includes(state.id)){
        save.id=state.id;save.colors[state.id]=state.color;leave(true)
      }else if(bikes[state.id].price>save.cash){
-       handlers.toast('ينقصك '+format(bikes[state.id].price-save.cash)+' عملة • جرّب التوصيل')
+       handlers.toast('ينقصك '+format(bikes[state.id].price-save.cash)+' ₪ • جرّب التوصيل')
      }else invoice(true)
    }
  }
@@ -267,8 +282,9 @@ export function setupVisits(save,sound,handlers){
      const x=f.x,z=f.z
      f.x=clamp(x-Math.sin(f.yaw)*dt*step*3,-6.9,6.9)
      f.z=clamp(z-Math.cos(f.yaw)*dt*step*3,-6.9,6.9)
-     if(nearest().d<1.7){f.x=x;f.z=z}
-     $('[data-a="inspect"]').textContent='فحص  '+bikes[nearest().i].name
+     const nearCar=state.floor?.r.shape&&Math.abs(f.x+4.46)<1.55&&Math.abs(f.z-2.14)<2.89
+     if(nearest().d<1.7||nearCar||Math.abs(f.x)<1.79&&f.z< -4.82){f.x=x;f.z=z}
+     $('[data-a="inspect"]').textContent=(save.lang==='en'?'Inspect  ':'فحص  ')+(byStand()?state.floor.r.name:bikes[nearest().i].name)
    }
  }
  const canDrag=()=>mode==='showroom'&&!state.payment&&!confirming

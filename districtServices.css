@@ -1,0 +1,38 @@
+body.inseries #osm,body.inseries #skytime,body.indoor #skytime,body.inseries #roadservice{display:none!important}
+dialog[data-panel=facility]{width:min(430px,90vw);background:linear-gradient(145deg,#142633f7,#0a141dfc);border:1px solid #7293a74d;border-radius:20px;color:#f4f6ef}
+.facility-desk{display:grid;gap:11px;padding:4px 2px 14px;text-align:start}
+.facility-desk small{color:#f5b765;font-weight:700;letter-spacing:.04em}
+.facility-desk>b{font:600 17px Arial;direction:ltr;text-align:end}
+.facility-desk p{font-size:14px;color:#bbe3dd;margin:0}
+.facility-desk p:empty{display:none}
+.facility-desk button{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px;border-radius:10px;color:#f6fafb;background:#ffffff0e;border:1px solid #ffffff26;font-weight:700}
+.facility-desk button:is(:hover,:focus-visible){border-color:#ffba70;background:#ffba701a}
+.facility-desk bdi{color:#ffc375;font:700 17px Arial;direction:ltr}
+.facility-desk button:disabled{opacity:.52}
+.atlas .atlas-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.atlas .atlas-filter button[data-nav=facilities]{color:#ffc375}
+.atlas .atlas-filter button:last-child{grid-column:span 2}
+@media(max-height:520px){.facility-desk{gap:7px}.facility-desk button{padding:10px}}
+
+.facility-desk progress{width:100%;height:16px;accent-color:#6de6cd}
+
+.pump-meter{height:clamp(62px,15vh,148px);color:#ffd082;background:#0b141e;border-radius:12px;padding:.45em}
+.pump-meter:is(.charge,.wash){color:#71e9d1}
+.pump-meter svg{width:100%;height:100%}
+.pump-flow{stroke-dasharray:5 8;animation:pump-flow .5s linear infinite}
+.calm .pump-flow{animation:none}
+@keyframes pump-flow{to{stroke-dashoffset:-26}}
+
+@media(max-height:540px){
+ dialog[data-panel=facility]{width:min(590px,91vw);padding:10px 16px;max-height:96dvh}
+ dialog[data-panel=facility] .top{top:-10px;padding:1px 0 5px}
+ dialog[data-panel=facility] .top h2{font-size:18px;line-height:1.2}
+ dialog[data-panel=facility] .top button{min-height:32px;height:32px;width:32px;padding:4px}
+ .facility-desk{font-size:12px;line-height:1.3;gap:5px;padding:0}
+ .facility-desk>b,.facility-desk bdi,.facility-desk p{font-size:13px}
+ .facility-desk button{margin:1px 0;padding:7px 10px;min-height:33px;font-size:13px}
+ .facility-desk:has(.pump-meter)>small:first-child{display:none}
+ .facility-desk:has(.pump-meter) progress{height:9px}
+ .facility-desk:has(.pump-meter)>bdi{justify-self:center}
+ .pump-meter{height:clamp(54px,18vh,88px);padding:1px}
+}

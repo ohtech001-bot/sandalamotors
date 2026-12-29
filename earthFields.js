@@ -159,9 +159,10 @@ function streetTiles(){
  })
  const uniforms={
    bitumen:{value:tiles[0]},bitumenSlope:{value:tiles[1]},
-   fieldMud:{value:tiles[2]},paving:{value:tiles[3]},tileReady:{value:ready}
+   fieldMud:{value:tiles[2]},paving:{value:tiles[3]},tileReady:{value:ready},
+   blendNormals:{value:!mobile}
  }
- return {uniforms,quality(level){quality=level},dispose(){
+ return {uniforms,quality(level){quality=level;uniforms.blendNormals.value=level>0&&(!mobile||level>1)},dispose(){
    disposed=true
    for(const map of tiles)map.dispose()
  }}
@@ -255,13 +256,25 @@ const layers=`
     vec3 chips=textureGrad(bitumen,base/2.21,spread/2.21,across/2.21).rgb;
     float scale=textureGrad(aggregate,base*.00038,spread*.00038,across*.00038).a;
     float stains=textureGrad(aggregate,xy*.0024,dx*.0024,dz*.0024).a;
-    float area=smoothstep(.23,.77,scale);
-    mixStone=mix(mixStone,chips,.12+.73*area);
-    mixStone*=.82+.25*scale+.13*stains+.26*(coarse.a-.5);
+    float chipWeight=.12+.73*smoothstep(.23,.77,scale);
+    mixStone=mix(mixStone,chips,chipWeight);
+    // Old binder breaks through along the compacted wheel paths. Use
+    // the same metre-space variation for the worn shoulders and ruts.
+    float abrasion=smoothstep(.27,.72,.68*stains+.32*coarse.a);
+    rut*=.42+.81*abrasion;
+    silt*=.67+.59*abrasion;
+    mixStone*=.72+.32*scale+.26*stains+.33*(coarse.a-.5);
     tar=mix(tar,mixStone*vec3(.75,.786,.88),.89*closeSurface);
     if(tileReady.y>0.){
-      vec2 tangent=textureGrad(bitumenSlope,st,du,dv).xy*2.-1.;
-      asphaltSlope=(axes*tangent)*pavement*.62;
+      // Rotate each slope back to road space before blending. On low
+      // settings sample the base normal alone, keeping the
+      // second lookup out of the mobile default path.
+      vec2 slopeA=axes*(textureGrad(bitumenSlope,st,du,dv).xy*2.-1.);
+      if(blendNormals){
+        vec2 slopeB=stoneAxes*(textureGrad(bitumenSlope,base/2.21,spread/2.21,across/2.21).xy*2.-1.);
+        slopeA=mix(slopeA,slopeB,chipWeight);
+      }
+      asphaltSlope=slopeA*pavement*(.81-.24*rut);
     }
   }
   // Weathered, pale aggregate over a cooler binder.
@@ -269,7 +282,7 @@ const layers=`
   tar*=clamp(1.23*road.r+.039,.58,1.26);
   tar=tar*vec3(1.23,1.19,1.09)+vec3(.028,.024,.018)*dust+vec3(.022,.021,.018)*village;
   tar+=silt*vec3(.132,.106,.078)*(.76+.45*dust)*(1.-.67*wet);
-  tar*=1.-rut*(.06+.14*wet);
+  tar*=1.-rut*(.115+.14*wet);
   float apron=asphalt*smoothstep(.57,.86,road.g);
   tar=mix(tar,vec3(.368,.313,.232)*(.72+.51*coarse.a),apron);
   cover=mix(cover,tar,asphalt);
@@ -304,6 +317,7 @@ export function groundMaterials(mirror){
        varying vec2 metricPosition;
        uniform vec4 terrainBounds,season;
        uniform float rainfall;
+       uniform bool blendNormals;
        uniform sampler2D fields,vegetation,aggregate,doorYards;
        uniform sampler2D bitumen,bitumenSlope,fieldMud,paving;
        uniform vec4 tileReady;

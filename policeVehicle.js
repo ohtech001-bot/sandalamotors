@@ -1,13 +1,14 @@
 import * as T from 'three'
-import {parkedCar} from './parkedCar.js'
+import {carProfiles} from './parkedCar.js'
+import {acquireStreetCars,streetFinish} from './streetCars.js'
 
 // The markings are fictional. The car is built from the game's own hatchback.
 // A single atlas holds both body badges and the mirrored side stripes.
-function livery(){
+function livery(medical){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=256
  const c=canvas.getContext('2d')
- c.fillStyle='#12264d';c.fillRect(0,0,1024,256)
+ c.fillStyle=medical?'#a71e31':'#12264d';c.fillRect(0,0,1024,256)
  c.fillStyle='#388ee8';c.fillRect(0,0,1024,16)
  c.fillStyle='#f2bc51';c.fillRect(0,220,1024,6)
  for(const x of [15,826])for(let i=0;i<4;i++){
@@ -17,8 +18,8 @@ function livery(){
    c.fillRect(x+46*i,116,46,41)
  }
  c.fillStyle='#fff';c.textAlign='center'
- c.font='bold 138px Arial';c.direction='rtl';c.fillText('شرطة',512,139)
- c.font='bold 65px Arial';c.direction='ltr';c.fillText('S A N D A L A   •   P A T R O L',512,204,496)
+ c.font='bold 138px Arial';c.direction='rtl';c.fillText(medical?'إسعاف':'شرطة',512,139)
+ c.font='bold 65px Arial';c.direction='ltr';c.fillText(medical?'E M E R G E N C Y':'S A N D A L A   •   P A T R O L',512,204,496)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  return map
@@ -34,39 +35,47 @@ function glowMap(){
  return texture
 }
 
-export function policeVehicle(scene,height){
+export function policeVehicle(scene,height,medical=false){
+ const type=medical?3:0,lift=medical?.388:0
  const group=new T.Group()
- group.name='Sandala patrol';group.visible=false;scene.add(group)
+ group.name=medical?'Sandala rescue':'Sandala patrol';group.visible=false;scene.add(group)
  const pieces=new Set(),materials=new Set()
  const box=new T.BoxGeometry(),plaque=new T.PlaneGeometry()
- const glow=glowMap(),badge=typeof document!=='undefined'?livery():null
+ const glow=glowMap(),badge=typeof document!=='undefined'?livery(medical):null
  function mesh(geometry,material,x,y,z,w=1,h=1,d=1){
    const m=new T.Mesh(geometry,material)
    pieces.add(geometry);materials.add(material)
    m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m)
    return m
  }
- const car=mesh(parkedCar(0),new T.MeshStandardMaterial({roughness:.28,metalness:.21,vertexColors:true}),0,0,0)
+ const fleet=acquireStreetCars(),finish=streetFinish(type),drive=finish.userData.drive
+ const car=mesh(fleet.models[type],finish,0,0,0)
+ pieces.delete(car.geometry)
+ let lastX,lastZ,lastSpeed=0
  car.castShadow=car.receiveShadow=true
  const navy=new T.MeshStandardMaterial({color:0x102547,roughness:.39})
  const stripe=new T.MeshStandardMaterial({map:badge,color:badge?0xffffff:0x183b75,roughness:.41})
  const running=new T.MeshBasicMaterial({color:0xfff7da})
- mesh(box,navy,0,1.49,.17,1.19,.068,.29)
- mesh(box,running,0,1.55,.17,.37,.084,.228)
- mesh(box,navy,0,.492,2.009,1.13,.12,.023)
- mesh(plaque,stripe,0,.778,2.016,1.16,.224)
+ mesh(box,navy,0,1.49+lift,.17,1.19,.068,.29)
+ mesh(box,running,0,1.55+lift,.17,.37,.084,.228)
+ mesh(plaque,stripe,0,medical?1.32:.826,medical?2.235:2.025,medical?1.38:.701,medical?.36:.128)
  const lights=[]
  for(const s of [-1,1]){
-   mesh(plaque,stripe,s*.88,.553,0,1.81,.381).rotation.y=s*Math.PI/2
+   mesh(plaque,stripe,s*(medical?.905:.88),medical?.628:.553,0,medical?3.12:1.81,.381).rotation.y=s*Math.PI/2
    mesh(box,navy,s*.877,.769,0,.017,.024,2.86)
+   if(medical){
+     const red=new T.MeshStandardMaterial({color:0xba2029,roughness:.45})
+     mesh(box,red,s*.886,.88,0,.023,.068,3.45)
+     mesh(box,red,s*.64,1.99,1.58,.25,.086,.13)
+     mesh(box,running,s*.64,2.04,1.58,.17,.04,.11)
+   }
    const color=s<0?0xff2125:0x247bff
    const lamp=new T.MeshBasicMaterial({color,toneMapped:false})
-   mesh(box,lamp,s*.404,1.575,.17,.448,.128,.267)
-   mesh(box,lamp,s*.28,.565,-2.013,.195,.045,.019)
-   mesh(box,running,s*.555,.735,-2.003,.326,.055,.016)
+   mesh(box,lamp,s*.404,1.575+lift,.17,.448,.128,.267)
+   mesh(box,lamp,s*.28,.572,medical?-2.24:-2.027,.195,.045,.019)
    const flare=new T.SpriteMaterial({color,map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false})
    const light=new T.Sprite(flare)
-   light.position.set(s*.41,1.67,.17)
+   light.position.set(s*.41,1.67+lift,.17)
    group.add(light);materials.add(flare)
    const pool=mesh(plaque,new T.MeshBasicMaterial({color,map:glow,depthWrite:false,transparent:true,
      blending:T.AdditiveBlending}),s*1.03,.087,0,5.8,6.8)
@@ -74,11 +83,14 @@ export function policeVehicle(scene,height){
    lights.push({s,light,lamp,pool,color})
  }
  return {
-   hide(){group.visible=false},
+   hide(){group.visible=false;lastX=lastZ=undefined;lastSpeed=0},
    update(unit,time,reduced){
      const {x,z,a}=unit,dx=Math.sin(a)*1.45,dz=Math.cos(a)*1.45
      const pitch=Math.atan((height(x-dx,z-dz)-height(x+dx,z+dz))/2.9)
      const roll=Math.atan((height(x+dz,z-dx)-height(x-dz,z+dx))/2.9)
+     if(lastX!==undefined)drive.x=(drive.x-Math.hypot(x-lastX,z-lastZ)/carProfiles[type][2])%(2*Math.PI)
+     drive.y=1.65;drive.z=unit.v<lastSpeed||unit.v<.3?2.2:0
+     lastX=x;lastZ=z;lastSpeed=unit.v
      group.visible=true
      group.position.set(x,height(x,z)+.036,z)
      group.rotation.set(pitch,a,roll,'YXZ')
@@ -92,6 +104,7 @@ export function policeVehicle(scene,height){
    },
    dispose(){
      group.removeFromParent()
+     fleet.release()
      for(const g of pieces)g.dispose()
      for(const m of materials)m.dispose()
      badge?.dispose();glow.dispose()

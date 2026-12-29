@@ -86,7 +86,9 @@ export function streetStopsFor(geo,net){
 // The recording is a visual reference, not a turn-by-turn GPS track.
 export function villageRide(streets,shops,net){
  const entry=onLine(streets[3].points,13)
- const start={...net.project(entry.x,entry.z),a:entry.a}
+ // Piano moved to the second entrance junction. Head west to the first
+ // left-to-right connection instead of spawning with the route behind us.
+ const start={...net.project(entry.x,entry.z),a:entry.a+Math.PI}
  const fromShop=trade=>shops.find(q=>q.trade===trade)
  // Pass the checkpoint before the eastbound turn onto Ibn al-Haytham.
  // Stopping at the atlas midpoint would send riders back up the same road.

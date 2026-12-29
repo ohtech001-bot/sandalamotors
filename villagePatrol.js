@@ -1,3 +1,4 @@
+import {transfer} from './phoneData.js'
 import {gap,inside,onLine,onMap} from './wayfinding.js'
 import {islandBlocked} from './villageRoads.js'
 import {policeVehicle} from './policeVehicle.js'
@@ -34,10 +35,12 @@ export function createPatrol(scene,geo,net,habitat,height,{save,toast,t,sync}){
    const fine=Math.min(save.cash,[0,60,140,250][level()])
    clear()
    cooldown=caught?7:4
-   if(!caught){toast(t('أفلتّ من الشرطة','Pursuit lost'));return}
-   save.cash-=fine
+   if(!caught){toast(t('انتهت المطاردة · قُد بحذر','Pursuit ended · Ride safely'));return}
+   transfer(save,-fine,'fine')
+   save.incidents??={stops:0,fines:0}
+   save.incidents.stops++;save.incidents.fines+=fine
    sync()
-   toast(t('أوقفتك الشرطة · الغرامة ','Stopped by patrol · Fine ')+fine)
+   toast(t('أوقفتك الشرطة · الغرامة ','Stopped by patrol · Fine ')+fine+' ₪')
  }
  function safe(x,z){
    return onMap(geo,x,z,1)&&!islandBlocked(geo.village.circles,x,z)&&
@@ -155,12 +158,12 @@ export function createPatrol(scene,geo,net,habitat,height,{save,toast,t,sync}){
  function hud(){
    if(!heat)return ''
    const label=stopped?t('توقيف ','Stopping ')+Math.ceil(stopSeconds-stopped)+t(' ث','s'):
-     lost>.6?t('إفلات ','Escape ')+Math.ceil(escapeSeconds()-lost)+t(' ث','s'):
+     lost>.6?t('خفف السرعة وتوقّف','Slow down and stop'):
      t('مطاردة','Pursuit')+(Number.isFinite(nearest)?' '+Math.round(nearest)+t(' م',' m'):'')
    return '★'.repeat(level())+' · '+label
  }
  return {
-   update,incident,blocked,hud,get active(){return heat>0},
+   update,incident,blocked,hud,resolve(){if(heat)finish(true)},get active(){return heat>0},
    markers:()=>units.map(({x,z})=>({x,z})),
    dispose(){clear();for(const m of models)m.dispose();models.length=0}
  }

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 const server=await createServer({configFile:false,cacheDir:'.local-tools/threshold-vite',
  server:{host:'127.0.0.1',port:4475,hmr:false,watch:null},plugins:[{
   name:'service-test',transform(code,id){
-   if(id.endsWith('/main.js'))return code+'\nwindow.inspectRide=()=>({district,p,save,sync})'
+   if(id.endsWith('/main.js'))return code+'\nwindow.inspectRide=()=>({district,save,sync})'
   }
  }]})
 await server.listen()
@@ -28,6 +28,7 @@ try{
    const snap=async name=>page.screenshot({path:'tools/repair-'+name+'.jpg',quality:92})
    await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle',timeout:90000})
    await ride()
+   if(mode==='play')await click('[data-nav=jump]')
    await page.locator('body.riding').waitFor({state:'attached'})
    await page.waitForFunction(()=>document.querySelector('#model').textContent.length>0)
    if(damage===29){
@@ -42,8 +43,8 @@ try{
    await page.keyboard.down('ShiftLeft')
    await page.waitForTimeout(1100)
    const values=await page.evaluate(()=>{
-     const {district,p}=window.inspectRide()
-     const rider=district?.p||p
+     const {district}=window.inspectRide()
+     const rider=district.p
      return [rider.v,rider.boost,rider.throttle]
    })
    assert.deepEqual(values,[0,false,0])
@@ -78,7 +79,7 @@ try{
      await click('[data-confirm]')
      await page.locator('.courier-run').waitFor()
      await page.waitForTimeout(1200)
-     await snap('classic-order')
+     await snap('district-order')
    }
    await page.close()
    console.log('Service check passed',mode,width,damage,cash)

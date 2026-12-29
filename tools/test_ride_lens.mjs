@@ -45,16 +45,22 @@ try{
    const g=new T.Group(),wheels=[0,-1.43].map(z=>({position:new T.Vector3(0,.33,z),userData:{radius:.33}}))
    const model={g,wheels}
    const buf=new Uint8Array(720*392*4)
-   function draw(tier=2,reduced=false,speed=30,snapshot=true,motionBlur=true){
+   function draw(tier=2,reduced=false,speed=30,snapshot=true,motionBlur=true,opening=false){
      const settings={graphics:tier,reduceMotion:reduced,hour:11,motionBlur}
      shade.update(model,{x:0,z:0,a:0},settings,true)
-     lens.draw(s,cam,g.position,speed,.016,settings,'fog')
+     lens.draw(s,cam,g.position,speed,.016,settings,'fog',opening,opening)
      if(!renderer.info.autoReset||renderer.getRenderTarget())throw Error('Leaked frame state')
      if(snapshot)gl.readPixels(0,0,720,392,gl.RGBA,gl.UNSIGNED_BYTE,buf)
      return {calls:renderer.info.render.calls,weight:lens.shutter,pixels:snapshot?buf.slice():null}
    }
    const diff=(a,b)=>a.pixels.reduce((n,v,i)=>n+(Math.abs(v-b.pixels[i])>2?1:0),0)
+   const intro=draw(2,false,0,true,false,true)
+   lens.reset()
    const first=draw()
+   assertPortrait(intro,first)
+   function assertPortrait(a,b){
+     if(a.weight!==0||a.calls!==b.calls||diff(a,b)<1000)throw Error('Opening lens failed '+[a.weight,a.calls,b.calls,diff(a,b)])
+   }
    cam.position.z-=.46
    const moving=draw()
    cam.position.z-=.46

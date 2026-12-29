@@ -6,7 +6,7 @@ const category=(t,offer)=>[t('محلي','Local'),t('مستعجل','Express'),t('
 const distance=(m,t)=>m<1000?Math.round(m)+t('\u00a0م','\u00a0m'):(m/1000).toFixed(1)+t('\u00a0كم','\u00a0km')
 const arrow='<svg class="order-arrow" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 8h13M8 2l6 6-6 6"/></svg>'
 const fmt=n=>n.toLocaleString('en-US')
-const payout=n=>'<bdi class="order-pay" dir="ltr">'+fmt(n)+' ϟ</bdi>'
+const payout=n=>'<bdi class="order-pay" dir="ltr">'+fmt(n)+' ₪</bdi>'
 
 function drawRoute(canvas,roads,legs){
  if(!canvas.clientWidth||!canvas.clientHeight)return
@@ -52,10 +52,11 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
  const stats=save.courier
  const cards=job?[{...job.offer,...currentTrip(job,liveRoute)}]:offers
  const label=s=>nameOf(t,s)
+ const roles={contract:t('عقد نقل','Contract'),farm:t('محاصيل','Produce'),freight:t('شحن','Freight'),car:t('سيارة','Car'),cycle:t('دراجة','Cycle'),scooter:t('سكوتر','Scooter'),moto:t('دراجة نارية','Motorbike'),walk:t('مشياً','On foot')}
  const offersHtml=cards.map((offer,i)=>{
    const destinations=offer.legs.filter(l=>!l.pickup).map(l=>label(l.site))
    return '<button type="button" data-offer="'+i+'" aria-pressed="'+(i===0)+'">'+
-     '<span class="order-type type-'+offer.tier+'">'+category(t,offer)+'</span>'+
+     '<span class="order-type type-'+offer.tier+'">'+((roles[offer.jobType]||'')+' · '+category(t,offer))+'</span>'+
      '<span class="order-range">'+distance(offer.meters,t)+' · <bdi dir="ltr">'+clockText(job?.remaining??offer.limit)+'</bdi></span>'+
      '<b>'+label(offer.shop)+'</b>'+payout(job?offer.base+tipNow(job):offer.base+offer.tip)+
      '<span class="order-to">'+arrow+destinations.join(' '+arrow+' ')+'</span></button>'
@@ -80,7 +81,7 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
    const next=(pickup?t('استلم من ','Pick up at '):t('سلّم عند ','Deliver to '))+label(legs[0].site)
    if(job)desk.querySelector('.order-next').textContent=next
    desk.querySelector('.order-fare').innerHTML='<span>'+t('الأجر','Fare')+' '+payout(current.base)+'</span><span>'+
-       t('مكافأة السرعة حتى','Speed bonus up to')+' '+payout(job?tipNow(job):current.tip)+'</span>'
+       t('مكافأة قيادة آمنة','Safe delivery bonus')+' '+payout(job?tipNow(job):current.tip)+'</span>'
    const product=({
      pizza:t('بيتسا ساخنة','Hot pizza'),liwan:t('قهوة وحلوى','Coffee and dessert'),
      piano:t('مشروبات باردة','Cold drinks'),nursery:t('شتلات','Plants'),
@@ -121,7 +122,7 @@ export function showOrder(task,job,p,meters,t){
  const [timer,goal,fare,bar]=panel.children
  timer.textContent=clockText(job.remaining)
  goal.textContent=lead+ordinal+' · '+nameOf(t,site)+(meters==null?t(' · عُد للطريق',' · Rejoin road'):' · '+distance(meters,t))
- fare.textContent=fmt(job.offer.base+tipNow(job))+' ϟ'
+ fare.textContent=fmt(job.offer.base+tipNow(job))+' ₪'
  bar.style.width=(100*job.remaining/job.offer.limit).toFixed(2)+'%'
 }
 
@@ -129,5 +130,5 @@ export function deliveryMessage(result,t){
  if(result.type==='expired')return t('انتهى الوقت · لم يكتمل الطلب','Time out · order missed')
  if(result.type==='collected')return t('استلمت الطلب · اتبع المسار','Collected · follow the route')
  if(result.type==='next')return t('تم التسليم الأول · تابع إلى الوجهة الثانية','First drop complete · ride to the second')
- return t('تم التوصيل','Delivered')+'  +'+result.paid+' ϟ'+(result.tip?t(' منها مكافأة سرعة ',' · Speed bonus included ')+result.tip:'')
+ return t('تم التوصيل','Delivered')+'  +'+fmt(result.paid)+' ₪'+(result.tip?t(' منها مكافأة سلامة ',' · Safety bonus included ')+fmt(result.tip)+' ₪':'')
 }

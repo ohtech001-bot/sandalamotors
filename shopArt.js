@@ -553,18 +553,31 @@ export function marketAtlas(places){
      rect('#ffedc4',4,9,376,7)
      for(let j=0;j<4;j++)poly('#fff7e42f',80+j*91,0,106+j*91,0,40+j*91,128,14+j*91,128)
    })
-   if(cafe||pizza)region(panel,384,128,()=>{
+   if(piano)region(panel,384,128,()=>{
+     // Original artwork based on the pale, street-facing coffee sign
+     // visible at 03:26–03:28. No frame or logo texture is shipped.
+     rect(grad(0,128,'#f2e6e7','#e4ccd8','#c7a0b6'),0,0,384,128)
+     disc('#483444',12,58,90,103)
+     cup(54,74,.77,'#faf0e7','#423244')
+     latin('Piano',222,49,68,'#382736',175,true)
+     latin('Coffee',224,94,32,'#573347',127,true)
+     for(const x of [122,324]){
+       disc('#664052',x,82,10,17,-.7)
+       line('#eed9cd',x-7,71,x+7,93,2)
+     }
+     for(const y of [5,121])rect('#fff3eb',0,y,384,2)
+   })
+   else if(cafe||pizza)region(panel,384,128,()=>{
      // Freestanding chalk menu and glazed transom drawn from the same map.
      rect('#191f1d',0,0,128,128)
      if(pizza)slice(64,22,.29)
      else cup(62,24,.37,ink,'#191f1d')
      text(s.ar,64,48,20,ink,113)
      rect('#bf9e70',16,62,96,1)
-     const menu=pizza?['مارغريتا','خضار','أجبان']:piano?['إسبريسو','كابتشينو','كيك']:['قهوة','شاي بالنعناع','ليموناضة']
+     const menu=pizza?['مارغريتا','خضار','أجبان']:['قهوة','شاي بالنعناع','ليموناضة']
      menu.forEach((item,j)=>text(item,64,74+j*19,16,'#f5dfb4',102))
      rect(base,128,0,256,128)
-     if(piano)keys(137,8,14,17,112,ink,base)
-     else if(pizza){
+     if(pizza){
        for(let j=0;j<2;j++)slice(192+127*j,65,.91)
      }else for(let j=0;j<3;j++){
        const x=170+j*75

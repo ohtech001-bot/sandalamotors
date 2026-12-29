@@ -5,6 +5,7 @@ import {greenhouse} from './fieldRoofs.js'
 import {opening,balconyRail,recess} from './frontage.js'
 import {garden} from './courtyards.js'
 import {residence,roofLife} from './residential.js'
+import {qudsHouse,qudsFacade,clayHip} from './qudsHomes.js'
 
 // Each streamed cell has one stone-and-glass shell mesh and a few batched
 // trim meshes. The same survey ring drives its entire facade and foundation.
@@ -73,6 +74,7 @@ export function districts(group,buildings,near,ctx){
      continue
    }
    const look=home&&!shop&&!b.custom?residence(b.id,b.x,b.z):null
+   const reference=look&&qudsHouse(b.id)
    for(const s of sides){
      const {x,z,dx,dz,length,bays,size,edge,mx,mz}=s
      const main=s===front,angle=Math.atan2(-dz,dx)
@@ -83,9 +85,6 @@ export function districts(group,buildings,near,ctx){
      const solid=(color,u,y,d,w,H,D)=>add('box',color,px(u,d),base+y,pz(u,d),w,H,D,angle)
      const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&
        index.awayFromShops(px(u,d),pz(u,d),.45)&&!index.occupied(px(u,d),pz(u,d),.45,b)
-     const facade=near&&look?{look,size,length,step,floors,solid,room,px,pz,base,angle,add,quality,wood,
-       detailed:main||detailed,hasAir:false}:null
-     const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display,facade)
      function bay(j,low,high,tile,tint=1,portion=1,finish=style){
        const a=xyz.length/3
        const x1=x+dx*j*size,z1=z+dz*j*size,x2=x1+dx*size,z2=z1+dz*size
@@ -97,6 +96,15 @@ export function districts(group,buildings,near,ctx){
        uv.push(u,t,u,v,u+.122,v,u+.122,t)
        faces.push(a,a+1,a+2,a,a+2,a+3)
      }
+     const finish=reference?.walls[sides.indexOf(s)]
+     if(finish&&floors===2&&length>4){
+       if(near)contact.strip(px,pz,-length/2,length/2,0,1.1)
+       qudsFacade(finish,{side:s,shell,solid,room,bay,step,h,base,near,quality})
+       continue
+     }
+     const facade=near&&look?{look,size,length,step,floors,solid,room,px,pz,base,angle,add,quality,wood,
+       detailed:main||detailed,hasAir:false}:null
+     const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display,facade)
      const portal=main?door:Math.floor((bays-1)/2)
      const entry=(portal+.5)*size-length/2
      const free=main&&!display&&length>3.1&&room(entry,1.3)&&room(entry+size*.35,1.3)&&room(entry-size*.35,1.3)
@@ -198,7 +206,7 @@ export function districts(group,buildings,near,ctx){
        }
        if(!built)bay(j,h-parapet,h,7,.97,parapet/step)
      }
-     if(!near||length<1.25)continue
+     if(!near||length<1.25||reference?.roof)continue
      const parapetHeight=home?.225+(variant%3)*.091:.06
      if(home)solid(trim,0,h+parapetHeight*.45,-.025,length+.036,parapetHeight+.08,.188)
      solid(cream,0,h+parapetHeight,.008,length+.11,.082,.244)
@@ -291,6 +299,10 @@ export function districts(group,buildings,near,ctx){
      uv.push(.962,.941)
    }
    for(const [i,j,k] of T.ShapeUtils.triangulateShape(shape,[]))faces.push(start+i,start+k,start+j)
+   if(reference?.roof){
+     clayHip(shell,sides[reference.roof.side],reference.roof.depth,base+h,near,quality)
+     continue
+   }
    if(!landing)continue
    const {x,z}=b,y=base+h
    if(mosque){

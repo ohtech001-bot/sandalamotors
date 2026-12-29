@@ -56,8 +56,9 @@ export function createPrayerAudio(onChange=()=>{},sharedContext=null){
    node.connect(volumeNode)
    node.onended=()=>{if(current===item&&item.node===node)finish('ended')}
    item.node=node
-   item.started=ctx.currentTime
-   node.start(0,item.offset)
+   // Give the radio and game mixer a short lead to yield on onChange.
+   item.started=ctx.currentTime+.055
+   node.start(item.started,item.offset)
  }
  function update(patch){
    if(disposed)return
@@ -72,7 +73,7 @@ export function createPrayerAudio(onChange=()=>{},sharedContext=null){
    if(settings.paused){
      if(!current.buffer)return finish('paused')
      if(current.node){
-       current.offset+=ctx.currentTime-current.started
+       current.offset+=Math.max(0,ctx.currentTime-current.started)
        release(current)
        onChange(false,'paused')
      }

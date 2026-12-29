@@ -1,3 +1,5 @@
+import {transfer} from './phoneData.js'
+import {garageKey,hasRide,logFleet} from './fleet.js'
 import * as T from 'three'
 
 // Fraction of contact energy taken by the bike. A narrow rigid post
@@ -8,7 +10,7 @@ const hardness = {
 }
 
 export function bikeDamage(save) {
-  const damage = save.damage?.[save.id]
+  const damage = save.damage?.[garageKey(save)]
   return Number.isInteger(damage) && damage > 0 && damage <= 100 ? damage : 0
 }
 
@@ -16,18 +18,20 @@ export function bikeDamage(save) {
 // The caller reports the initial contact once, not every overlapping frame.
 export function applyImpact(save, spec, {speed, normalSpeed, kind}) {
   const damage = bikeDamage(save)
-  if (!save.owned.includes(save.id) || !Number.isFinite(speed) ||
+  if (!hasRide(save) || !Number.isFinite(speed) ||
       !Number.isFinite(normalSpeed) || !Object.hasOwn(hardness,kind) ||
       !hardness[kind]) return {loss:0,damage}
   const normal = Math.min(Math.abs(speed), Math.abs(normalSpeed))
   const mass = Number.isFinite(spec.mass) && spec.mass > 0 ? spec.mass : 180
   // Allow for low-speed bumps and only transfer 10% of sliding energy.
   const energy = Math.max(0, .9*normal**2 + .1*speed**2 - 2.5**2)
-  const load = energy * hardness[kind] * Math.sqrt((mass + 75) / 255)
+  const load = energy * hardness[kind] * (spec.damageScale||1) * Math.sqrt((mass + 75) / 255)
   const loss = Math.min(100 - damage, Math.round(125 * (1 - Math.exp(-load / 1550))))
   if (loss) {
     save.damage ??= {}
-    save.damage[save.id] = damage + loss
+    save.damage[garageKey(save)] = damage + loss
+    const u=save.market?.units[garageKey(save)]
+    if(u){u.body=Math.max(0,u.body-loss);if(loss>=10)u.crash=true}
   }
   return {loss, damage:damage + loss}
 }
@@ -46,7 +50,7 @@ export function wearSpec(save, spec) {
 
 export const repairThreshold=30
 export const repairRequired=save=>bikeDamage(save)>=repairThreshold
-export const repairCost=save=>bikeDamage(save)*2
+export const repairCost=save=>bikeDamage(save)*(save.market?.units[garageKey(save)]?.insured?1:2)
 
 // Stop the drivetrain only. Keep the position, wheel angles, order and
 // police simulation intact while the player chooses how to pay.
@@ -59,16 +63,18 @@ export function holdBike(p) {
 // A workshop shift can only fund the missing amount on a stranded bike.
 // Finishing a shift never changes damage or initiates a purchase.
 export function shiftPay(save) {
-  return repairRequired(save)&&save.owned.includes(save.id)&&Number.isSafeInteger(save.cash)&&save.cash>=0?
+  return repairRequired(save)&&hasRide(save)&&Number.isSafeInteger(save.cash)&&save.cash>=0?
     Math.max(0,Math.min(50,repairCost(save)-save.cash)):0
 }
 
 export function repairBike(save) {
   const cost = repairCost(save)
-  if (!bikeDamage(save) || !save.owned.includes(save.id) ||
+  if (!bikeDamage(save) || !hasRide(save) ||
       !Number.isSafeInteger(save.cash) || save.cash < cost) return false
-  save.cash -= cost
-  delete save.damage[save.id]
+  transfer(save,-cost,'repair')
+  const k=garageKey(save),unit=save.market?.units[k]
+  if(unit){unit.body=100;logFleet(save,k,'repair',cost)}
+  delete save.damage[k]
   return true
 }
 
@@ -94,6 +100,7 @@ function engineSmoke() {
   return smoke
 }
 
+const dustTone=new T.Color(0xaa8864)
 export function damageVisual(model) {
   // Only chassis paint, excluding the separate rider and wheel subtrees.
   const panels = []
@@ -106,13 +113,15 @@ export function damageVisual(model) {
   // Both imported and procedural tail lamps have a centred X axis, but
   // different pivots. Bend one support without moving the courier rack.
   const lens = model.tail.geometry.attributes.position, original = lens.clone()
-  let last = 0, smoke
-  function update(damage, time) {
-    if (damage !== last) {
+  let last = 0, lastDirt=0, smoke
+  function update(damage, time, grime=0) {
+    const dust=Math.round(grime)
+    if (damage !== last||dust!==lastDirt) {
+      lastDirt=dust
       const wear = damage / 100
       for (const {mat,color,roughness} of panels) {
-        mat.roughness = roughness + (.92 - roughness)*wear
-        mat.color.copy(color).multiplyScalar(1 - wear*.47)
+        mat.roughness = roughness + (.92 - roughness)*Math.max(wear,dust*.006)
+        mat.color.copy(color).multiplyScalar(1 - wear*.47).lerp(dustTone,dust*.0035)
       }
       for (let i = 0; i < lens.count; i++) {
         const drop = Math.max(0,-original.getX(i)) * Math.max(0,wear - .2)

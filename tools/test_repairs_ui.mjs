@@ -14,13 +14,14 @@ try{
   page.setDefaultTimeout(45000)
   await page.addInitScript(()=>{
     if(!localStorage.sandala)localStorage.sandala=JSON.stringify({
-      owned:[0,138,139],id:0,cash:140,damage:{0:50,138:99,139:24},graphics:0
+      owned:[0,138,139],id:0,district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},cash:140,damage:{0:50,138:99,139:24},graphics:0
     })
   })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle',timeout:90000})
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.sandala))
   const pick=page.locator('[data-pick=owned]'),button=page.locator('.pit-service [data-a=repair]')
   const open=async()=>{
+    if(await page.locator('body.on-foot').count()){await page.keyboard.press('m');await page.locator('[data-nav=home]').tap()}
     await page.locator('body:not(.loading) [data-a=garage]:visible').first().tap()
     await pick.waitFor()
   }
@@ -52,11 +53,11 @@ try{
   assert.deepEqual((await read()).damage,{138:99,139:24})
   assert.equal((await read()).cash,90)
   await page.keyboard.press('Escape')
-  await page.locator('body:not(.loading) [data-a=play]:visible').first().tap()
-  await page.waitForFunction(()=>document.querySelector('#model').textContent.includes('24%'))
+  await page.keyboard.press('f')
+  await page.waitForFunction(()=>document.querySelector('#bike-wear').textContent.includes('24%'))
   await page.waitForFunction(()=>Number(document.querySelector('#km').textContent)===0)
   assert.deepEqual(errors,[])
-  console.log('Mobile and desktop garage repair, job wages, insufficient funds, reload and classic HUD passed')
+  console.log('Mobile and desktop garage repair, job wages, insufficient funds, reload and village HUD passed')
 }finally{
   await browser?.close()
   await server.close()

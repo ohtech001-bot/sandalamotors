@@ -50,7 +50,7 @@ export function projectingBlade(site,box,signAt,depth,top){
 
 // Decorative equipment only, deliberately fitted to the existing shop
 // envelope. No additional business premises or collision zones are added.
-export function shopStreetDetails(site,{box,disc,bud},depth,top){
+export function shopStreetDetails(site,{box,disc},depth,top){
  const {trade,width:w,standalone}=site
  const [base,,accent]=palette[trade]
  const white='#dddacc',metal='#808486',dark='#2a3136'
@@ -134,13 +134,6 @@ export function shopStreetDetails(site,{box,disc,bud},depth,top){
      box('#ebe1b7',x,.651,1.51,.229,.138,.035,-.13)
      box('#916b45',x,.667,1.531,.154,.026,.009,-.13)
      box('#375234',x,.615,1.54,.111,.012,.009,-.13)
-   }
- }else if(trade==='piano'){
-   for(const k of [-1,1]){
-     const x=k*w*.413
-     box('#542e29',x,2.09,.44,.362,.255,.119)
-     for(let j=-2;j<=2;j++)bud('#692a24',x+.062*j,1.494,.465,.065,.741,.02*j)
-     box(accent,x,1.31,.524,.314,.075,.088)
    }
  }
 }

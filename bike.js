@@ -607,7 +607,7 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     else gauntlet(m,p,wrist,s,c)
     segment('glove',s)
   }
-  const y=neck+.169,z=shoulderZ-(sport?.159:.123)
+  const y=neck+(simple?.169:.149),z=shoulderZ-(sport?.145:.123)
   m.head=new T.Vector3(0,y-.087,z+.046)
   const shellLink=markLink(p)
   if(!simple){

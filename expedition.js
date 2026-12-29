@@ -1,3 +1,4 @@
+import {beginRebound,stepRebound} from './rebound.js'
 import {onMap,gap,lengthOf,onLine} from './wayfinding.js'
 import {resetMotion,stepRide,followGround} from './dynamics.js'
 
@@ -61,6 +62,7 @@ export function relocate(p,point,height){
 
 export function stepExplore(state,input,spec,dt){
  const {p,net,height,geo,habitat,weather,simulation,obstacle}=state
+ stepRebound(state,dt)
  const {x,z,a,distance,frontSpin,rearSpin,roadDistance}=p
  const contact=net.contact(x,z,a)
  const dx=Math.sin(a),dz=Math.cos(a)
@@ -75,11 +77,27 @@ export function stepExplore(state,input,spec,dt){
  // Sample the swept path so thin gates and planters still block the rider.
  const checks=Math.max(1,Math.ceil(Math.hypot(p.x-x,p.z-z)/.45))
  for(let i=1;i<=checks;i++){
-   const u=x+(p.x-x)*i/checks,w=z+(p.z-z)*i/checks
-   const quiet=habitat.sanctuary(u,w,.95)
-   if(!boundary&&!quiet&&!habitat.blocked(u,w,.65)&&!obstacle(u,w))continue
-   if(!boundary&&!quiet)state.impact?.(u,w,Math.abs(p.v),p.x-x,p.z-z,spec)
-   Object.assign(p,{x,z,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0,
+   let u=x+(p.x-x)*i/checks,w=z+(p.z-z)*i/checks
+   let quiet=habitat.sanctuary(u,w,.95)
+   let hit=boundary||quiet||habitat.blocked(u,w,.65)||obstacle(u,w)
+   // The bike origin is at the rear axle. Sweep the leading bumper as
+   // well so a van cannot drive through a bollard before the rear hits.
+   if(!hit&&spec.car&&Math.abs(p.v)>.001){
+     const a0=a+(p.a-a)*i/checks,c=Math.cos(a0),s=Math.sin(a0)
+     const overhang=p.v>0?spec.wheelbase+.53:-.5
+     for(const side of [0,-.62,.62]){
+       const frontX=u-s*overhang+c*side,frontZ=w-c*overhang-s*side
+       quiet=habitat.sanctuary(frontX,frontZ,.68)
+       if(!quiet&&!habitat.blocked(frontX,frontZ,.46)&&!obstacle(frontX,frontZ))continue
+       hit=true;u=frontX;w=frontZ;break
+     }
+   }
+   if(!hit)continue
+   if(!boundary&&!quiet){
+     beginRebound(state,spec,u,w,p.x-x,p.z-z)
+     state.impact?.(u,w,Math.abs(p.v),p.x-x,p.z-z,spec)
+   }
+   Object.assign(p,{x,z,a,distance,frontSpin,rearSpin,roadDistance,v:0,throttle:0,
      boost:false,stuntTime:0,tilt:0,frontRateMps:0,rearRateMps:0})
    return boundary?'boundary':quiet?'quiet':'blocked'
  }

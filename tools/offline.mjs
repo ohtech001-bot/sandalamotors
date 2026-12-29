@@ -10,7 +10,7 @@ export function buildOffline(output='dist'){
     return {src:'./'+src,sizes:n+'x'+n,type:'image/png',purpose:'any maskable'}
   })
   const manifest={
-    name:'صندلة | Sandala Moto Open World',short_name:'Sandala',lang:'ar',dir:'rtl',
+    name:'صندلة | Sandala Life',short_name:'Sandala',lang:'ar',dir:'rtl',
     id:'./',scope:'./',start_url:'./',display:'standalone',orientation:'landscape',
     theme_color:'#091221',background_color:'#091221',icons
   }

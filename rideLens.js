@@ -77,6 +77,26 @@ const compositePass=viewRay+/* glsl */`
  uniform mat4 lastClip;
  uniform float shutter;
  uniform vec3 focusPoint;
+ uniform bool opening;
+ // Use the existing depth attachment only in the high-quality opening shot.
+ // Keep a clear focal slab for the entire bike and reject foreground taps.
+ vec3 portrait(vec3 base,float depth){
+   float focus=length(focusPoint);
+   float coc=smoothstep(focus+.85,focus+14.,depth);
+   if(coc<.025)return base;
+   vec2 radius=texel*min(4.5,.0039/texel.y)*coc;
+   vec3 light=base;
+   float weight=1.;
+   for(int i=0;i<12;i++){
+     float k=float(i)+.5;
+     vec2 delta=vec2(cos(k*2.39996),sin(k*2.39996))*sqrt(k/12.);
+     vec2 uv=screenUV+delta*radius;
+     float keep=smoothstep(focus+.55,focus+1.25,eyeZ(textureLod(depthImage,uv,0.).r));
+     light+=textureLod(imageHDR,uv,0.).rgb*keep;
+     weight+=keep;
+   }
+   return light/weight;
+ }
  uniform sampler2D scatterImage;
  uniform vec2 scatterStep;
  vec3 exposeMotion(vec3 base,float z,vec3 world){
@@ -106,6 +126,11 @@ const compositePass=viewRay+/* glsl */`
    vec3 world=unproject(screenUV,z);
    vec3 exposed=exposeMotion(texture2D(imageHDR,screenUV).rgb,z,world);
    float depth=min(52.,length(world));
+   if(opening){
+     exposed=portrait(exposed,eyeZ(z));
+     float highlights=smoothstep(.09,1.2,dot(exposed,vec3(.21,.72,.07)));
+     exposed*=mix(vec3(.88,.95,1.035),vec3(1.06,1.,.93),highlights);
+   }
    vec3 shafts=vec3(0.);
    float weights=0.;
    // Bilateral upsampling prevents sky shafts bleeding into near geometry.
@@ -141,7 +166,7 @@ export function createRideLens(renderer,sun,beam){
    texel:{value:new T.Vector2()},scatterStep:{value:new T.Vector2()},planes:{value:new T.Vector2()},
    rayMatrix:{value:new T.Matrix4()},shadowFromEye:{value:new T.Matrix4()},lastClip:{value:new T.Matrix4()},
    toSun:vec(),radiance:vec(),lampOrigin:vec(),lampAxis:vec(),focusPoint:vec(),
-   angleCos:{value:0},extinction:{value:0},lampPower:{value:0},shutter:{value:0}
+   opening:{value:false},angleCos:{value:0},extinction:{value:0},lampPower:{value:0},shutter:{value:0}
  }
  let target,scatter,screenMesh,lighting,output,lastCamera,tier=0
  function dispose(){
@@ -173,7 +198,7 @@ export function createRideLens(renderer,sun,beam){
    screenMesh=new T.Mesh(geometry,lighting)
    screenMesh.frustumCulled=false
  }
- function draw(scene,camera,body,speed,dt,save,weather,cut=false){
+ function draw(scene,camera,body,speed,dt,save,weather,cut=false,opening=false){
    const q=save.graphics??1
    if(q<2||!sun.castShadow||renderer.shadowMap.type!==T.PCFShadowMap||
       !renderer.extensions.has('EXT_color_buffer_float')||renderer.getRenderTarget()){
@@ -208,6 +233,7 @@ export function createRideLens(renderer,sun,beam){
      const eye=camera.position
      const steady=lastCamera===camera&&!cut&&!resized&&lastEye.distanceToSquared(eye)<36&&
        Math.abs(camera.quaternion.dot(lastRotation))>.993
+     u.opening.value=opening
      u.shutter.value=shutterWeight(speed,dt,steady,save.reduceMotion||save.motionBlur===false)
      u.focusPoint.value.copy(body).sub(eye)
      u.focusPoint.value.y+=.78

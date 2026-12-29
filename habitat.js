@@ -236,7 +236,7 @@ export function createHabitat(scene,data,height,crop){
        if(shop.building!=null)shopFronts.set(shop.building,shop)
        const {x,z,nx,nz,width,clearance,standalone}=shop
        const front=Math.max(0,Math.min(12,clearance??index.clearance(x,z)))
-       const side=width*.5+.5,back=standalone?-4.5:0
+       const side=width*.5+(shop.trade==='piano'?1.7:.5),back=standalone?-(shop.depth??4.1)-.4:0
        reserve.push({x,z,nx,nz,side,front,back,bounds:Math.hypot(side,Math.max(front,-back))})
      }
      plots.reserveShops(index.awayFromShops)

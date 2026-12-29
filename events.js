@@ -80,8 +80,8 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    root.className='series-page '+phase
    root.innerHTML=`<div class="race-bar">
      ${button(back,symbol('ChevronLeft')+t('رجوع','Back'))}
-     <b dir="ltr">SANDALA <i>//</i> MOTORS</b>
-     <span dir="ltr">${c.xp} XP &nbsp; <i>ϟ ${save.cash}</i></span>
+     <b dir="ltr">SANDALA <i>//</i> LIFE</b>
+     <span dir="ltr">${c.xp} XP &nbsp; <i>₪ ${save.cash.toLocaleString('en-US')}</i></span>
      <button data-e="settings" aria-label="${t('الإعدادات','Settings')}">${symbol('Settings')}</button>
    </div><div class="race-pane">${html}</div>`
    root.scrollTop=0;iconize()
@@ -93,7 +93,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    page('menu',`<div class="mode-list"><h2>${t('اختر التحدّي','Choose your event')}</h2>
      ${Object.entries(modes).filter(([key])=>key!=='daily').map(([key,[ar,en,icon]])=>button('mode-'+key,symbol(icon)+t(ar,en)+symbol('ChevronLeft'),key==='quick'?'hot':'')).join('')}
      </div><div class="daily">
-     ${button('mode-daily',symbol('CalendarDays')+'<span><small>'+t('تحدّي اليوم','Today’s challenge')+' &nbsp; · &nbsp; '+(c.day===d.date?'✓':'+100 ϟ')+'</small><strong>'+t(d.ar,d.en)+'</strong></span>')}
+     ${button('mode-daily',symbol('CalendarDays')+'<span><small>'+t('تحدّي اليوم','Today’s challenge')+' &nbsp; · &nbsp; '+(c.day===d.date?'✓':'+100 ₪')+'</small><strong>'+t(d.ar,d.en)+'</strong></span>')}
      ${button('profile',symbol('ChartNoAxesColumn')+t('الإنجازات والأرقام','Rider records'))}</div>`,'home')
  }
  function profile(){
@@ -106,7 +106,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
        const best=Math.min(...[...Object.entries(c.records),...Object.entries(c.fastest)].filter(([k])=>k.startsWith(i+'-')).map(([,v])=>v))
        return '<div>'+name(i)+'<bdi>'+lapTime(best)+'</bdi></div>'
      }).join('')}</div><div class="badge-list"><h3>${t('الإنجازات','Achievements')}</h3>
-    ${badges.map(([ar,en,earned])=>'<div class="'+(earned(c)?'won':'')+'">'+symbol('Trophy')+t(ar,en)+'<span>'+(earned(c)?'✓':'+35 ϟ')+'</span></div>').join('')}</div>`)
+    ${badges.map(([ar,en,earned])=>'<div class="'+(earned(c)?'won':'')+'">'+symbol('Trophy')+t(ar,en)+'<span>'+(earned(c)?'✓':'+35 ₪')+'</span></div>').join('')}</div>`)
  }
  function championships(){
    mode='career'
@@ -130,7 +130,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    page('stages',`<div class="mode-list"><h2>${title()}</h2>
     ${stages.map((s,i)=>`<button data-e="stage-${i}" ${stageOpen(c,i)?'':'disabled'} class="${i===stage?'hot':''}"><bdi>0${i+1}</bdi> ${s[save.lang]} ${stageOpen(c,i)?stars(c.stars[i]):'<span>'+t('مغلق','Locked')+'</span>'}</button>`).join('')}
     </div><div class="daily stage-info"><h3 dir="ltr">★ ${total} / 18</h3>
-    <p>${t('أنهِ المرحلة لفتح التالية. كل نجمة جديدة تمنحك ٦٠ عملة.','Finish a stage to unlock the next. Each new star earns 60 coins.')}</p>
+    <p>${t('أنهِ المرحلة لفتح التالية. كل نجمة جديدة تمنحك ٦٠ ₪.','Finish a stage to unlock the next. Each new star earns 60 ₪.')}</p>
     <div>${stars(1)} ${t('أكمل السباق','Finish the race')}</div>
     <div>${stars(2)} ${t('حقّق أحد المركزين الأولين','Finish in the top two')}</div>
     <div>${stars(3)} ${t('فُز دون اصطدام أو استعادة','Win without a hit or reset')}</div>
@@ -147,7 +147,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    const track=selectedTrack(),spec=bikeSpec(bikes[bikeId],bikeId,save)
    const d=daily()
    const headline=mode==='stage'?stages[stage][save.lang]+' · '+(stages[stage].laps===1?t('لفة واحدة','One lap'):t('لفتان','Two laps'))+' '+stars(c.stars[stage]):
-    challenge==='daily'?t(d.ar,d.en)+(c.day===d.date?' ✓':' · +100 ϟ'):
+    challenge==='daily'?t(d.ar,d.en)+(c.day===d.date?' ✓':' · +100 ₪'):
     challenge==='ghost'?(ghostKey?t('تسابق مع أفضل تسجيل لك بنفس الطقس وإعدادات القيادة.','Race your best recording in the same conditions.'):t('لا يوجد تسجيل هنا بعد. أكمل لفة في أقل من ٢٠٠ ثانية لصنع شبحك.','No recording yet. Finish a lap in under 200 seconds to create a ghost.')):''
    const info={quick:t('تسابق مع ثلاثة منافسين','Race three opponents'),career:cups[cup][save.lang],
      chase:t('مطاردة خيالية على حلبة مغلقة. أكمل لفة قبل امتلاء المؤشر. يزيد إذا اقتربت الدورية لمسافة ٧ أمتار. استخدم النايتروس للابتعاد.','Closed-course pursuit. Complete a lap before capture. The meter rises within 7 m of a patrol. Boost to pull away.'),
@@ -163,7 +163,7 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    const condition=t({asphalt:'أسفلت',wet:'أسفلت مبلّل',sand:'رمل',dirt:'تراب',ice:'جليد'}[surface],surface.toUpperCase())
    page('setup',`<div class="grid-config"><small>${title()}</small><h2>${name(id)}</h2>
      <p>${headline||info}</p>
-     ${options('bike',t('الدراجة','Bike'),save.owned.map(n=>[n,bikes[n].name]),bikeId)}
+     ${options('bike',t('الدراجة','Bike'),(save.owned.length?save.owned:[0]).map(n=>[n,bikes[n].name+(save.owned.length?'':t(' · إعارة الحلبة',' · Course loaner'))]),bikeId)}
      ${['quick','chase'].includes(mode)?options('level',t('المستوى','Difficulty'),numberList(t(['مبتدئ','متوسط','محترف'],['Rookie','Sport','Pro'])),difficulty):''}
      ${mode==='quick'?options('laps',t('اللفات','Laps'),[[1,1],[2,2],[3,3]],laps):''}
      ${mode==='stage'?'<p>'+climate[weather]+' · '+t(['مبتدئ','متوسط','محترف'],['Rookie','Sport','Pro'])[config().difficulty]+'</p>':
@@ -256,13 +256,13 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    modal('results',`<small>${name(id)} &nbsp; // &nbsp; ${title()}</small>
     <h2>${chase?chaseTitle:prize.newRecord?t('رقم شخصي جديد','Personal best'):race&&run.position===1?t('فزت بالسباق','Victory'):t('النتيجة','Results')}</h2>
     <h3>${summary}</h3>
-    <p dir="ltr">${lapTime(run.player.finish??run.time)} &nbsp; · &nbsp; <b>+ ${prize.coins} ϟ</b> &nbsp; + ${prize.xp} XP</p>
+    <p dir="ltr">${lapTime(run.player.finish??run.time)} &nbsp; · &nbsp; <b>+ ${prize.coins} ₪</b> &nbsp; + ${prize.xp} XP</p>
     ${run.laps.length?'<small>'+t('أفضل لفة','Best lap')+' &nbsp; '+lapTime(run.bestLap)+'</small>':''}
     ${mode==='time'?'<p dir="ltr">'+run.sectors.map((s,i)=>'S'+(i+1)+' '+lapTime(s)).join(' · ')+'</p>':''}
     ${mode==='career'?'<p>'+t('نقاط الجولة','Round points')+' +'+prize.points+' &nbsp; · &nbsp; '+points(c,cup)+' / '+cups[cup].target+'</p>':''}
     ${prize.bike?'<b>🏆 '+bikes[prize.bike].name+(cup?'':t(' + بدلة الأبطال',' + Champions suit'))+'</b>':''}
     ${prize.daily?'<p>✓ '+t('تحدّي اليوم','Daily challenge')+'</p>':''}
-    ${prize.stars?'<p class="stage-result">'+stars(prize.stars)+' · '+t('مكافأة النجوم ضمن المجموع','Star bonus included')+' <bdi>+'+prize.starCoins+' ϟ</bdi></p>':''}
+    ${prize.stars?'<p class="stage-result">'+stars(prize.stars)+' · '+t('مكافأة النجوم ضمن المجموع','Star bonus included')+' <bdi>+'+prize.starCoins+' ₪</bdi></p>':''}
     ${prize.achieved.map(n=>'<small>★ '+t(...badges[n])+'</small>').join('')}
     ${button(mode==='stage'?'stages':mode==='career'?'cups':'setup',t('متابعة','Continue'),'hot')}
     ${run.moment?button('highlight',t('أبرز لحظة','Highlight')+' · '+clipName[run.moment.kind]):''}
@@ -402,9 +402,11 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    sound.update(run.player,'race')
    if(run.done)results()
  }
- function open(){
+ function open(friends=false,training=false){
    document.body.classList.add('inseries')
    bikeId=save.id;root.hidden=false;id=0;menu()
+   if(friends)command('mode-friends')
+   else if(training)command('mode-ride')
  }
  return {open,refresh,frame,pause,key,releaseInput(){release();if(rooms.active)rooms.stop()},get active(){return !!phase}}
 }

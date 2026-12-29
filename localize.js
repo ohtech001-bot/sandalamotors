@@ -1,8 +1,13 @@
 // The village and showroom still emit Arabic labels. Keep the source text on
 // the node, separate from game data, actions, selected values and saved IDs.
 const labels={
+  'صندلة | Sandala Life':'Sandala Life','اللاعب':'Player','انطلق من بيانو كافيه':'Ride from Piano Coffee','السباقات':'Race events',
+  'متابعة الحياة':'Continue life','حياة جديدة':'New life','اللعب الجماعي':'Multiplayer',
+  'مركباتي والكراج':'Vehicles & garage','جارٍ تجهيز صندلة…':'Preparing Sandala…',
+  'إيقاف مؤقت':'Pause','النزول عن الدراجة':'Dismount','العودة للدراجة':'Remount',
+  'ركض':'Sprint','عصا المشي':'Walk and turn',
   'انزلاق':'Drift',
-  'اضغط المسافة مع التوجيه فوق 18 كم/س للانزلاق. اضغط Ctrl فوق 22 كم/س لرفع العجلة، وأفلته لإنزالها. في المغامرة الكلاسيكية أفلته قبل مرور 4 ثوانٍ لتجنّب السقوط.':
+  'اضغط المسافة مع التوجيه فوق 18 كم/س للانزلاق. اضغط Ctrl فوق 22 كم/س لرفع العجلة، وأفلته لإنزالها. في مرافق اللعبة أفلته قبل مرور 4 ثوانٍ لتجنّب السقوط.':
     'Hold Space while steering above 18 km/h to drift. Hold Ctrl above 22 km/h to lift the front wheel. Release it within four seconds in Classic to avoid falling.',
   'الطلبات':'Orders','طلبات التوصيل':'Delivery orders',
   'افتح الطلبات بزر Q أو زر الطرد. قارن الأجر والوقت والمسار. خفف السرعة عند الاستلام والتسليم، ووصل مبكرًا لزيادة المكافأة.':
@@ -11,7 +16,7 @@ const labels={
   'فرملة ورجوع':'Brake and reverse','فرامل':'Brake','تسارع':'Gas','الوقت والطقس':'Time and weather',
   'العودة للطريق':'Back to road','يسار':'Left','يمين':'Right','تقدّم':'Forward','تراجع':'Back',
   'قريتك. عالمك. مغامرتك.':'Your village. Your world. Your adventure.',
-  'استكشف صندلة':'Explore Sandala','المغامرة الكلاسيكية':'Classic adventure',
+  'استكشف صندلة':'Explore Sandala','مرافق اللعبة':'Game facilities',
   'صندلة موتورز | Sandala Motors':'Sandala Motors','صندلة موتورز':'Sandala Motors',
   'القرية':'Village','المسجد':'Mosque','الحقول':'Fields','جولة في صندلة':'Sandala tour',
   'الغطاء النباتي حسب تاريخ الرصد':'Vegetation by observation date','المشهد':'Scene',
@@ -37,7 +42,7 @@ const labels={
   'طلاء الهيكل':'Paint','لون الدراجة':'Bike color','اختر لونًا مخصصًا':'Pick a custom color',
   'لون مخصص':'Custom color','تأكيد الشراء':'Confirm purchase','رجوع':'Back',
   'تسليم الدراجة':'Handover','تخطّي المشهد':'Skip scene','فحص الدراجة':'Inspect bike',
-  'قسم الطوارئ':'Emergency department','العودة إلى المدينة':'Return to village','مستشفى صندلة':'Sandala Hospital',
+  'قسم الطوارئ':'Emergency department','العودة إلى صندلة':'Return to Sandala','المستشفى · مرفق خيالي':'Hospital · Fictional facility',
   'يُعالج الفريق الطبي إصاباتك':'The team is treating your injuries.',
   'يجري الفريق الطبي فحصًا للاطمئنان عليك':'The team is checking your condition.',
   'اكتمل العلاج • حالتك مستقرة':'Treatment complete • stable condition',
@@ -47,14 +52,14 @@ const labels={
   'برتقالي نحاسي':'Copper orange','أخضر زمردي':'Emerald','أبيض لؤلؤي':'Pearl white',
   'فضي تيتانيوم':'Titanium','أسود فحمي':'Carbon black','تعديل الطلاء مجانًا':'Free repaint',
   'في كراجك':'In your garage','احفظ اللون وانطلق':'Save paint & ride','انطلق بالدراجة':'Ride now',
-  'شراء نقدًا':'Buy with coins','عدّ النقود':'Counting coins','استلمت المفتاح':'Key received',
+  'سوق المركبات':'Vehicle market','شراء نقدًا':'Pay in ₪','عدّ النقود':'Counting ₪','استلمت المفتاح':'Key received',
   'تسليم المبلغ':'Paying the dealer','استلام المفتاح':'Collecting your key',
   'مجسّم خاص':'Dedicated model','خوذة الكربون':'Carbon helmet','خوذة الثلج':'Ice helmet',
   'خوذة السباق':'Race helmet','خوذة ذهبية':'Gold helmet','بدلة الليل':'Midnight suit',
   'بدلة الصحراء':'Desert suit','بدلة الحلبة':'Track suit','بدلة المحترفين':'Pro suit',
   'بدلة أبطال صندلة':'Sandala champion suit','مجهّز':'Equipped','تجهيز':'Equip',
   'اضغط على الاسم للتجربة واسحب لتدوير السائق':'Tap a name to try it on. Drag to rotate the rider.',
-  'رصيدك غير كافٍ • جرّب التوصيل':'Not enough coins • try a delivery',
+  'رصيدك غير كافٍ • جرّب التوصيل':'Not enough ₪ • try a delivery',
   'صالة ياماها':'Yamaha showroom','مكتب التوصيل':'Delivery office','المستشفى':'Hospital',
   'مركز الشرطة':'Police station','حلبة صندلة':'Sandala Circuit','طريق الجبل':'Mountain road',
   'القمة':'Summit','مرتفعات صندلة':'Sandala Heights','طريق 60':'Route 60','وسط صندلة':'Central Sandala',
@@ -76,14 +81,14 @@ const labels={
   'جارٍ نقلك إلى المستشفى':'On the way to hospital','فهمت':'Got it',
   'التزم بالمسار وتخفّف من السرعة عند الاقتراب من المشاة. الاصطدام بالمباني بسرعة عالية يؤدي إلى السقوط.':
     'Stay in your lane and slow down near pedestrians. Hitting a building at speed will throw you off the bike.',
-  'تسابق مع ثلاثة درّاجين عبر 12 بوابة. أكمل اللفة لتربح من 150 إلى 400 عملة حسب مركزك.':
-    'Race three riders through 12 gates. Complete the lap to earn 150–400 coins based on your position.',
+  'تسابق مع ثلاثة درّاجين عبر 12 بوابة. أكمل اللفة لتربح من 150 إلى 400 ₪ حسب مركزك.':
+    'Race three riders through 12 gates. Complete the lap to earn 150–400 ₪ based on your position.',
   'استخدم الأسهم أو WASD للقيادة والفرملة والرجوع. على الهاتف استخدم أزرار اللمس.':
     'Use the arrows or WASD to ride, brake and reverse. On mobile, use the touch controls.',
   'غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.':
     'Press C to change camera. In the showroom, drag sideways to rotate the bike or vertically to adjust the view. Pinch or scroll to zoom. Tap the bike name to switch models and try colors before buying. When walking, use the arrows and press E to inspect the nearest bike.',
-  'كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.':
-    'Earn one coin every 100 m and double that during stunts. Hold Shift for nitro and release to recharge.',
+  'كل 100 متر تكسب ₪. اضغط Shift للنايتروس واتركه ليشحن.':
+    'Earn ₪1 every 100 m. Hold Shift for nitro and release to recharge.',
   'افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.':
     'Press M for the map, travel to a location and press E or tap the location button. Follow the gold dot to finish a delivery or race. Press Esc to pause.',
   'مصادر صندلة':'Sandala credits','الشوارع من':'Street data by','. مخططات المباني من':'. Building footprints by',
@@ -105,8 +110,8 @@ function translate(text){
   if(match)return (match[1]?'Enter ':'')+(labels[match[2]]||match[2])+'  E'
   match=key.match(/^(.+) • (\d+) م$/)
   if(match)return (labels[match[1]]||match[1])+' • '+match[2]+' m'
-  match=key.match(/^سلّم الطرد عند (.+) مقابل (\d+) عملة\.$/)
-  if(match)return 'Deliver the parcel to '+(labels[match[1]]||match[1])+' for '+match[2]+' coins.'
+  match=key.match(/^سلّم الطرد عند (.+) مقابل (\d+) ₪\.$/)
+  if(match)return 'Deliver the parcel to '+(labels[match[1]]||match[1])+' for '+match[2]+' ₪.'
   match=key.match(/^اتبع الطريق الترابي إلى (.+)$/)
   if(match)return 'Follow the trail to '+(labels[match[1]]||match[1])
   match=key.match(/^(.+)\s+·\s+قوة (.+)$/)
@@ -122,7 +127,7 @@ function translate(text){
     .replace(/^الرصيد بعد الشراء\s+/,'Remaining balance ').replace(/^الرصيد /,'Balance ')
     .replace(/^أفضل زمن لك /,'Personal best ').replace(/^اكتملت المهمة/,'Mission complete')
     .replace(/^المركز /,'Position ').replace('بوابة ','Gate ').replace(' من ',' of ')
-    .replace(' عملة',' coins').replace(/ ث($| •)/,' s$1')
+    .replace(' ₪',' ₪').replace(/ ث($| •)/,' s$1')
 }
 
 const roots='title,#home,header,#tour,#skip,#touch,#mini,#road,#action,#task,#skytime,#safeRoad,#inside,dialog,output'

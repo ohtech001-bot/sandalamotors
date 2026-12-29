@@ -1,3 +1,4 @@
+import {transfer} from './phoneData.js'
 import {bikes} from './data.js'
 export const cups=[
  {ar:'الناشئون',en:'Rookie',tracks:[0,2],difficulty:0,target:10},
@@ -133,6 +134,6 @@ export function settle(run,save,now=new Date()){
  badges.forEach((b,i)=>{if(!before[i]&&b[2](c))result.achieved.push(i)})
  result.xp=Math.min(500,Math.round(player.gates*5+run.air*5+run.bonus*8+(isRace?80-place*20:0)+(clean?30:0)))
  result.coins+=result.achieved.length*35
- c.xp+=result.xp;save.cash+=result.coins
+ c.xp+=result.xp;transfer(save,result.coins,'race')
  return run.result=result
 }

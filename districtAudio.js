@@ -73,7 +73,7 @@ export function districtAudio(ctx,bus,noise){
  const harmonics=Float32Array.of(0,.42,1,.18,.45,.11,.24,.059,.125,.053,.066,.028,.055)
  const pulses=ctx.createPeriodicWave(new Float32Array(harmonics.length),harmonics)
  function vehicle(offset){
-   const pan=ctx.createStereoPanner(),filter=ctx.createBiquadFilter()
+   const pan=ctx.createStereoPanner?.()??ctx.createGain(),filter=ctx.createBiquadFilter()
    pan.connect(ear)
    filter.type='lowpass';filter.Q.value=.68;filter.connect(pan)
    const motor=ctx.createOscillator()
@@ -96,34 +96,46 @@ export function districtAudio(ctx,bus,noise){
    const {level,front,pan,doppler}=passBy(p,car)
    const speed=clamp(car.speed/10),tone=.91+(car.id%5)*.037
    const rpm=850+car.speed*(car.speed>7.3?136:204)+12*sin(time*14+car.id)
-   target(slot.pan,pan,.028)
+   if(slot.pan)target(slot.pan,pan,.028)
    target(slot.cutoff,260+860*front+speed*450,.056)
    target(slot.engine.node.frequency,rpm/60*tone*doppler,.028)
    target(slot.engine.gain,level*(.072+speed*.128),.048)
    target(slot.tires.frequency,(wet?1920:585+580*speed)*doppler*(.78+.32*front),.047)
    target(slot.tires.gain,level*speed*(wet?.285:.153),.045)
  }
- let active=false,last=-1,detached=false,idle=0
+ let active=false,last=-1,detached=false,idle=0,inMenu=false,tail=.16
+ const listener={x:0,z:0,a:0,v:0}
+ const car={x:0,z:-25,a:-PI/2,speed:9,id:42,visible:true}
+ const vista={cars:[car],town:false},morning={hour:9,weather:'clear'}
+ function menu(){
+   // Reuse the village voices for the view from the menu. A distant car
+   // crosses the scene and resets only after passing out of earshot.
+   car.x=(ctx.currentTime*car.speed+84)%197-98
+   update(listener,vista,morning,false)
+ }
  function pause(){
    if(active){
-     target(gate.gain,0,.014);active=false
+     tail=inMenu?.75:.16
+     target(gate.gain,0,inMenu?.16:.014);active=false
      // Clear the previous street's envelopes before a new ride or map jump.
      for(const slot of voices){
        slot.id=-1
-       target(slot.engine.gain,0,.02);target(slot.tires.gain,0,.02)
+       // A menu car should never trail the player onto a quiet road.
+       target(slot.engine.gain,0,inMenu?.095:.02);target(slot.tires.gain,0,inMenu?.095:.02)
      }
-     for(const layer of [grass,street,birds,insects,rain,stones])target(layer.gain,0,.02)
+     for(const layer of [grass,street,birds,insects,rain,stones])target(layer.gain,0,inMenu?tail:.02)
      idle=ctx.currentTime
    }
-   if(!detached&&ctx.currentTime-idle>.16){gate.disconnect();detached=true}
+   if(!detached&&ctx.currentTime-idle>tail){gate.disconnect();detached=true}
  }
  function update(p,echo,options,helmet){
    const t=ctx.currentTime
-   if(active&&t-last<1/36)return
+   if(active&&t-last<(inMenu?1/16:1/36))return
    last=t
+   inMenu=p===listener
    if(!active){
      if(detached){gate.connect(bus);detached=false}
-     target(gate.gain,1,.045)
+     target(gate.gain,inMenu?.83:1,inMenu?.25:.045)
      active=true
    }
    const hour=options.hour??12,day=options.sun?clamp((options.sun.y+.08)*6):clamp(min(hour-5.3,19.2-hour)*1.8)
@@ -154,5 +166,5 @@ export function districtAudio(ctx,bus,noise){
    carVoice(voices[0],p,first,wet,t)
    carVoice(voices[1],p,second,wet,t)
  }
- return {update,pause}
+ return {update,pause,menu}
 }

@@ -1,3 +1,4 @@
+import {transfer} from './phoneData.js'
 import {bikeDamage,repairCost,repairRequired,shiftPay} from './damage.js'
 import './roadService.css'
 
@@ -14,10 +15,10 @@ export function serviceNotice(save,eligible,t){
     last=key
     dock.querySelector('strong').textContent=t('توقفت الدراجة','Bike stopped')+' · '+damage+'%'
     dock.querySelector('[role=status] span').textContent=pay?
-      t('الإصلاح ','Repair ')+price+t(' · ينقصك ',' · Short by ')+(price-save.cash)+' ϟ':
+      t('الإصلاح ','Repair ')+price+t(' · ينقصك ',' · Short by ')+(price-save.cash)+' ₪':
       t('يلزم الإصلاح عند تلف 30٪','Repair required at 30% damage')
     dock.querySelector('button span').textContent=pay?t('عمل في الورشة','Workshop job'):
-      t('ادفع وأصلح','Pay and repair')+'  '+price+' ϟ'
+      t('ادفع وأصلح','Pay and repair')+'  '+price+' ₪'
   }
   if(dock.hidden)dock.hidden=false
 }
@@ -48,15 +49,15 @@ export function workshopShift({save,t,panel,body,sync,sound,leave}){
   const nuts=Array.from(body.querySelectorAll('[data-nut]'))
   function draw(){
     const pay=shiftPay(save)
-    terms.querySelector('b').textContent=t('رصيدك ','Balance ')+save.cash+' ϟ · '+t('الإصلاح ','Repair ')+repairCost(save)+' ϟ'
+    terms.querySelector('b').textContent=t('رصيدك ','Balance ')+save.cash+' ₪ · '+t('الإصلاح ','Repair ')+repairCost(save)+' ₪'
     const status=terms.querySelector('[role=status]')
     if(finished){
-      status.textContent=pay?t('تبقّى ','Still needed ')+(repairCost(save)-save.cash)+' ϟ':
+      status.textContent=pay?t('تبقّى ','Still needed ')+(repairCost(save)-save.cash)+' ₪':
         t('رصيدك يكفي الآن للإصلاح','You can now pay for the repair')
     }else{
       status.textContent=t('شدّ الصواميل بالترتيب','Tighten the nuts in order')+' · '+done+'/5'
     }
-    terms.querySelector('p').textContent=pay?t('أجر تركيب العجلة ','Wheel service pays ')+pay+' ϟ':
+    terms.querySelector('p').textContent=pay?t('أجر تركيب العجلة ','Wheel service pays ')+pay+' ₪':
       t('عد إلى دراجتك لإتمام الدفع.','Return to your bike to pay.')
     button.hidden=!finished
     button.textContent=pay?t('تركيب عجلة أخرى','Fit another wheel'):t('العودة للإصلاح','Return to repair')
@@ -80,7 +81,7 @@ export function workshopShift({save,t,panel,body,sync,sound,leave}){
     sound.cue()
     if(done===nuts.length){
       finished=true
-      save.cash+=shiftPay(save)
+      transfer(save,shiftPay(save),'job')
       sync()
     }
     draw()

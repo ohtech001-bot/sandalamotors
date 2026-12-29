@@ -59,7 +59,7 @@ export function createRaceCamera(){
     const travel=p.distance||0
     const lean=p.lean||0
     const portrait=clamp(1.15-camera.aspect,0,.8)
-    const [back,height,lead,high]=views[id]
+    const [back,height,lead,high]=p.car&&id!==3?[views[id][0]+2,views[id][1]+.85,views[id][2]+1,views[id][3]+.5]:views[id]
     const rush=reduced?0:velocity+(p.boost?.6:0)
     const shake=reduced?0:clamp(save.shake??.5,0,1)
     // Use the shape of the road, not a turn triggered only by steering. A

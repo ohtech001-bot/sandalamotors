@@ -28,6 +28,11 @@ test('new and weathered surfaces remain asphalt with a repeatable finish',()=>{
  }
 })
 test('observed kerb colours on the approach to the mosque, stands and skip',()=>{
+ const entry=geo.roads.find(r=>r.id==='w678236166')
+ assert.equal(kerbPaint(entry,-120,-161,-1),'stop')
+ assert.equal(kerbPaint(entry,-120,-161,1),'red')
+ assert.equal(kerbPaint(entry,-110,-125,-1),'black')
+ assert.equal(kerbPaint(byId(822),-94,-116,1),'black')
  for(const s of [-1,1])assert.equal(kerbPaint(byId(810),0,33,s),'red')
  assert.equal(kerbPaint(byId(821),41,-20,-1),'red')
  assert.equal(kerbPaint(byId(821),41,-20,1),'plain')

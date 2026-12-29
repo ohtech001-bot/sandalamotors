@@ -30,9 +30,9 @@ try{
    assert.equal(await list.count(),9)
    await list.nth(i).tap()
    const ref=page.locator('.atlas-place a')
-   if(place.provisional){
+   if(place.trade==='piano'){
      assert.equal(await ref.count(),0)
-     assert.match(await page.locator('.atlas-place small').textContent(),/مؤقت/)
+     assert.match(await page.locator('.atlas-place small').textContent(),/المفرق الثاني/)
    }else assert.match(await ref.getAttribute('href'),/^https:\/\/www\.google\.com\/maps(?:\?cid=\d+|\/search\/\?api=1&query=[\d.,]+)$/)
    if(place.source)assert.equal(await ref.getAttribute('href'),place.source)
    assert.equal(await page.locator('.atlas-place b').textContent(),place.ar)
@@ -70,5 +70,5 @@ try{
  await page.locator('[data-confirm]').tap()
  await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('توصيل'))
  assert.deepEqual(errors,[])
- console.log('Nine shop views, mapped and provisional businesses, ride, cancellation and pickup passed offline')
+ console.log('Nine shop views, corrected sites, ride, cancellation and pickup passed offline')
 }finally{await browser.close()}

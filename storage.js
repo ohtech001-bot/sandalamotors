@@ -1,15 +1,16 @@
+import {phoneRecord} from './phoneData.js'
+import {restoreFleet} from './fleet.js'
 import { bikes, gear } from './data.js'
 import { maxLevel, upgradeRates } from './equipment.js'
 
-export const saveVersion = 5
-const primary = 'sandala'
-const mirror = 'sandala.backup'
+export const saveVersion = 7
+export const saveKey = slot => [2,3,4].includes(slot) ? 'sandala.life.'+slot : 'sandala'
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const integer = (value, max) => Number.isInteger(value) && value >= 0 && value <= max
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 const ranges = {
   cash:[0,Number.MAX_SAFE_INTEGER], meters:[0,Number.MAX_SAFE_INTEGER], best:[0,86400],
-  graphics:[0,3], fov:[50,85], camera:[0,3], sensitivity:[.5,1.5],
+  graphics:[0,3], fov:[50,85], camera:[0,3], sensitivity:[.5,1.5], padScale:[.85,1.25],
   shake:[0,1], volume:[0,1], lastVolume:[0,1], engineVolume:[0,1], effectsVolume:[0,1]
 }
 const flags = ['adaptive','simulation','autoGas','tilt','haptics','reduceMotion','assist','motionBlur']
@@ -49,12 +50,13 @@ function migrate(source, defaults) {
     save.graphics = source.quality <= .65 ? 0 : source.quality <= 1 ? 1 : source.quality <= 1.25 ? 2 : 3
   }
 
-  save.owned = collection(source.owned, defaults.owned || [0], bikes.length)
+  save.owned = collection(source.owned, source.version>=6?[]:Object.keys(source).length?[0]:defaults.owned||[0], bikes.length)
   save.items = collection(source.items, defaults.items || [0,4], gear.length)
-  save.id = save.owned.includes(source.id) ? source.id : save.owned[0]
+  save.id = save.owned.includes(source.id) ? source.id : save.owned[0]??0
+  const vehicleKeys=restoreFleet(save,source)
   save.damage = {}
   if (record(source.damage)) {
-    for (const id of save.owned) {
+    for (const id of vehicleKeys) {
       const value = source.damage[id]
       if (value && integer(value,100)) save.damage[id] = value
     }
@@ -65,7 +67,21 @@ function migrate(source, defaults) {
     const values = source[key]
     const valid = key==='colors' || key==='wheels' ? color : n => integer(n,maxLevel)
     save[key] = {}
-    for (const id of save.owned) if (valid(values?.[id])) save[key][id] = values[id]
+    for (const id of vehicleKeys) if (valid(values?.[id])) save[key][id] = values[id]
+  }
+  // Optional V9 counters are per owned vehicle. Old profiles start clean and full.
+  for(const key of ['energy','grime']){
+    save[key]={}
+    for(const id of vehicleKeys){
+      const value=source[key]?.[id]
+      if(Number.isFinite(value)&&value>=0&&value<=100)save[key][id]=value
+    }
+  }
+  const recordBook=source.incidents
+  save.walkingJobs=integer(source.walkingJobs,Number.MAX_SAFE_INTEGER)?source.walkingJobs:0
+  save.incidents={stops:0,fines:0}
+  for(const key of ['stops','fines']){
+    if(integer(recordBook?.[key],Number.MAX_SAFE_INTEGER))save.incidents[key]=recordBook[key]
   }
   // Career knows its current set of tracks, trophy IDs and achievement keys.
   save.career = record(source.career) ? source.career : structuredClone(defaults.career || {})
@@ -86,10 +102,12 @@ function migrate(source, defaults) {
       completed:district.completed===true,
       visits:Array.isArray(district.visits)?[...new Set(district.visits.filter(s=>typeof s==='string'&&/^[\w:-]{1,38}$/.test(s)))].slice(0,128):[]}
   }
+  save.phone=phoneRecord(source.phone)
   return save
 }
 
-export function readSave(defaults) {
+export function readSave(defaults, slot=1) {
+  const primary=saveKey(slot),mirror=primary+'.backup'
   let data
   try {
     data = parse(localStorage.getItem(primary)) || parse(localStorage.getItem(mirror))
@@ -97,7 +115,8 @@ export function readSave(defaults) {
   return migrate(data || {}, defaults)
 }
 
-export function writeSave(save) {
+export function writeSave(save, slot=1) {
+  const primary=saveKey(slot),mirror=primary+'.backup'
   try {
     const current = localStorage.getItem(primary)
     const previous = parse(current)
@@ -106,9 +125,9 @@ export function writeSave(save) {
     if (existing?.version > saveVersion || save.version > saveVersion) return false
     const next = JSON.stringify({...save,version:saveVersion})
     if (current !== next) {
-      if (current && !previous) localStorage.setItem('sandala.recovery', current)
-      else if (previous && !(previous.version >= saveVersion) && !localStorage.getItem('sandala.legacy')) {
-        localStorage.setItem('sandala.legacy', current)
+      if (current && !previous) localStorage.setItem(primary+'.recovery', current)
+      else if (previous && !(previous.version >= saveVersion) && !localStorage.getItem(primary+'.legacy')) {
+        localStorage.setItem(primary+'.legacy', current)
       }
       localStorage.setItem(primary,next)
     }

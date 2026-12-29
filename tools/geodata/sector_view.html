@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>صندلة | فحص شبكة الشوارع</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:2vw;max-width:1480px;background:#101b22;color:#f8f6ef;font:16px/1.75 system-ui,Arial}
+h1,h2,p{margin:.3em 0}h1{font-size:1.6em}h2{font-size:1.15em;color:#ffc364}
+header,main,nav{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+header{justify-content:space-between}small,footer,p{color:#bdd1db}
+input,button,select{font:inherit;padding:.35em .8em;background:#223641;color:inherit;border:0;border-radius:4px;max-width:100%}
+button,select{cursor:pointer}button:hover,button[aria-current=true]{color:#101b22;background:#ffc364}
+nav{margin:16px 0}main{display:grid;grid-template-columns:280px 1fr 290px;align-items:start;border-top:1px solid #41525d;padding-top:16px}
+#list{height:64vh;overflow:auto;display:grid;align-content:start;gap:3px}
+#list button{text-align:start;display:flex;justify-content:space-between;gap:8px;font-size:14px}
+svg{width:100%;height:57vh;background:#0b151a}
+line{vector-effect:non-scaling-stroke;stroke:#405363;stroke-width:1.7}
+line.active{stroke:#dce8ee;cursor:pointer;stroke-width:3}line.video{stroke:#78dfce}
+line.chosen,line.active:hover{stroke:#ffc364;stroke-width:6}
+section{min-width:0}aside{overflow-wrap:anywhere}pre{white-space:pre-wrap;font:14px/1.7 system-ui,Arial}
+a{color:#78dfce}label{display:block}#notice{color:#78dfce}footer{padding-top:16px}
+@media(max-width:960px){main{grid-template-columns:1fr 1fr}#list{height:32vh}section{grid-row:1;grid-column:span 2}svg{height:38vh}}
+</style>
+<header><h1>صندلة | سجلّ الشوارع</h1><span id="count"></span></header>
+<nav>
+<input type="search" id="search" aria-label="بحث" placeholder="شارع، مبنى، أو توقيت الفيديو">
+<select id="sector" aria-label="القطاع"><option value="">كل القطاعات</option></select>
+<select id="filter" aria-label="حالة الدليل"><option value="all">كل المقاطع</option><option value="video">نقطة فيلم</option><option value="missing">دون نقطة فيلم</option><option value="cross">تقاطعات</option><option value="gap">خارج الشبكة الرئيسية</option></select>
+<button id="reset">إعادة العرض</button>
+</nav>
+<main>
+<div id="list"></div>
+<section>
+<svg id="map" aria-label="خريطة القطاعات، الشمال في الأعلى"></svg>
+<p>الذهبي للمقطع المختار، والفيروزي لنقاط الفيلم. الخلفية تمثل سائر الشبكة. الشمال إلى أعلى.</p>
+</section>
+<aside><h2 id="title"></h2><pre id="details"></pre>
+<label>قارن مسار GPX محليًا<input type="file" id="file" accept=".gpx"></label><p id="notice" role="status"></p>
+</aside>
+</main>
+<footer>القطاعات بمربعات 200 متر حسب منتصف المقطع. عرض الطريق والانحدار تقديريان. نقاط الفيديو تقريبية ولا تثبت كل واجهات الشارع. <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> · Microsoft Global ML Building Footprints · <a href="inventory.json">سجل المصادر</a></footer>
+<script>
+const report=/*REPORT*/
+const el=id=>document.getElementById(id),map=el('map'),rows=report.segments
+const paths=new Map(),buttons=new Map()
+const svg=name=>document.createElementNS('http://www.w3.org/2000/svg',name)
+for(const sector of [...new Set(rows.map(s=>s.sector))].sort())el('sector').add(new Option('قطاع '+sector,sector))
+for(const s of rows){
+ const line=svg('line')
+ for(const [attr,value] of Object.entries({x1:s.a[0],y1:s.a[1],x2:s.b[0],y2:s.b[1]}))line.setAttribute(attr,value)
+ line.onclick=()=>{if(buttons.has(s)){select(s);buttons.get(s).scrollIntoView({block:'nearest'})}}
+ paths.set(s,line);map.append(line)
+}
+let chosen
+function select(s){
+ if(chosen){paths.get(chosen).classList.remove('chosen');buttons.get(chosen)?.removeAttribute('aria-current')}
+ chosen=s
+ el('title').textContent=s?s.name+' · '+s.id:'لا نتائج'
+ el('details').textContent=''
+ if(!s)return
+ buttons.get(s).setAttribute('aria-current','true')
+ paths.get(s).classList.add('chosen');map.append(paths.get(s))
+ el('details').textContent=[
+   'القطاع '+s.sector+'   /   '+s.basis,
+   '⁦'+s.lat+', '+s.lon+'⁩',
+   'الطول '+s.length+' م، العرض '+s.width+' م',
+   'فرق الارتفاع '+s.rise+' م، الميل ⁦'+s.grade+'%⁩',
+   s.surface+' · '+(s.connected==null?'غير مخصص للمركبات':s.connected?'متصل بالشبكة الرئيسية':'منفصل'),
+   'الفيديو '+(s.times.join('، ')||'بحاجة إلى مرجع'),
+   'أبنية مجاورة '+s.houses.length,
+   s.houses.join('  '),s.geometry,s.appearance
+ ].join('\n')
+}
+function draw(){
+ const term=el('search').value.trim().toLowerCase(),sector=el('sector').value,filter=el('filter').value
+ const match=rows.filter(s=>(!sector||s.sector===sector)&&[s.id,s.name,...s.houses,...s.times].join(' ').toLowerCase().includes(term)
+   &&({all:true,video:s.times.length,missing:!s.times.length,cross:s.junction,gap:s.connected===false})[filter])
+ const set=new Set(match)
+ for(const [s,line] of paths)line.setAttribute('class',set.has(s)?'active'+(s.times.length?' video':''):'')
+ buttons.clear();el('list').replaceChildren()
+ for(const s of match){
+   const b=document.createElement('button'),id=document.createElement('bdi')
+   b.textContent=s.name;id.textContent=s.id;b.append(id);b.onclick=()=>select(s)
+   buttons.set(s,b);el('list').append(b)
+ }
+ const points=(match.length?match:rows).flatMap(s=>[s.a,s.b])
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),x=Math.min(...xs),z=Math.min(...zs)
+ map.setAttribute('viewBox',[x-24,z-24,Math.max(...xs)-x+48,Math.max(...zs)-z+48].join(' '))
+ el('count').textContent=match.length+' مقطعًا من '+rows.length+' · '+match.filter(s=>s.times.length).length+' بمراجع فيلم'
+ select(match[0])
+}
+for(const name of ['search','sector','filter'])el(name).oninput=draw
+el('reset').onclick=()=>{el('search').value='';el('sector').value='';el('filter').value='all';draw()}
+draw()
+el('file').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ map.querySelectorAll('polyline').forEach(line=>line.remove())
+ try{
+   if(file.size>5000000)throw Error()
+   const text=await file.text()
+   if(/<!DOCTYPE/i.test(text))throw Error()
+   const xml=new DOMParser().parseFromString(text,'application/xml')
+   const {lat,lon,mLat,mLon}=report.origin
+   if(xml.querySelector('parsererror'))throw Error()
+   let count=0
+   for(const track of xml.getElementsByTagNameNS('*','trkseg')){
+     const points=[]
+     for(const point of track.getElementsByTagNameNS('*','trkpt')){
+       const x=(Number(point.getAttribute('lon'))-lon)*mLon,z=(lat-Number(point.getAttribute('lat')))*mLat
+       if(Math.max(Math.abs(x),Math.abs(z))<=2000){points.push(x+','+z);count++}
+     }
+     if(points.length<2)continue
+     const line=svg('polyline')
+     line.setAttribute('points',points.join(' '));line.setAttribute('style','fill:none;stroke:#fa779e;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none')
+     map.append(line)
+   }
+   el('notice').textContent=map.querySelector('polyline')?'نقاط داخل الخريطة بالوردي · '+count:'لا مسار داخل حدود الخريطة'
+ }catch{el('notice').textContent='تعذّر قراءة المسار. استخدم GPX أصغر من 5 ميغابايت.'}
+}
+</script></html>

@@ -28,12 +28,12 @@ source = [
     ]
 ]
 world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/geodata/*.json','tools/geodata/*.txt',
-         'tools/geodata/*.md','tools/geodata/*.geojson','assets/geodata/*.json',
-         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb','assets/adhan/*',
+         'tools/geodata/*.md','tools/geodata/sector_view.html','tools/geodata/*.geojson','assets/geodata/*.json',
+         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb','assets/adhan/*','assets/voice/menu-nasheed.mp3','assets/voice/README.md',
          'assets/masonry/*.jpg','assets/masonry/*.glb','assets/masonry/*.json','assets/masonry/*.md','Sandala-Houses.blend',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
-for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
+for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py', 'docs/*-V7.md', 'docs/*-V8.md', 'docs/*-V9.md', 'docs/*-V10.md', 'docs/*-V11.md', 'docs/*-SOURCES.md', 'marketConfig.json',
                 'tools/checks.md', 'tools/triangles.json', 'tools/browser.d.ts',
                 'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',
                 'assets/bikes/*.glb', 'assets/bikes/convert.mjs', 'assets/bikes/README.md',
@@ -46,7 +46,7 @@ package('Sandala-Source.zip', root, source)
 # service. Only include its runtime module graph and Three's ESM distribution.
 runtime = [
     'server.mjs', 'package.json', 'competition.js', 'circuits.js', 'data.js',
-    'equipment.js', 'dynamics.js', 'assets/map/streets.json', 'assets/map/sites.json',
+    'equipment.js', 'dynamics.js', 'phoneData.js', 'assets/map/streets.json', 'assets/map/sites.json',
     'assets/map/ground.json', 'tools/rooms.md', 'node_modules/three/LICENSE',
     'node_modules/three/package.json', 'node_modules/three/build/three.module.js',
     'node_modules/three/build/three.core.js'
@@ -60,9 +60,12 @@ package('Sandala-Rooms.zip', root, [
 package('Sandala-Map.zip', root, [
     *world,
     root / 'wayfinding.js', root / 'villageRoads.js', root / 'sandalaStreets.js', root / 'shopSites.js',
+    root / 'facilities.js', root / 'facilityArchitecture.js', root / 'docs/GEOGRAPHY-V9.md',
+    root / 'shopCorrections.js', root / 'pianoHouse.js', root / 'qudsHomes.js', root / 'streetProfiles.js',
+    root / 'recordedRide.js', root / 'recordedSites.js', root / 'docs/GEOGRAPHY-V7.md',
     root / 'streetPlates.js', root / 'homePlots.js', root / 'entryScenery.js',
     root / 'liwanYard.js', root / 'trafficCalming.js', root / 'streetMargins.js', root / 'roadsideModels.js',
-    root / 'parkedCar.js', root / 'residential.js', root / 'courtyards.js', root / 'habitatIndex.js',
+    root / 'streetCars.js', root / 'parkedCar.js', root / 'residential.js', root / 'courtyards.js', root / 'habitatIndex.js',
     root / 'shopStreetDetails.js', root / 'earthRoads.js', root / 'earthFields.js', root / 'streetFinish.js',
     root / 'streetCorners.js', root / 'streetStops.js',
     root / 'tools/build_houses.py',root / 'tools/check_houses.py',root / 'tools/plan_houses.mjs',root / 'tools/bake_glazing.mjs',

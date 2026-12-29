@@ -1,4 +1,5 @@
 import {Bone,BufferAttribute,DetachedBindMode,Euler,Matrix4,Quaternion,Skeleton,Vector3} from 'three'
+import {carryPhone,checkScreen,reachPocket} from './handsetProp.js'
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(n,hi))
 const identity=new Matrix4(),up=new Vector3(0,1,0)
@@ -36,7 +37,7 @@ export function legChain(side,hip,knee,heel){
 
 // All the joints operate in bike space. Both batched finishes share one
 // detached palette, also used for the projected shadow in the classic mode.
-const fixed=0,pelvis=1,chest=2,head=3,grips=4,left=5,right=9
+const fixed=0,pelvis=1,chest=2,head=3,grips=4,left=5,right=9,rightGrip=13
 const upper=0,forearm=1,thigh=2,shin=3
 function skin(mesh,fit,skeleton){
  const geometry=mesh.geometry,pos=geometry.attributes.position
@@ -56,10 +57,10 @@ function skin(mesh,fit,skeleton){
      // Blend across sleeves and cuffs. Keep shell, gloves, boots and pegs rigid.
      switch(kind){
        case 'helmet':bind(i,head);break
-       case 'glove':bind(i,grips);break
+       case 'glove':bind(i,side?rightGrip:grips);break
        case 'boot':bind(i,fixed);break
        case 'upper':bind(i,base+upper,chest,1-q.distanceTo(arm.shoulder)/.116);break
-       case 'forearm':bind(i,grips,base+forearm,(q.distanceTo(arm.wrist)-.105)/.105);break
+       case 'forearm':bind(i,side?rightGrip:grips,base+forearm,(q.distanceTo(arm.wrist)-.105)/.105);break
        case 'thigh':bind(i,base+thigh,pelvis,1-q.distanceTo(leg.hip)/.119);break
        case 'shin':bind(i,fixed,base+shin,(q.distanceTo(leg.end)-.068)/.118);break
      }
@@ -75,7 +76,7 @@ function skin(mesh,fit,skeleton){
 }
 
 export function riderSkeleton(rider,fit){
- const skeleton=new Skeleton(Array.from({length:13},()=>new Bone()))
+ const skeleton=new Skeleton(Array.from({length:rightGrip+1},()=>new Bone()))
  const hips=fit.legs[0].hip.clone().lerp(fit.legs[1].hip,.5)
  const bars=new Vector3(0,fit.bar,fit.gripZ)
  let remaining=0
@@ -89,7 +90,7 @@ export function riderSkeleton(rider,fit){
    }
    mesh.geometry.addEventListener('dispose',release)
  })
- return {skeleton,hips,bars,angles:new Euler(),target:new Quaternion(),delta:new Vector3(),
+ return {skeleton,hips,bars,body:rider.children[0],angles:new Euler(),target:new Quaternion(),delta:new Vector3(),
    scratch:new Vector3(),pivot:new Vector3()}
 }
 
@@ -133,6 +134,16 @@ export function poseRider(fit,rig,p,yaw,tuck){
  handle.quaternion.setFromAxisAngle(up,yaw)
  handle.position.copy(bars).applyQuaternion(handle.quaternion).negate().add(bars)
  for(const a of fit.arms)a.end.copy(a.wrist).applyQuaternion(handle.quaternion).add(handle.position)
+ // The right cuff follows the bars until the hand reaches the pocket.
+ // Solve to the new target before testing torso reach, just like steering.
+ const phone=clamp(p.phone||0,0,1),lift=checkScreen(phone)
+ const arm=fit.arms[1],hand=bones[rightGrip]
+ if(phone){
+   pivot.set(.277,.081,-.098).add(rig.hips)
+   scratch.set(.019,-.032,-.385).add(arm.shoulder)
+   arm.end.lerp(pivot.lerp(scratch,lift),reachPocket(phone))
+ }
+ carryPhone(rig,rig.body,arm.end,phone,0,true)
 
  const lean=clamp(p.lean||0,-1.35,1.35)
  const roll=clamp(p.riderLean??lean*.23,-.32,.32)
@@ -159,7 +170,7 @@ export function poseRider(fit,rig,p,yaw,tuck){
  // Counter-roll the helmet and look through the turn. Keep the neck socket
  // attached to the moving jacket even while braking or lifting the front.
  pivot.copy(fit.head).applyQuaternion(torso.quaternion).add(torso.position)
- helmet.quaternion.setFromEuler(angles.set(.45*tuck*blend-.44*clamp(p.tilt||0,-.46,.86),gaze,-lean*.39,'YXZ'))
+ helmet.quaternion.setFromEuler(angles.set(.45*tuck*blend-.44*clamp(p.tilt||0,-.46,.86)-.18*lift,gaze-.29*lift,-lean*.39,'YXZ'))
  helmet.position.copy(fit.head).applyQuaternion(helmet.quaternion).negate().add(pivot)
  for(let i=0;i<2;i++){
    const a=fit.arms[i],leg=fit.legs[i],base=i?right:left
@@ -167,6 +178,11 @@ export function poseRider(fit,rig,p,yaw,tuck){
    solve(a)
    aim(bones[base+upper],a.humerus,a.shoulder,a.start,a.joint,scratch)
    aim(bones[base+forearm],a.forearm,a.wrist,a.end,a.joint,scratch)
+   if(i){
+     hand.quaternion.copy(handle.quaternion)
+     if(phone)hand.quaternion.slerp(bones[base+forearm].quaternion,reachPocket(phone))
+     hand.position.copy(a.wrist).applyQuaternion(hand.quaternion).negate().add(a.end)
+   }
 
    // The ankle stays planted on its own footrest as the hips move. Open
    // only the inside knee, using the bike's tailored rest bend as the pole.

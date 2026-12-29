@@ -1,52 +1,51 @@
-/* The arced tach and digital speed share a single, touch-transparent plate. */
+/* A single digital motorcycle instrument. N₂O is actual available boost,
+   not a petrol gauge. No invented fuel or battery data on this cluster. */
 .instruments{
-  width:clamp(222px,21vw,350px);direction:ltr;pointer-events:none;
+  width:clamp(205px,19vw,310px);direction:ltr;pointer-events:none;
   container-type:inline-size;font:italic 900 1em/1 'Barlow Condensed',Arial;
-  color:#f8fbff;text-shadow:0 2px 5px #030912ad;
+  color:#faf9f4;text-shadow:0 2px 4px #01070861;
+  background:linear-gradient(103deg,#101b22e0,#0c171dbf);
+  border-radius:13px 4px 13px 4px;
+  box-shadow:inset 0 0 0 1px #f8f7ef36,0 4px 12px #09141a29;
 }
-.bike-cluster{
-  position:relative;display:block;aspect-ratio:2.23;
-  background:linear-gradient(96deg,#06101bef,#06101bd9 55%,#071321bf);
-  border-radius:25cqw 3cqw 3cqw 25cqw;box-shadow:0 2px 10px #02081438,inset 0 0 0 1px #eef5ff32;
-}
-.tach{position:absolute;inset:0 auto 0 0;aspect-ratio:1;text-align:center}
-.tach svg{display:block;width:100%;height:100%}
-.tach-scale path{fill:#eef8ff;opacity:.21}
-.tach-scale path:nth-child(n+19){fill:#ff842d;opacity:.42}
-.tach-scale path:nth-child(n+23){fill:#ff4737;opacity:.57}
+.bike-cluster{display:block;padding:4.5cqw 6cqw 3.4cqw}
+.tach{display:block;width:100%}
+.tach-scale path{fill:#f8f7ef;opacity:.23}
+.tach-scale path:nth-child(n+19){fill:#ffc364;opacity:.43}
+.tach-scale path:nth-child(n+23){fill:#ff7767;opacity:.54}
 .tach-scale path.lit{opacity:1}
-.tach-tip{fill:#ff8b32}
+.drive-readout,.boost-readout{display:flex;align-items:center}
+.drive-readout{margin:1cqw 0 1.5cqw;height:25cqw}
+.speed-readout{font-size:28cqw;line-height:.9;letter-spacing:-.034em;min-width:35cqw;text-align:right}
+.speed-mask{color:#f9fbff32;text-shadow:none}
+.speed-readout b{font-weight:900}
+.drive-units{display:grid;gap:1cqw;text-align:left;margin-left:3.8cqw;color:#ffe4b2;font-size:max(10px,6cqw)}
+.tach-readout{white-space:nowrap;font-size:max(9px,5.2cqw);color:#d3e0e5}
+.engine-rpm{font-size:max(10px,6.3cqw);color:white}
 .race-gear{
-  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
-  font-size:16cqw;line-height:1.02;width:1.15em;color:#0b121c;
-  background:#ff913e;clip-path:polygon(15% 0,100% 0,85% 100%,0 100%);text-shadow:none;
+  display:grid;place-content:center;width:16cqw;height:17cqw;
+  margin-left:auto;margin-right:1cqw;font-size:14cqw;line-height:1;
+  color:#101b22;background:#ffc364;text-shadow:none;
+  clip-path:polygon(15% 0,100% 0,85% 100%,0 100%)
 }
-.redline .race-gear{background:#ff4535;color:#fff}
-.tach-readout{
-  position:absolute;bottom:7%;left:0;width:100%;white-space:nowrap;
-  font-size:max(9px,5.1cqw);color:#c6d6e6;
-}
-.engine-rpm{font-size:max(10px,7.3cqw);color:white}
-.redline .engine-rpm{color:#ff8866}
-.speed-readout,.boost-readout{
-  display:flex;align-items:baseline;justify-content:flex-end;gap:2cqw;
-  position:absolute;right:5%;width:50%;font-size:6.2cqw;letter-spacing:.014em;
-}
-.speed-readout{top:1.3%;color:#d4e2ed}
-.speed-readout b{font-size:28cqw;letter-spacing:-.02em;color:#fff}
-.boost-readout{bottom:13%;align-items:center;color:#6eeeff}
+.redline .race-gear{background:#d83f33;color:#fff}
+.redline .engine-rpm{color:#ff907b}
+.boost-readout{gap:3.4cqw;font-size:max(10px,6.1cqw);color:#78dfce}
 .boost-readout progress{
-  appearance:none;min-width:0;flex:1;border:0;background:#d0eeff36;
-  height:max(4px,2.1cqw);transform:skewX(-14deg);
+  appearance:none;min-width:0;flex:1;border:0;background:#bce5dd40;
+  height:max(3px,1.7cqw);transform:skewX(-12deg)
 }
 .boost-readout progress::-webkit-progress-bar{background:none}
-.boost-readout progress::-webkit-progress-value{background:#48edff}
-.boost-readout progress::-moz-progress-bar{background:#48edff}
-.boost-active .boost-readout{color:#fff;filter:drop-shadow(0 0 5px #4feaff)}
+.boost-readout progress::-webkit-progress-value{background:#78dfce}
+.boost-readout progress::-moz-progress-bar{background:#78dfce}
+.boost-active .boost-readout{color:#fff;filter:drop-shadow(0 0 4px #6fdfca)}
 #model{
   display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  margin-top:2cqw;padding-inline-end:2%;letter-spacing:.04em;font-size:max(12px,6.1cqw);
+  padding:0 6cqw 4cqw;color:#d8e4e5;letter-spacing:.035em;font-size:max(11px,5.7cqw)
 }
-@media(pointer:coarse),(max-width:900px){
-  .instruments{width:min(42vw,clamp(164px,43dvh,220px))}
+@media(pointer:coarse),(max-width:900px),(max-height:540px){
+  .instruments{width:min(38vw,clamp(155px,41dvh,220px))}
 }
+@media(max-height:365px){#model{display:none}}
+
+#touch.four-wheels :is(.lift,.nitro),#speed.cycle-drive :is(.tach,.tach-readout,.race-gear),#speed.pedal-drive .boost-readout{display:none!important}

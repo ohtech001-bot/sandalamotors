@@ -1,5 +1,6 @@
 import {contains,generator} from './habitatIndex.js'
 import {lengthOf,onLine} from './wayfinding.js'
+import {pianoFrontage} from './shopCorrections.js'
 
 // Road edge furnishings are illustrative and anonymous. Place objects against
 // the actual road/footprint index, keeping the entire driveable width open.
@@ -25,6 +26,18 @@ export function planMargins(geo,habitat,keepOut=/** @type {(x:number,z:number,r:
      cells.get(cell).push(q)
    }
    return q
+ }
+ // White car parked nose-in by the cafe in the 03:26 frame. Use an
+ // anonymous fleet body and the same slope, contact and culling as traffic.
+ if(geo.roads.some(r=>r.id==='w678236166')&&geo.roads.some(r=>r.id==='w123803822')){
+   const {anchor,nx,nz}=pianoFrontage(geo)
+   const x=anchor.x+9.25*nz-.68*nx,z=anchor.z-9.25*nx-.68*nz
+   const a=Math.atan2(nx,nz)-.18,c=Math.cos(a),s=Math.sin(a)
+   const clear=[-1,0,1].every(i=>[-1,-.5,0,.5,1].every(j=>{
+     const px=x+c*i*1.03+s*j*2.32,pz=z-s*i*1.03+c*j*2.32
+     return habitat.clearance(px,pz)>.38&&!keepOut(px,pz,.22)&&!habitat.blocked(px,pz,.22)
+   }))
+   if(clear)add({kind:'car',x,z,a,c,s,w:1.03,l:2.32,lane:false,side:1,variation:.25,way:'w123803822',second:206})
  }
  const roads=geo.roads.filter(road=>['residential','tertiary'].includes(road.kind)&&road.surface==='asphalt'&&
    !road.oneway&&!road.roundabout&&road.section!=='yard'&&road.points.some(([x,z])=>contains(geo.village.ring,x,z)))

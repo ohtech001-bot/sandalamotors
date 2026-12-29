@@ -20,14 +20,16 @@ export function villageLife({save,sound,toast,sync,t}){
  let local,reading,status,listener,attempted='',prayerName='',paused=false,muted=false
  const weather=villageWeather(tick)
  const audio=createPrayerAudio((playing,reason)=>{
+   window.dispatchEvent(new CustomEvent('sandala-adhan',{detail:playing}))
    if(playing&&reason==='playing')toast(t('أذان ','Adhan · ')+prayerName)
    if(reason==='error'||reason==='blocked')toast(t('تعذّر تشغيل صوت الأذان','Adhan audio unavailable'))
    listener?.()
  },()=>sound.context)
  const detach=sound.observeVolume(level=>{
    paused=level.muted
-   muted=!level.volume
-   audio.update({volume:level.volume,paused:paused||document.hidden})
+   const volume=level.volume*(level.adhan??1)
+   muted=!volume
+   audio.update({volume,paused:paused||document.hidden})
  })
  function tick(){
    const now=Date.now()
@@ -48,7 +50,7 @@ export function villageLife({save,sound,toast,sync,t}){
    const due=local.prayers.find(p=>now>=p.at&&now<p.at+60000)
    const enabled=profile.adhan&&!!options.sun
    audio.update({enabled,paused:paused||document.hidden})
-   if(enabled&&due&&attempted!==due.at&&!paused&&!muted&&!document.hidden){
+   if(enabled&&due&&sound.context?.state==='running'&&attempted!==due.at&&!paused&&!muted&&!document.hidden){
      attempted=due.at
      prayerName=label(due.id)
      void audio.play(local.date+':'+due.id)
