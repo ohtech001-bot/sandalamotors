@@ -2,8 +2,11 @@ import {sampleGrid} from './data.js'
 import districtURL from './assets/geodata/world.json?url'
 import cropsURL from './assets/geodata/vegetation.json?url'
 import horizonURL from './assets/geodata/horizon.json?url'
+import entriesURL from './assets/geodata/entries.json?url'
+import transitURL from './assets/geodata/stops.json?url'
+import commerceURL from './assets/geodata/commerce.json?url'
 
-// Load the two read-only layers only when requested. The portable build
+// Load the read-only layers only when requested. The portable build
 // resolves these URLs to embedded data. No third-party service is contacted.
 export let geo
 let fields,pending
@@ -13,10 +16,13 @@ async function get(url){
  return response.json()
 }
 export function loadGeo(){
- return pending??=Promise.all([get(districtURL),get(cropsURL),get(horizonURL)]).then(([g,f,h])=>{
-   if(!g.roads.length||g.grid.values.length!==g.grid.width*g.grid.depth||f.width*f.depth!==f.spring.length)throw Error('Invalid map')
+ return pending??=Promise.all([districtURL,cropsURL,horizonURL,entriesURL,transitURL,commerceURL].map(get)).then(([g,f,h,e,s,c])=>{
+   if([e,s,c].some(layer=>layer.version!==g.version)||!g.roads.length||g.grid.values.length!==g.grid.width*g.grid.depth||f.width*f.depth!==f.spring.length)throw Error('Invalid map')
    geo=g
    geo.horizon=h
+   geo.entries=e
+   geo.transit=s
+   geo.commerce=c
    fields=f
    return geo
  }).catch(error=>{pending=null;throw error})

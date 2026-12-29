@@ -148,7 +148,7 @@ export function valleySky(scene,group,settings){
  sun.castShadow=true
  const size=[1024,1536,2048,3072][settings.graphics??1]
  sun.shadow.mapSize.setScalar(size)
- const w=low?68:90
+ const w=low?52:68
  Object.assign(sun.shadow.camera,{left:-w,right:w,top:w,bottom:-w,near:1,far:530})
  sun.shadow.normalBias=.058;sun.shadow.bias=-.00019
  sun.shadow.camera.updateProjectionMatrix()
@@ -162,6 +162,9 @@ export function valleySky(scene,group,settings){
    const wet=weather==='rain',fog=weather==='fog'
    const clouds=wet?.94:fog?.83:weather==='cloudy'?.67:0
    const {x,z,a=0}=player
+   // Moving riders and traffic cast live shadows on high presets. Smaller
+   // devices retain the cached building shadow and contact shadows.
+   sun.shadow.autoUpdate=settings.graphics>=2
    ridges.update(x,z)
    t+=dt
    sunVector(hour,season,direction)

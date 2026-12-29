@@ -132,10 +132,21 @@ def osm():
             elif surface in ('earth','dirt','unpaved','sand','ground'):mat='dirt'
             elif typ=='track' and not surface:mat='gravel' if line.length>=550 else 'dirt'
             width=num(d.get('width'))
-            if not 1<=width<=21:width=cfg['defaultWidths'][typ]
+            circle=d.get('junction')=='roundabout'
+            direction=d.get('oneway')
+            forward=direction in ('yes','1','true','-1') or (circle and direction!='no')
+            if not 1<=width<=21:
+                width=cfg['defaultWidths'][typ]
+                # Estimate a single approach lane separately from the combined
+                # two-way envelope. Retain tagged widths when available.
+                if forward:width=min(width,6.1 if circle else 4.45)
             for i,l in enumerate(parts(line.intersection(play),'LineString')):
                 if l.length<.5:continue
                 rd=dict(id=key(id,i),kind=typ,width=width,surface=mat,points=coords(l))
+                if forward:rd['oneway']=True
+                if direction=='-1':rd['points'].reverse()
+                if circle:rd['roundabout']=True
+                if typ=='trunk' and d.get('ref','').isdigit():rd['ref']=d['ref']
                 for k in ('width','surface'):
                     if k in edits['roads'].get(id,{}):rd[k]=edits['roads'][id][k]
                 roads.append(rd)
@@ -164,11 +175,14 @@ def osm():
         if d.get('building') and typ!='mosque':
             buildings.append((id,poly,d.get('building'),num(d.get('height')),num(d.get('building:levels'))))
     marks.extend(custom_markers())
-    return dict(base=r.find('meta').get('osm_base'),bounds=shell.bounds,area=round(shell.area),
+    return dict(base=r.find('meta').get('osm_base'),bounds=list(shell.bounds),area=round(shell.area),
          checksum=sha256(source.read_bytes()).hexdigest()),roads,buildings,land,marks
 
-def structures(roads,osm,land,marks):
-    reserved=union_all([LineString(rd['points']).buffer(rd['width']/2+.35,quad_segs=3) for rd in roads]
+def structures(roads,osm,land,marks,originals=None):
+    # Keep the original setback on slip lanes for islands and sidewalks.
+    def reservation(rd):
+        return max(rd['width'],cfg['defaultWidths'][rd['kind']]) if rd.get('oneway') else rd['width']
+    reserved=union_all([LineString(rd['points']).buffer(reservation(rd)/2+.35,quad_segs=3) for rd in roads]
                +[Polygon(m['points']).buffer(.4) for m in marks if m['points'] and m['kind'] in ('mosque','pitch','playground')])
     school=union_all([Polygon(m['points']) for m in marks if m['kind']=='school'])
     ms=[]
@@ -187,12 +201,14 @@ def structures(roads,osm,land,marks):
         for i in range(int(a//50),int(c//50)+1):
             for j in range(int(b//50),int(d//50)+1):yield (i,j)
     for id,poly,kind,height,levels in osm+ms:
+        if originals is not None:
+            originals[id]=poly
         if poly.area<14 or edits['buildings'].get(id,{}).get('omit'):continue
         # Prefer the mapped building when both datasets describe the same roof.
         neighbours={n for k in keys(poly) for n in occupied.get(k,[]) if n.intersects(poly)}
         if id.startswith('m') and any(n.intersection(poly).area>.18*min(n.area,poly.area) for n in neighbours):continue
         clear=poly.difference(reserved)
-        if neighbours:clear=clear.difference(union_all(list(neighbours)).buffer(.025))
+        if neighbours:clear=clear.difference(union_all(sorted(neighbours,key=lambda p:p.bounds)).buffer(.025))
         p=max(parts(clear),key=lambda g:g.area,default=None)
         if not p or p.area<max(14,.55*poly.area):continue
         p=set_precision(p,.01)
@@ -239,12 +255,15 @@ def validate_edits(world):
         if any(p.distance(LineString(r['points']))<clearance+r['width']/2 for r in world['roads']):
             raise ValueError('Plant intersects a road')
 
-def main():
+def compile_world():
+    """Rebuild from local caches, verifying every layer in memory before publishing."""
     from acquire import acquire
-    from validate import verify, feature_collection
+    from validate import verify
+    from audit import compare_sources
     acquire(offline=True)
     info,roads,osmBuildings,land,marks=osm()
-    buildings,counts=structures(roads,osmBuildings,land,marks)
+    originals={}
+    buildings,counts=structures(roads,osmBuildings,land,marks,originals)
     start=next(r for r in roads if r['id']==cfg['spawnWay'])
     line=LineString(start['points'])
     d=line.project(Point(0,0))
@@ -259,10 +278,27 @@ def main():
     assert cfg['horizonStep']%cfg['step']==radius%cfg['horizonStep']==0
     horizon=elevations(radius,radius,cfg['horizonStep']//cfg['step'])
     coverage=verify(world,horizon)
+    report=dict(version=cfg['version'],osm=info,footprints=counts,coverage=coverage,
+                comparison=compare_sources(world,originals))
+    return world,horizon,report
+
+def main():
+    from validate import feature_collection
+    from entries import derive, relation_ring
+    from stops import derive_stops, verify_stops
+    from commerce import commerce
+    world,horizon,report=compile_world()
+    entries=derive(world,relation_ring())
+    stops=derive_stops(world,entries['ring'])
+    verify_stops(world,entries['ring'],stops)
+    places=commerce(world)
     save(HERE/'sandala.geojson',feature_collection(world))
     save(OUT/'horizon.json',horizon)
     save(OUT/'world.json',world)
-    save(OUT/'report.json',dict(version=cfg['version'],osm=info,footprints=counts,coverage=coverage))
-    print(info,counts,Counter(a['kind'] for a in land),len(roads),spawn)
-    print([(m['id'],m['kind'],m['x'],m['z']) for m in marks])
+    save(OUT/'report.json',report)
+    save(OUT/'entries.json',entries)
+    save(OUT/'stops.json',stops)
+    save(OUT/'commerce.json',places)
+    print(report['osm'],report['footprints'],len(world['roads']),world['spawn'])
+    print([(m['id'],m['kind'],m['x'],m['z']) for m in world['landmarks']])
 if __name__=='__main__':main()

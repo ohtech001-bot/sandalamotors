@@ -21,7 +21,7 @@ export function elevations(random,pixels=2048){
     return g
   }
   function stone(kind){
-    const colors=['#ddd0b8','#dfd6cf','#bbb0a3','#edddc7','#ecdab7','#e4ded6','#d4b099','#cabca4']
+    const colors=['#e6dfcd','#ebe6dc','#c1b9aa','#ede6da','#ead7b4','#eeeae4','#d9bba5','#d0c2aa']
     rect(colors[kind],0,0,256,256)
     if([0,1,2,7].includes(kind)){
       const h=kind===1?16:kind===2?32:256/12
@@ -37,14 +37,20 @@ export function elevations(random,pixels=2048){
         }
       }
     }
+    const plaster=kind===3||kind===5
     for(let j=0;j<36;j++){
       const x=random()*256,dx=random()*4
-      rect(gradient(x,0,x,85,'#35221915','#35221900'),x,0,dx,85)
+      const end=plaster?16+dx*18:85
+      rect(gradient(x,0,x,end,plaster?'#39382844':'#35221915','#35221900'),x,0,dx,end)
     }
     rect(gradient(0,0,0,62,'#170e114b','#1c18240f','#1c182400'),0,0,256,62)
     rect(gradient(0,236,0,256,'#634b3500','#65463421'),0,236,256,20)
     rect('#725a4c65',0,0,256,3)
     rect('#fffbee88',0,3,256,2)
+    if(plaster){
+      rect(gradient(0,4,0,19,'#4c4b4099','#47443252','#4a403500'),0,4,256,16)
+      rect('#57524855',0,4,256,3)
+    }
   }
   function portal(row){
     const frame=row%2?'#ceba96':'#ebe3d7',door=['#563826','#353330','#403938','#352921'][row%4]
@@ -74,7 +80,7 @@ export function elevations(random,pixels=2048){
   }
   function glazing(style,kind){
     const arched=style===4
-    const w=style===2?164:style===3?90:124,x=(256-w)/2
+    const w=style===2?164:124,x=(256-w)/2
     const h=style===5?193:123,y=style===5?43:57
     const frame=kind%2?'#ebebe2':'#645947'
     rect('#47382a4f',x-9,y-5,w+22,h+22)
@@ -109,16 +115,27 @@ export function elevations(random,pixels=2048){
           c.globalAlpha=1
         }
       }
-    }else if(style===1||style===3){
-      const hh=style===3?h-7:h*.44
-      rect('#b7b2a8',x+3,y+3,w-6,hh)
-      for(let k=3;k<hh;k+=4)rect('#352f2b84',x+3,y+k,w-6,1.3)
-      rough.fillStyle='#eee';rough.fillRect(x+3,y+3,w-6,hh)
     }
     rect('#1317275c',x,y,w,13)
     rect(frame,x+2,y+2,w-4,3)
     rect(frame,126,y+2,4,h-3)
     if(style!==5)rect(frame,x+3,y+28,w-6,3)
+    // Aluminium roller shutters. Carry the slats across the split pane,
+    // with runners and a bottom bar that stay matte under evening lights.
+    if(style===1||style===3){
+      const hh=style===3?h-7:h*(.33+.09*(kind%4))
+      rect(gradient(x,y,x,y+hh,'#978e7b','#f4f3ee','#e7e7df'),x+3,y+3,w-6,hh)
+      for(let k=5;k<hh;k+=5){
+        rect('#4e514975',x+3,y+k,w-6,1.3)
+        rect('#ffffffe6',x+3,y+k+1.4,w-6,1.2)
+      }
+      for(const bar of [x+2,x+w-6])rect('#b3b4aa',bar,y+2,4,h-4)
+      rect('#50514d',x+4,y+hh,w-8,4)
+      rect('#e9e8e5',x+4,y+hh,w-8,2)
+      rect('#dadbd3',x-6,y-8,w+12,11)
+      rect('#554b3b89',x-5,y+3,w+10,2)
+      rough.fillStyle='#eee';rough.fillRect(x+2,y,w-4,hh+4)
+    }
     rect('#443d33',x-13,y+h+7,w+26,6)
     rect('#efe8d9',x-15,y+h+4,w+30,5)
     rect(gradient(0,y+h+10,0,y+h+30,'#21160e4d','#21160e00'),x-15,y+h+10,w+30,24)

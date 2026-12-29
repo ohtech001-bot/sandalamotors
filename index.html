@@ -4,7 +4,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E🏍️%3C/text%3E%3C/svg%3E">
 <body class="loading">
 <button data-a="skip" id="skip" hidden>تخطّي</button>
-<div id="overlook" hidden><b></b><bdi dir="ltr"></bdi><small></small></div>
+<div id="overlook" hidden><b></b><bdi dir="ltr"></bdi><small></small><button id="pickup" class="primary" hidden></button></div>
 <section id="tour" hidden aria-label="جولة في صندلة">
  <div role="group" aria-label="المشهد">
   <button data-a="scene-0">القرية</button>
@@ -90,6 +90,10 @@
 <button id="skytime" data-a="map" aria-label="الوقت والطقس" dir="ltr"></button>
 <button id="safeRoad" data-a="recover" aria-label="العودة للطريق"><i data-i="RotateCcw"></i><span>R</span></button>
 <button id="mini" data-a="map" aria-label="خريطة صندلة"><canvas width="180" height="180" id="radar"></canvas></button>
+<button id="mapZoom" data-a="radar" aria-label="تغيير مقياس الخريطة المصغرة" dir="ltr">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6M10 7v6"/></svg>
+ <b>1×</b>
+</button>
 <div id="speed" dir="ltr"><bdi id="model"></bdi></div>
 <div id="road"></div><div id="streak"></div>
 <button id="action" data-a="interact"></button><div id="task"></div>
@@ -151,4 +155,21 @@
 </section>
 <dialog><div class="top"><h2></h2><button data-a="close" aria-label="إغلاق"><i data-i="X"></i></button></div><article></article></dialog>
 <output hidden aria-live="polite"></output>
+<dialog id="rotatePhone" aria-labelledby="turnTitle" aria-describedby="turnDetail" closedby="none">
+ <section>
+  <div class="turn-art" aria-hidden="true">
+   <svg viewBox="0 0 164 142" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#ff9a46" stroke-width="4.5"><path d="M24 61a59 59 0 0 1 44-45m-11-6 12 6-7 12M140 81a59 59 0 0 1-44 45m11 6-12-6 7-12"/></g>
+    <g class="turn-device" stroke="#fff" stroke-width="4">
+     <rect x="27" y="41" width="110" height="60" rx="11" fill="#091727"/>
+     <path d="M39 63v16" stroke-width="3"/>
+     <path stroke="#ff8c39" stroke-width="7" d="m77 60-10 22m25-22L82 82m25-22L97 82"/>
+    </g>
+   </svg>
+  </div>
+  <h2 id="turnTitle" tabindex="-1" autofocus>أدر هاتفك أفقيًا</h2>
+  <p id="turnDetail" role="status">فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.</p>
+  <button type="button" class="primary" id="turnFull" hidden></button>
+ </section>
+</dialog>
 <script type="module" src="./main.js"></script></body></html>

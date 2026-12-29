@@ -1,20 +1,24 @@
 import engineURL from './music-5s-bb1afbd80acd.wav?url'
+import {createStreetSound} from './streetSound.js'
 
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
 export function createAudio(){
  let ctx,master,engine,bus,wind,hiss,road,siren,slide,sample,rev,low,high,room,noise
- let motor,intake,exhaust,grit,rain,engineLevel=1,effectLevel=1,muted=false
+ let motor,intake,exhaust,grit,rain,street,ear,engineLevel=1,effectLevel=1,muted=false
  let lastShift=0,lastFall=false,lastBoost=false,beepAt=0,volume=.65,cutUntil=0
  const unit=x=>Math.min(1,Math.max(0,Number(x)||0))
  function gain(v=0,to=bus){
    const node=ctx.createGain();node.gain.value=v;node.connect(to);return node
  }
+ const targets=new WeakMap()
  function set(param,value,ramp=.06){
+   if(targets.get(param)===value)return
+   targets.set(param,value)
    param.setTargetAtTime(value,ctx.currentTime,ramp)
  }
  function loop(buffer){
-   const source=ctx.createBufferSource(),level=gain(0,engine)
+   const source=ctx.createBufferSource(),level=gain(0,street.dry)
    source.buffer=buffer;source.loop=true;source.connect(level);source.start()
    return {source,level:level.gain}
  }
@@ -24,7 +28,7 @@ export function createAudio(){
    const filter=ctx.createBiquadFilter()
    filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=q
    const levelNode=gain(0,to)
-   source.connect(filter).connect(levelNode);source.start()
+   source.connect(filter).connect(levelNode);source.start(0,Math.random()*noise.duration)
    return {source,filter,level:levelNode.gain}
  }
  function wave(type,hz,to=bus){
@@ -48,7 +52,10 @@ export function createAudio(){
    if(hz){node.frequency.setValueAtTime(hz,t);node.frequency.exponentialRampToValueAtTime(endHz,t+len)}
    out.gain.setValueAtTime(.0001,t);out.gain.linearRampToValueAtTime(level,t+.008)
    out.gain.exponentialRampToValueAtTime(.0001,t+len)
-   node.connect(out);source.start(t);source.stop(t+len+.02)
+   node.connect(out)
+   if(type==='noise')source.start(t,Math.random()*(noise.duration-len-.02))
+   else source.start(t)
+   source.stop(t+len+.02)
  }
  function event(name){
    // Short physical transients and timing signals, with independent envelopes.
@@ -91,7 +98,10 @@ export function createAudio(){
    ctx=new Context()
    const comp=ctx.createDynamicsCompressor()
    comp.threshold.value=-14;comp.ratio.value=6;comp.connect(ctx.destination)
-   master=gain(muted?0:volume,comp)
+   ear=ctx.createBiquadFilter()
+   ear.type='lowpass';ear.Q.value=-3;ear.frequency.value=19000
+   ear.connect(comp)
+   master=gain(muted?0:volume,ear)
    engine=gain(engineLevel,master)
    bus=gain(effectLevel,master)
    noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
@@ -100,22 +110,23 @@ export function createAudio(){
    wind=filtered(360,.6);hiss=filtered(4300,.6);road=filtered(175,.42);room=filtered(240,.8)
    siren=wave('triangle',810);slide=wave('sine',940)
    grit=filtered(1680,1.25);rain=filtered(2350,.41)
+   street=createStreetSound({ctx,engine,bus,gain,set,filtered,wave,oneShot})
    // A short pressure pulse per crank cycle supplies the low orders beneath
    // the recording. Open the exhaust filter with load rather than just gain.
    exhaust=ctx.createBiquadFilter()
    exhaust.type='lowpass';exhaust.Q.value=.61;exhaust.frequency.value=360
-   exhaust.connect(engine)
+   exhaust.connect(street.dry)
    const orders=Float32Array.of(0,1,.72,.5,.21,.26,.13,.08,.05,.034,.027)
    rev=wave('sine',21,exhaust)
    rev.source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(orders.length),orders))
-   motor=wave('sine',48,engine)
-   intake=filtered(660,.89,engine)
+   motor=wave('sine',48,street.dry)
+   intake=filtered(660,.89,street.dry)
    fetch(engineURL).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).then(track=>{
      sample=track;low=clip(.08,1.38);high=clip(3.08,4.21)
    }).catch(err=>console.warn('Audio decode',err))
  }
  let lastStep=-1,doorOpen=false
- function update(p,mode){
+ function update(p,mode,racers=p.race?.racers){
    if(!ctx)return
    const time=ctx.currentTime
    const entry=mode&&p.entry
@@ -150,6 +161,8 @@ export function createAudio(){
    const cut=upshift||time<cutUntil||p.shift>0
    const power=combustion?(cut?.33:1):0
    const ramp=cut?.012:.041
+   set(ear.frequency,running&&p.camera===3?2550:19000,.075)
+   street.update(p,running,racers,v,load,ground,loose,water)
    if(low){
      // Measured spacing between harmonic bands in these two extracts is
      // about 27 and 69 Hz. Match them to the same shaft speed while blending.
@@ -172,12 +185,12 @@ export function createAudio(){
    set(motor.level,!running?0:rotation*(electric?.017+.042*load+.024*brake:.002+.005*t),.045)
    set(wind.filter.frequency,210+470*t)
    set(wind.level,.22*t*t+(running&&p.weather==='snow'?.056+.018*Math.sin(time*1.3):0))
-   set(rain.level,running&&water?.049+.022*t:0,.22)
+   set(rain.level,running&&water?.049+.022*t:0,running?.22:.025)
    set(hiss.level,running&&p.boost?.085:0)
    set(road.filter.frequency,(sand?105:loose?172:wet?540:228)+130*t)
    set(road.level,ground?(sand?.34:loose?.25:wet?.11:.068)*unit(v/14):0)
    set(grit.filter.frequency,sand?630:loose?1100:wet?2980:2350-930*slip)
-   set(grit.level,ground?(.21*slip+.057*brake+(sand?.067:wet?.034:0))*unit(v/12):0)
+   set(grit.level,ground?(.21*slip+.057*brake+(sand?.067:wet?.034:loose?.059:0))*unit(v/12):0)
    set(slide.source.frequency,1040-370*slip+(38+85*slip)*Math.sin(time*21))
    set(slide.level,ground&&!loose&&v>6?.048*slip+.019*brake:0)
    const stands=running&&(p.race||mode==='race')

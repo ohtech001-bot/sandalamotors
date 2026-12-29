@@ -1,45 +1,142 @@
 import * as T from 'three'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {streets,height} from './data'
 const {sin,cos,PI}=Math
 const dark=0x191e29,red=0xd01619,white=0xeff5fa
 export function vehicle(paint,ambulance=false){
- const parts=[],wheels=new T.CylinderGeometry(.338,.338,.225,16)
- const temp=new T.Object3D()
- function shape(color,x,y,z,w,h,d,angle=0,tire=false){
-   temp.position.set(x,y,z);temp.rotation.set(angle,0,tire?PI/2:0)
-   temp.updateMatrix()
-   const geo=tire?wheels.toNonIndexed():new RoundedBoxGeometry(w,h,d,1,Math.min(.09,w/5,h/5,d/5))
-   geo.applyMatrix4(temp.matrix)
-   const rgb=new T.Color(color),colors=new Float32Array(geo.attributes.position.count*3)
-   for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i)
-   geo.setAttribute('color',new T.BufferAttribute(colors,3))
-   parts.push(geo)
- }
- shape(dark,0,.345,0,1.75,.27,4.36)
- shape(paint,0,.65,0,1.84,.62,4.55)
- shape(0x202b3e,0,1.08,.14,1.67,.58,2.27)
- shape(0x263649,0,1.068,-1.14,1.65,.38,.84,.65)
- shape(paint,0,1.384,.13,1.688,.09,2.14)
- shape(0x243144,0,1.083,1.34,1.62,.29,.74,-.8)
- shape(dark,0,.619,-2.284,.98,.29,.03)
- for(let sign of [-1,1]){
-   shape(paint,sign*.818,1.108,.225,.069,.519,.096)
-   shape(paint,sign*.935,1.091,-.96,.236,.125,.161)
-   shape(0xffffcc,sign*.596,.806,-2.252,.525,.114,.079)
-   shape(0xff151d,sign*.581,.796,2.262,.582,.099,.07)
-   for(let s of [-1,1]){
-     shape(0x0f141e,sign*.857,.353,s*1.406,1,1,1,0,true)
-     shape(0x969da1,sign*.969,.346,s*1.406,.035,.366,.366)
+ // All of the coachwork, trim and four wheels share one coloured buffer.
+ // The front points down -Z. Maintain the same collision and parking envelope.
+ const xyz=[],colors=[],rgb=new T.Color(),trim=0x9caab5,ink=0x10141a
+ const wagon=(paint&1)===0
+ function face(color,a,b,c,d){
+   rgb.set(color)
+   for(const v of d?[a,b,c,a,c,d]:[a,b,c]){
+     xyz.push(...v);colors.push(rgb.r,rgb.g,rgb.b)
    }
  }
+ function strip(a,b,shades){
+   for(let i=1;i<a.length;i++)face(shades[i-1],a[i-1],b[i-1],b[i],a[i])
+ }
+ function shape(color,x,y,z,w,h,d,angle=0){
+   const edge=s=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([j,k])=>
+     [x+s*w/2,y+(j*h*cos(angle)-k*d*sin(angle))/2,z+(j*h*sin(angle)+k*d*cos(angle))/2])
+   const a=edge(-1),b=edge(1)
+   face(color,...a);face(color,...b)
+   strip([...a,a[0]],[...b,b[0]],[color,color,color,color])
+ }
+ function wheel(s,z){
+   const x=ambulance?1.055:.944
+   const point=(a,r,t=0)=>[s*(x+t),.338+r*cos(a),z+r*sin(a)]
+   const section=a=>[point(a,.338,-.209),point(a,.338,-.028),point(a,.304),point(a,.22),
+     point(a,.204,.009),point(a,.193,-.013)]
+   for(let i=0;i<20;i++){
+     const a=i*PI/10,b=(i+1)*PI/10
+     strip(section(a),section(b),[ink,0x24262a,0x14171c,0xbfc8ce,0x687381])
+     face(0x262d34,point(a,.193,-.013),point(b,.193,-.013),point(a,0,-.013))
+   }
+   for(let i=0;i<6;i++){
+     const a=i*PI/3
+     face(trim,point(a-.45,.047,.018),point(a-.06,.205,.004),
+       point(a+.103,.205,.004),point(a+.41,.047,.018))
+     face(0x74818d,point(a,.055,.019),point(a+PI/3,.055,.019),point(a,0,.027))
+   }
+ }
+ // Cut the wheel openings into the lower sill rather than letting the
+ // tyres protrude through a solid body. Crown the hood at the centre.
+ /** @type {Array<[number,number,number,number]>} */
+ const sections=[[-2.265,.31,.724,.764],[-2.19,.25,.843,.834],[-1.96,.213,.885,.895]]
+ for(const axle of [-1.406,1.406]){
+   if(axle>0)sections.push([0,.195,.895,.978])
+   sections.push([axle-.392,.213,.9,axle<0?.91:1.021])
+   for(let j=0;j<=8;j++){
+     const z=axle-.388*cos(PI*j/8)
+     sections.push([z,.326+.395*sin(PI*j/8),.922,axle<0?.952+.096*(z-axle):1.01-.032*(z-axle)])
+   }
+   sections.push([axle+.392,.213,.905,axle<0?.99:.997])
+ }
+ sections.push([1.94,.219,.894,.98],[2.19,.25,.834,.957],[2.265,.309,.738,.903])
+ shape(ink,0,.412,0,1.385,.385,4.36)
+ const recess=rgb.set(paint).multiplyScalar(.49).getHex()
+ for(const s of [-1,1]){
+   const section=([z,y,w,h])=>[[s*.69,y+.04,z],[s*(w-.046),y,z],[s*w,y+.031,z],
+     [s*w,h-.134,z],[s*(w-.021),h-.057,z],[s*(w-.09),h,z],[0,h+.023,z]]
+   let prev
+   for(const row of sections){
+     const next=section(row)
+     if(prev)strip(prev,next,[ink,recess,paint,paint,paint,paint])
+     prev=next
+   }
+   for(const row of [sections[0],sections.at(-1)]){
+     const [,a,b,c,d,e,f]=section(row),g=[0,a[1],a[2]]
+     face(paint,g,a,b,c);face(paint,g,c,d,e);face(paint,g,e,f)
+   }
+   wheel(s,-1.406);wheel(s,1.406)
+   shape(dark,s*.89,.233,0,.055,.066,1.982)
+   if(!ambulance){
+     // Roof and pillars follow the sloped windshields. The wagon keeps
+     // the high roofline behind the rear seats, with a shorter rear glass.
+     const cabin=[[-1.31,.912,.967,.81],[-1.197,.915,1.048,.807],
+       [-.605,.924,1.399,.714],[-.5,.925,1.439,.705],[-.264,.927,1.471,.699],
+       [.164,.936,1.481,.696],[.255,.939,1.481,.696],
+       [wagon?1.19:.95,.947,wagon?1.462:1.411,.689],
+       [wagon?1.43:1.062,.95,wagon?1.422:1.359,.704],
+       [wagon?1.823:1.689,.96,1.025,.796],[wagon?1.859:1.725,.96,.972,.809]]
+     const glass=[paint,0x344757,0x354758,0x334757,0x334757,ink,0x2b3f50,paint,0x2c394b,paint]
+     let previous
+     for(const [i,[z,y,h,w]] of cabin.entries()){
+       const edge=[.85*s,y,z],top=[s*w,h,z]
+       const panel=[edge,[.848*s,y+.016,z],[w*s,h-.033,z],top,[s*(w-.065),h+.018,z],[0,h+.033,z]]
+       if(i){
+         const roof=i===2||i===9?0x354856:paint
+         strip(previous,panel,[trim,glass[i-1],ink,paint,roof])
+       }
+       previous=panel
+     }
+     for(const z of [.203,-.968,.981])shape(recess,s*.905,.576,z,.009,.57,.012)
+     for(const z of [.008,.872])shape(trim,s*.915,.816,z,.035,.032,.169)
+     shape(ink,s*.916,1.021,-.946,.2,.046,.068)
+     shape(paint,s*1.012,1.071,-.962,.18,.096,.122)
+     shape(trim,s*1.012,1.067,-.898,.163,.067,.012)
+   }
+   const lamp=(x,y,z)=>[s*x,y,z]
+   face(0xd1e8fc,lamp(.351,.636,-2.274),lamp(.734,.663,-2.27),
+     lamp(.789,.748,-2.262),lamp(.377,.731,-2.274))
+   face(0xbed3ed,lamp(.734,.663,-2.27),lamp(.863,.691,-2.201),
+     lamp(.859,.77,-2.201),lamp(.789,.748,-2.262))
+   face(0xbed3ed,lamp(.863,.691,-2.201),lamp(.89,.718,-2.015),
+     lamp(.89,.801,-2.015),lamp(.859,.77,-2.201))
+   face(0xfafefa,lamp(.385,.643,-2.281),lamp(.716,.669,-2.278),
+     lamp(.726,.693,-2.277),lamp(.36,.659,-2.28))
+   shape(0xe38b27,s*.752,.702,-2.253,.047,.065,.032)
+   shape(ink,s*.603,.425,-2.271,.173,.108,.033)
+   shape(0xadc3cb,s*.6,.437,-2.289,.112,.032,.013)
+   if(!ambulance){
+     face(0xbd1117,lamp(.309,.74,2.272),lamp(.726,.693,2.27),lamp(.741,.826,2.27),lamp(.309,.811,2.272))
+     face(0xbb121c,lamp(.726,.693,2.27),lamp(.859,.714,2.205),lamp(.86,.841,2.205),lamp(.741,.826,2.27))
+     face(0xbb121c,lamp(.859,.714,2.205),lamp(.905,.754,1.967),lamp(.902,.848,1.967),lamp(.86,.841,2.205))
+     shape(0xff4132,s*.538,.787,2.281,.372,.019,.009)
+     shape(trim,s*.566,.74,2.278,.234,.017,.012)
+     shape(red,s*.552,.416,2.272,.163,.032,.013)
+   }
+ }
+ shape(ink,0,.551,-2.27,.706,.244,.032)
+ for(let i=0;i<4;i++)shape(0x546373,0,.458+i*.057,-2.288,.671,.012,.009)
+ shape(0xeab444,0,.514,-2.298,.398,.103,.016)
+ shape(trim,0,.679,-2.299,.109,.035,.013)
+ shape(ink,0,.349,-2.255,1.39,.062,.056)
  if(ambulance){
-   shape(white,0,1.376,.914,2.064,2.32,3.45)
-   shape(white,0,1.599,-.255,1.82,.37,1.658)
-   shape(0x203857,0,1.264,-1.273,1.76,.623,.35,.409)
+   shape(white,0,1.616,.914,2.064,1.84,3.45)
+   shape(white,0,.493,.039,2.064,.45,1.68)
+   shape(white,0,.493,2.243,2.064,.45,.79)
+   shape(white,0,1.743,-.255,1.82,.141,1.658)
+   shape(0x203857,0,1.321,-.913,1.738,.774,.225)
+   shape(0x203857,0,1.31,-1.222,1.76,.912,.102,.519)
+   for(const s of [-1,1]){
+     face(0x354250,[s*.88,.879,-1.5],[s*.88,1.721,-1.031],[s*.88,1.72,-.77],[s*.88,.879,-.77])
+     shape(white,s*.884,1.293,-1.256,.044,.929,.068,.519)
+   }
    shape(red,0,.933,.914,2.075,.217,3.48)
-   shape(red,0,.518,.914,2.073,.057,3.48)
+   shape(red,0,.518,.039,2.073,.057,1.68)
+   shape(red,0,.518,2.243,2.073,.057,.79)
    for(let s of [-1,1]){
      shape(0x293952,s*.479,1.825,2.64,.779,.578,.047)
      shape(0xff3030,s*.926,.843,2.65,.11,.726,.052)
@@ -50,8 +147,13 @@ export function vehicle(paint,ambulance=false){
    }
    shape(dark,0,1.383,2.659,.025,2.228,.022)
  }
- shape(white,0,.59,ambulance?2.67:2.288,.494,.129,.032)
- const result=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.27}))
+ shape(ink,0,.59,ambulance?2.67:2.274,.531,.15,.032)
+ shape(0xf5b443,0,.59,ambulance?2.689:2.294,.479,.106,.019)
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.computeVertexNormals()
+ const result=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.32,metalness:.28,side:T.DoubleSide}))
  result.receiveShadow=true
  return result
 }

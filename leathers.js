@@ -37,6 +37,15 @@ function livery(paint,shell,coat){
  // Cut panels, perforations and double-stitched seams of the leather suit.
  rect(coat,0,0,512,320)
  both(()=>{
+   // Wrap the chest zip around the front seam of the cylindrical UVs.
+   path(ink,[[0,10],[32,13],[56,83],[133,108],[98,151],[69,204],[65,270],[0,270]])
+   path(accent,[[6,61],[82,108],[146,86],[133,111],[81,132],[6,76]])
+   path(white,[[6,80],[66,118],[54,124],[6,96]])
+   path('#3d4757',[[15,108],[57,138],[87,134],[59,181],[30,176],[14,159]])
+   for(let i=0;i<8;i++)path('#050910',[[11,207+i*6],[51,214+i*6],[95,184+i*6]],3)
+   path('#868e9a',[[8,0],[8,253]],1.5)
+   rect('#0b0f17',0,0,5,274)
+   for(let r=23;r<270;r+=4)rect('#848996',0,r,3,2)
    path(ink,[[99,0],[171,0],[230,283],[206,320],[91,320]])
    path(accent,[[51,42],[172,29],[225,194],[202,166],[187,175],[149,97],[39,105]])
    path(white,[[145,41],[171,50],[204,137],[178,113]])
@@ -54,11 +63,13 @@ function livery(paint,shell,coat){
    path(ink,[[202,39],[256,36],[256,214],[209,170]])
  })
  rect('#ffffff20',217,76,78,2)
- type('SANDALA',256,67,23,100,white)
+ type('SANDALA',256,68,22,100,white)
  type('R A C I N G',256,88,10,55,white)
- path(accent,[[221,100],[298,100],[288,151],[256,182],[215,152]])
- path(ink,[[223,105],[290,105],[281,149],[255,171],[220,149]])
- type('01',254,155,67,59,white)
+ path('#090d16',[[221,103],[293,103],[285,167],[256,182],[226,167]])
+ path('#373d4b',[[223,105],[290,105],[281,159],[255,171],[225,159]])
+ path(accent,[[228,147],[290,130],[285,146],[226,164]])
+ type('01',253,150,53,45,white)
+ for(let i=0;i<7;i++)path('#c5cace88',[[218+i*3,161],[221+i*3,169]],1)
  for(let j=0;j<42;j++){
    ctx.fillStyle='#05090e36'
    for(let i=0;i<84;i++)ctx.fillRect(i*6+(j%2)*3,j*7,1.5,2)
@@ -66,6 +77,12 @@ function livery(paint,shell,coat){
  for(let i=0;i<8;i++)path('#05080d88',[[202+i,216+6*i],[256,236+6*i],[310-i,216+6*i]],3)
  rect(ink,0,282,512,34)
  type('SM',256,307,26,68,white)
+ // Falloff at the collar, armpits, lower folds and belt. Bake these into
+ // the colour layer so textured cloth remains a single draw on phones.
+ const shade=ctx.createLinearGradient(0,0,0,320)
+ for(const [t,c] of [[0,'#000817bb'],[.23,'#fff1'],[.49,'#0b121b03'],[.6,'#070d15a0'],
+   [.64,'#e6edf618'],[.69,'#0b101857'],[.91,'#070b1090'],[1,'#0b0e10dc']])shade.addColorStop(Number(t),String(c))
+ rect(shade,0,0,512,320)
  // The helmet seam is hidden beneath the visor at the front of the shell.
  rect(shell,0,320,512,192)
  both(()=>{
@@ -77,7 +94,25 @@ function livery(paint,shell,coat){
    for(let i=0;i<5;i++)path('#cfdae8',[[127+10*i,396],[131+10*i,408+2*i]],4)
    path('#10151b',[[44,473],[256,488],[256,512],[44,512]])
  })
- type('SM',256,427,20,44,white)
+ both(()=>{
+   path('#090b13',[[92,358],[119,346],[182,377],[205,399],[157,380]])
+   path('#606879',[[92,358],[151,378],[181,392]],2)
+   path(accent,[[202,416],[233,432],[221,433],[170,411]])
+   for(let i=0;i<3;i++)path(white,[[221+i*5,416+i*2],[224+i*5,421+i*2]],2)
+   path('#0a0e14',[[180,451],[228,460],[237,466],[176,455]])
+ })
+ type('SM',256,428,18,38,white)
+ type('S A N D A L A',256,439,6,40,white)
+ // Fine, low-contrast grain on the suit and diagonal helmet weave.
+ const data=ctx.getImageData(0,0,512,512)
+ let seed=147
+ for(let i=0;i<data.data.length;i+=4){
+   seed=seed*16807%2147483647
+   const x=(i/4)%512,y=Math.floor(i/2048)
+   const grain=y<320?(seed/2147483647-.5)*16:((x+y)%5<2?3:-3)
+   for(let k=0;k<3;k++)data.data[i+k]+=grain
+ }
+ ctx.putImageData(data,0,0)
  // White swatch for every untextured vertex in these batches.
  rect('#fff',0,0,24,24)
  const tex=new T.CanvasTexture(canvas)
@@ -99,8 +134,8 @@ export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z){
  const jacket=[
    [-.05,.17,.11,-.009],[.045,.187,.142,.001],[.16,.18,.157,.008],
    [.24,.167,.162,.01],[.34,.164,.163,.011],[.51,.186,.177,.016],
-   [.68,.208,.184,.024],[.82,.231,.182,.031],[.907,.232,.174,.026],
-   [.98,.206,.161,.019],[1.05,.145,.136,.009],[1.098,.087,.088,0]
+   [.68,.208,.184,.033],[.82,.227,.182,.049],[.907,.228,.174,.036],
+   [.98,.205,.161,.024],[1.05,.145,.136,.009],[1.098,.087,.088,0]
  ]
  const n=32
  const first=m.xyz.length/3

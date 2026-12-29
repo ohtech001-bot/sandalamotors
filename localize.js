@@ -1,6 +1,7 @@
 // The village and showroom still emit Arabic labels. Keep the source text on
 // the node, separate from game data, actions, selected values and saved IDs.
 const labels={
+  'تغيير مقياس الخريطة المصغرة':'Cycle mini-map zoom',
   'اتجه يسارًا':'Steer left','اتجه يمينًا':'Steer right','ارفع العجلة':'Wheelie','نايتروس':'Nitro',
   'فرملة ورجوع':'Brake and reverse','فرامل':'Brake','تسارع':'Gas','الوقت والطقس':'Time and weather',
   'العودة للطريق':'Back to road','يسار':'Left','يمين':'Right','تقدّم':'Forward','تراجع':'Back',

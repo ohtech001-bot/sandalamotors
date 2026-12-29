@@ -133,7 +133,7 @@ export function realBike(id,paint,helmet=0,suit=4,options={}){
   runningGear(wheels,big,dirt,color,id)
   if(dirt)offroad(g,wheels)
   if(big&&(b.build==='phantom'||/R1M|V4|H2R|1000|ZX-10|RSV4|Hayabusa/.test(b.name)))aero(g,b)
-  const tail=tailLens(big,dirt)
+  const tail=tailLens(big,dirt,options.rider!==false)
   g.add(tail)
   const plateCanvas=document.createElement('canvas')
   plateCanvas.width=256;plateCanvas.height=128
@@ -160,6 +160,12 @@ export function realBike(id,paint,helmet=0,suit=4,options={}){
   const flame=new T.Mesh(new T.ConeGeometry(.049,1,12),new T.MeshBasicMaterial({color:0xff7900,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false}))
   flame.userData.origin=b.electric?new T.Vector3():silencer(g,big,dirt)
   flame.rotation.x=1.27;flame.visible=false;g.add(flame)
-  const rider=options.rider!==false&&attachRider(g,color,helmet,suit,dirt?{seat:.933,bar:1.16,gripZ:-1.03,reach:.366}:big?{seat:.816,bar:.982,gripZ:-1.051,reach:.307}:{seat:.754,bar:.914,gripZ:-.961,reach:.32})
+  // Measurements in model space, from the saddle dip, grip centres and
+  // top of the foot rests. The high bars of the YZ need an upright stance.
+  const fit=dirt?
+    {seat:.945,hipZ:-.518,bar:1.176,gripZ:-.981,reach:.333,peg:[.188,.419,-.637],trails:true}:
+    big?{seat:.841,hipZ:-.386,bar:.843,gripZ:-.992,reach:.284,peg:[.218,.381,-.386]}:
+    {seat:.774,hipZ:-.335,bar:.904,gripZ:-.942,reach:.292,peg:[.211,.335,-.423]}
+  const rider=options.rider!==false&&attachRider(g,color,helmet,suit,fit)
   return rigBike({g,wheels,tail,flames:[flame],rider},dirt?.44:.395,dirt?.61:.57,true)
 }

@@ -54,6 +54,10 @@ async function testDevice(touch,sizes){
     })
     const path=fileURLToPath(new URL('entry-'+size+'.jpg',import.meta.url))
     await page.screenshot({path,quality:92,animations:'disabled'})
+    if(touch&&width<=height){
+      assert.ok(await page.locator('#rotatePhone:modal').isVisible())
+      continue
+    }
     const problems=await page.evaluate(inspectMenu,required)
     for(const id of ['#cover','#money','#level']){
       if(!await page.locator(id).isVisible())problems.push(id+' hidden')
@@ -97,7 +101,7 @@ async function testDevice(touch,sizes){
 
 try{
   await testDevice(false,[[1440,900],[1920,1080],[1366,768],[1024,768]])
-  await testDevice(true,[[768,1024],[844,390],[568,320],[320,568],[360,640],[390,844]])
+  await testDevice(true,[[768,1024],[844,390],[568,320],[320,568],[360,640],[390,844],[915,412]])
   assert.deepEqual(errors,[])
   console.log('Home controls, progress, help, settings and garage passed on desktop and touch')
 }finally{await browser.close()}

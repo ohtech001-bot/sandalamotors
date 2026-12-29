@@ -1,26 +1,52 @@
 import * as T from 'three'
 import {elevations} from './homes.js'
-import {generator,neighborhood} from './habitatIndex.js'
+import {generator,neighborhood,overlaps,bounds} from './habitatIndex.js'
+import {islands} from './streetFurniture.js'
 import {districts} from './architecture.js'
+import {greenhouseFilm} from './fieldRoofs.js'
 import {greenery,plantCell} from './groves.js'
 import {customModels} from './landmarkModels.js'
+import {planShops} from './market.js'
+import {shopMaterial} from './shopWindows.js'
+import {outdoorSites} from './outdoorSites.js'
 
 // Stream one representation per cell. The staged group replaces the old one
 // in a single frame. Collision queries use the full survey regardless of LOD.
-export function createHabitat(scene,data,height,crop){
+export function createHabitat(scene,data,height,crop,houses=districts){
  const index=neighborhood(data),size=data.chunkSize||200
+ const sites=outdoorSites(index,height)
+ const shops=planShops(index)
+ const fronts=new Map(shops.map(shop=>[shop.buildingId,shop]))
+ const stands=shops.filter(s=>s.stall)
+ const medians=islands(data.roads).map(({inside})=>({points:inside,box:bounds(inside)}))
+ const blocked=(x,z,r=.8)=>index.blocked(x,z,r)||sites.occupied(x,z,r,false,models.active)||medians.some(m=>overlaps(m,x,z,r))||stands.some(s=>{
+   const u=x-s.x,v=z-s.z
+   return Math.abs(u*s.nz-v*s.nx)<s.width*.375+r&&Math.abs(u*s.nx+v*s.nz-s.stall)<1+r
+ })
+ // Keep tree trunks and shrubs outside the walkway to each front.
+ const clear=index.clear
+ index.clear=(x,z,r)=>clear(x,z,r)&&!sites.occupied(x,z,r,true)&&!medians.some(m=>overlaps(m,x,z,Math.max(r,.65)))&&!shops.some(s=>{
+   const u=x-s.x,v=z-s.z
+   if(Math.abs(u*s.nz-v*s.nx)>s.width/2+r)return false
+   const d=u*s.nx+v*s.nz
+   return d>0&&d<s.room+2+r
+ })
  const world=new T.Group()
  world.name='Village exteriors'
  scene.add(world)
  const {leaves,wind,cards}=greenery()
  const materials=new T.MeshStandardMaterial({roughness:.74})
- const plastic=new T.MeshStandardMaterial({roughness:.36,side:T.DoubleSide,vertexColors:true})
+ const windowGlass=new T.MeshStandardMaterial({
+   color:0xb8dfec,roughness:.12,metalness:.76,transparent:true,opacity:.24,depthWrite:false
+ })
+ const plastic=new T.MeshStandardMaterial({map:greenhouseFilm(),roughness:.54,side:T.DoubleSide,vertexColors:true})
  const shapes={
    box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),
    cap:new T.SphereGeometry(1,20,10,0,2*Math.PI,0,Math.PI/2),
    hoop:new T.TorusGeometry(1,.078,5,16),
    crescent:new T.TorusGeometry(1,.162,6,18,Math.PI*1.55).rotateZ(Math.PI*.73),
-   rock:new T.DodecahedronGeometry(.94),olive:cards[0],pine:cards[1],bush:cards[2],stalk:cards[3]
+   rock:new T.DodecahedronGeometry(.94),goods:new T.IcosahedronGeometry(1),
+   olive:cards[0],pine:cards[1],bush:cards[2],stalk:cards[3]
  }
  const cells=new Map()
  const key=(i,j)=>i*65536+j
@@ -58,7 +84,8 @@ export function createHabitat(scene,data,height,crop){
    if(cell)cell.dirty=true
    modelChanged=true
  })
- let facades
+ let facades,shopAtlas
+ const windows=()=>shopAtlas??=shopMaterial(night)
  function stone(quality){
    if(facades)return facades
    facades=elevations(generator('limestone'),quality<=1?1024:2048)
@@ -130,8 +157,9 @@ export function createHabitat(scene,data,height,crop){
    const group=new T.Group()
    group.name='Cell '+cell.id
    const batch=batches(group,near)
-   const ctx={height,crop,index,batch,facades:stone(quality),plastic}
-   districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
+   const ctx={height,crop,index,batch,playable:data.playable,facades:stone(quality),plastic,fronts,windows,night,windowGlass:quality?windowGlass:null}
+   houses(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
+   sites.render(group,cell.landmarks.filter(site=>!models.active.has(site)),batch,near)
    plantCell(cell,near,ctx,season,quality)
    batch.finish()
    drop(cell)
@@ -176,17 +204,20 @@ export function createHabitat(scene,data,height,crop){
    }
  }
  return {
-   update,blocked:index.blocked,sanctuary:index.sanctuary,
+   update,shops,blocked,night,buildings:index.buildings,clearance:index.clearance,sanctuary:index.sanctuary,
    stats:()=>({cells:world.children.length,near:[...cells.values()].filter(c=>c.lod===2).length,
       pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length}),
    dispose(){
      models.dispose()
+     sites.dispose()
      for(const cell of cells.values())drop(cell,false)
      for(const items of pool.values())for(const m of items)m.dispose()
      pool.clear();pooled=0;queue.length=0
      for(const geo of Object.values(shapes))geo.dispose()
-     leaves.map.dispose();leaves.dispose();materials.dispose();plastic.dispose()
+     leaves.map.dispose();leaves.dispose();materials.dispose();plastic.map.dispose();plastic.dispose()
      if(facades){facades.map.dispose();facades.roughnessMap.dispose();facades.dispose()}
+     if(shopAtlas){shopAtlas.map.dispose();shopAtlas.dispose()}
+     windowGlass.dispose()
      world.removeFromParent()
    }
  }

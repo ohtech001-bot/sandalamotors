@@ -1,5 +1,11 @@
 # Local checks
 
+`npm run test:district` includes the seasonal row and irrigation checks, road and junction tests, WebGL views, world traversal and `tools/test_entries.mjs`. The last script opens the full map from pause, checks nine accessible road crossings, cycles three mini-map scales and checks touch access at six viewport sizes. Run it against a fresh portable build. Verify the Blender overlay separately as described in [the pipeline guide](geodata/README.md).
+
+Run `npm run test:shops` after building. Chrome loads the portable version offline, opens a storefront, accepts an order, checks that cancellation pays nothing, switches between shops and mapped sites and checks landscape navigation. `node --test tools/test_wayfinding.mjs` also traverses the directed roundabouts and checks the approaches and delivery paths for all 26 shops.
+
+Run `npm run test:touch` against the portable build for the rotation dialog, denied device locks, input release, local pause, map restoration and multi-touch riding. Test native orientation locking separately on a phone. Run `node tools/test_local_places.mjs` to check the twelve community map points, safe stops, road clearance, map selection, navigation and offline views. Run `node --test tools/test_greenhouses.mjs` to check agricultural roof geometry.
+
 After building, run `npm run test:district` for metric routing, grade and collision checks, terrain and habitat rendering in Vite, and offline Chrome play including mobile map layouts. `npm run bench:district` records main-canvas render submissions during throttle input. Keep other GPU work idle when comparing measurements. `npm run test:offline` shuts down the temporary HTTP server before opening the exploration layers. The geographic source and developer edit checks are in [the rebuild guide](geodata/README.md).
 
 Use a current Node.js 24 release and install the locked dependencies with `npm ci`. The linters are development dependencies and add no code to the game.

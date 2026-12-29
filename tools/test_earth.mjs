@@ -48,6 +48,10 @@ try{
      const begin=performance.now()
      world.update(cam,player,.016,settings)
      const duration=performance.now()-begin
+     if(!position&&!type){
+       if(world.lift(x,z)!==0)throw Error('Road centre is raised')
+       if(world.lift(x,z+4.15)<.08)throw Error('Missing raised sidewalk at the starting block')
+     }
      renderer.render(scene,cam)
      for(let j=0;j<8;j++){
        await new Promise(ok=>requestAnimationFrame(ok))
@@ -123,6 +127,8 @@ try{
    ['village',{hour:16,weather:'clear',season:'spring'}],
    ['night',{hour:21,weather:'clear',season:'summer'}],
    ['rain',{hour:11,weather:'rain',season:'winter'}],
+   ['roundabout',{hour:14,weather:'clear',season:'spring',position:{x:382,z:-104,a:-.78},h:10}],
+   ['highway',{hour:9,weather:'clear',season:'summer',position:{x:-751,z:360,a:-.51},h:4.5}],
    ['dirt',{type:'dirt',hour:12,weather:'clear',season:'summer',h:3}],
    ['gravel',{type:'gravel',hour:7,weather:'clear',season:'autumn',h:3}],
    ['plain',{hour:9,weather:'clear',season:'winter',position:{x:50,z:-730,a:1.7},h:35}],

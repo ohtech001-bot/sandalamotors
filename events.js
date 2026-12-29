@@ -398,12 +398,12 @@ export function createEvents({save,controls,sound,sync,toast,clearKeys,settings}
    view.draw(alpha,dt)
    clock+=dt
    if(clock>=.033){hud(save);clock=0}
-   sound.update(run.player,'race')
+   sound.update(run.player,'race',run.racers)
    if(run.done)results()
  }
  function open(){
    document.body.classList.add('inseries')
    bikeId=save.id;root.hidden=false;id=0;menu()
  }
- return {open,refresh,frame,pause,key,get active(){return !!phase}}
+ return {open,refresh,frame,pause,key,release(){release();if(mode==='friends')rooms.stop()},get active(){return !!phase}}
 }

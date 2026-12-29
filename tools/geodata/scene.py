@@ -3,6 +3,7 @@ import bpy
 import json
 import sys
 import math
+from hashlib import sha256
 from pathlib import Path
 from mathutils import Vector, Quaternion
 
@@ -12,6 +13,8 @@ from ground import sample
 
 assert bpy.app.background, "Run with Blender --background --factory-startup"
 data=json.loads((ROOT/'assets/geodata/world.json').read_text(encoding='utf-8'))
+access=json.loads((ROOT/'assets/geodata/entries.json').read_text(encoding='utf-8'))
+assert access['version']==data['version']
 grid=data['grid']
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
@@ -21,6 +24,8 @@ scene['origin_wgs84']=str(data['origin']['lat'])+', '+str(data['origin']['lon'])
 scene['reference']='Developer blockout. One metre per unit. North +Y. Estimated building heights. See assets/geodata/SOURCES.md.'
 scene['dataset']=data['version']
 scene['corrections']='tools/geodata/edits.json'
+scene['world_sha256']=sha256((ROOT/'assets/geodata/world.json').read_bytes()).hexdigest()
+scene['edits_sha256']=sha256((ROOT/scene['corrections']).read_bytes()).hexdigest()
 def collection(name):
     result=bpy.data.collections.new(name)
     scene.collection.children.link(result)
@@ -44,6 +49,7 @@ def coord(x,z,h=0):
     return (x,-z,sample(grid,x,z)+h)
 
 terrain,roads,homes,land,sites=[collection(s) for s in ('01 DEM','02 Road corridors','03 Building outlines','04 Land use boundaries','05 Public sites')]
+approaches=collection('06 Village approaches')
 mats={k:material(k,c) for k,c in {
     'earth':(.31,.39,.17),'asphalt':(.115,.13,.14),'gravel':(.55,.48,.36),
     'dirt':(.47,.29,.14),'path':(.64,.58,.42),'farm':(.07,.15,.04),'house':(.83,.74,.56),
@@ -71,6 +77,22 @@ l,t,r,b=data['playable']
 boundary(land,'Riding boundary',[[l,t],[r,t],[r,b],[l,b]],mats['line'])
 for i,ring in enumerate(data.get('exclusions',[])):
     boundary(land,'Excluded '+str(i),ring,mats['line'])
+edge=boundary(approaches,'Village outline',access['ring'][:-1],mats['site'])
+edge['relation']=access['relation']
+for p in access['crossings']:
+    x,z=p['x'],p['z']
+    ring=[[x+3*math.cos(i*math.pi/12),z+3*math.sin(i*math.pi/12)] for i in range(24)]
+    marker=boundary(approaches,p['id'],ring,mats['line'])
+    marker['source_road']=p['road']
+    marker['reference']='Derived intersection, not a surveyed sign.'
+x,z,yaw=data['spawn']
+start=bpy.data.objects.new('Ride start',None)
+start.empty_display_type='ARROWS'
+start.empty_display_size=7
+start.location=coord(x,z,.25)
+start.rotation_euler.z=yaw
+start['overlay']='spawn'
+approaches.objects.link(start)
 
 for road in data['roads']:
     pts=road['points']
@@ -87,8 +109,9 @@ for road in data['roads']:
         for s in (-.5,.5):
             v.append(coord(x-math.sin(a)*s*road['width'],z+math.cos(a)*s*road['width'],.17))
     obj=build(roads,road['kind']+' - '+road['id'],v,[(i,i+1,i+3,i+2) for i in range(0,len(v)-2,2)],mats[road['surface']])
-    for field in ['id','width','surface','kind']:
-        obj[field]=road[field]
+    for field in ['id','width','surface','kind','oneway','roundabout','ref']:
+        if field in road:obj[field]=road[field]
+    obj['overlay']='roads'
 
 def house(feature):
     points=feature['points']
@@ -109,6 +132,9 @@ def house(feature):
     obj.location=(x0,-z0,low)
     obj['id']=feature['id']
     obj['height_estimate']=feature.get('height',9.9)
+    if kind!='mosque':
+        obj['overlay']='buildings'
+        obj['model']=feature.get('model','')
 for feature in data['buildings']:
     house(feature)
 for site in data['landmarks']:
@@ -120,6 +146,9 @@ for site in data['landmarks']:
     obj.location=coord(site['x'],site['z'],.6)
     obj['id']=site['id']
     obj['arabic']=site['ar']
+    obj['overlay']='landmarks'
+    for key in ('model','rotation','scale'):
+        obj[key]=site[key]
     sites.objects.link(obj)
 
 for area in bpy.context.screen.areas:
@@ -129,7 +158,7 @@ for area in bpy.context.screen.areas:
         view.clip_start=.25
         view.shading.color_type='MATERIAL'
         view.overlay.show_floor=False
-        view.overlay.show_extras=False
+        view.overlay.show_extras=True
         view.region_3d.view_distance=720
         view.region_3d.view_location=Vector((0,0,0))
         view.region_3d.view_rotation=Quaternion((1,0,0),.62)

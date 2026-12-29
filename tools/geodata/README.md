@@ -14,23 +14,55 @@ python tools/geodata/test_edits.py
 
 The validation command checks the distributed GeoJSON and JSON geographic layers without downloading any source data. Check the playable extent, relative elevations, connected components, landmark positions, georeferencing and collision clearances before accepting a new version.
 
+The street renderer and navigator share the same road profiles. A positive one-way flag follows vertex order. The compiler reverses negative one-way source lines before export. The Blender inspection objects include direction, roundabout and route reference when present. Run `node --test tools/test_wayfinding.mjs` after updates to check directed journeys and shop stops.
+
 ## Rebuilding with sources
 
 ```sh
 python tools/geodata/acquire.py
-python tools/geodata/build.py
-python tools/geodata/validate.py --source
+# Optional. Skip both lines if keeping the supplied vegetation grid.
 npm install --prefix .local-tools/fields --no-save --ignore-scripts geotiff proj4
 node tools/vegetation.mjs --world
+python tools/geodata/build.py
+python tools/geodata/validate.py --source
 npm run build
 ```
 
 1. The first command fetches one compact local [Overpass](https://overpass-api.de/) query plus the pinned regional Microsoft building and Skadi elevation tiles when missing. There is no retry loop. Respect upstream response codes and wait before attempting a failed download again. Use `--offline` to verify caches and `--refresh-osm` to intentionally replace a previously cached OSM extract. Keep the raw XML and private development references outside published packages. They may contain metadata or features outside the playable region.
 2. The compiler reads `.local-tools/geodata/overpass.osm`, `tools/footprints.gz` and `tools/N32E035.hgt.gz`. Overpass may change on a fresh download. The stored query bounds, source data timestamp and checksum identify the bundled snapshot. Save the original private cache for an identical rebuild. If a pinned third-party download changes, verify its provenance before updating the expected digest. No personal OSM metadata enters the output.
-3. The geographic compiler transforms WGS84 coordinates to local metres, clips to the reviewed polygon, classifies roads, preserves shared vertices, estimates selected attributes, resolves overlapping footprints, masks road corridors and generates two elevation levels. It emits `world.json`, `horizon.json`, `report.json` and `tools/geodata/sandala.geojson`. The GeoJSON uses longitude and latitude in that order and contains WGS84 feature rings for development inspection. Use QGIS to compare the features with an independently licensed reference. Runtime mesh construction and collision indexing read the local metre layers.
-4. The source validation command compares every mapped line and clipped land polygon with downloaded ways, checks public anchors inside reference polygons, reproduces the building list and DEM, and validates road widths against building outlines. It fails on unsupported grade-separated crossings, unresolved corrections and unexpectedly steep slopes. Inspect changed sites and land coverage by eye as well. These tests do not measure real survey precision.
-5. The optional Sentinel acquisition script refreshes seasonal samples. The distributed 401 × 401 grid is sufficient for normal builds. It can stay unchanged when correcting isolated building exteriors.
+3. The optional Sentinel sampling script fills missing band caches. The distributed 401 × 401 grid is sufficient for normal builds. Regenerate this grid before compiling if the source scenes or sampling window change. Update the expected scene dates and window in the sampler and validator together.
+4. The geographic compiler transforms WGS84 coordinates to local metres, clips to the reviewed polygon, classifies roads, preserves shared vertices, estimates selected attributes, resolves overlapping footprints, masks road corridors and generates two elevation levels. It emits `world.json`, `horizon.json`, `entries.json`, `stops.json`, `commerce.json`, `report.json` and `tools/geodata/sandala.geojson`. The GeoJSON uses longitude and latitude in that order and contains WGS84 feature rings for development inspection. Use QGIS to compare the features with an independently licensed reference. Runtime mesh construction and collision indexing read the local metre layers.
+5. Source validation checks the pinned compressed files, Overpass snapshot, request metadata and all rebuilt layers in memory. If any sampled Sentinel bands for this grid are present in `.local-tools/cogs`, all six are required. The validator independently recomputes the two vegetation indices, invalid-cell masks and brightness values. Without sampled bands it explicitly reports that only the distributed vegetation grid was checked.
 6. Rebuild the web project after corrections. Test the map at the mosque, school, village approaches, tracks and world limits. The application should never rely on a live mapping response.
+
+## Public bus platforms and business pins
+
+`build.py` also generates two local layers. `validate.py` checks both offline. Neither requires a live connection during play.
+
+- `stops.json` contains 11 named public bus platforms from the same [OpenStreetMap](https://www.openstreetmap.org/copyright) snapshot under ODbL. Each ID begins with `n` followed by the node number. For example, [5210707634](https://www.openstreetmap.org/node/5210707634) is the west-quarter stop. The exporter requires the `highway=bus_stop` and `public_transport=platform` tags, three source labels and a point inside both the village polygon and the riding area. Source verification reproduces the records from the local XML. A platform pin can fall inside an estimated road width. Sign placement and shelter design are artistic. Routes, schedules, contacts and operator details are excluded.
+- `commerce.json` contains one approximate point from [Overture Places](https://docs.overturemaps.org/guides/places/), release 2026-12-16.0. The pin identifies a nursery on the northwestern approach. It carries a Meta source date of 2026-12-07 and CDLA-Permissive-2.0 for all contributing records. The [license text](../../assets/map/CDLA-Permissive-2.0.txt) is included in this separate dataset. [B144](https://www.b144.co.il/b144_sip/481404134470675D4E120C134672655940/) corroborates the Arabic name and right-hand side of the approach. [Easy](https://easy.co.il/page/26161615) lists the nursery in Sandala. The English label is a translation. Existence confidence of 0.938 gives no independent guarantee of location, current operation, entrance or facade appearance. A second flower-and-gift record with confidence 0.690 was excluded because the central pin conflicts with public descriptions of an entrance location and could duplicate the nursery. No business affiliation is implied. Personal details, street addresses and raw directory data are excluded.
+
+The approved identifier and tile coordinates in `commerce.py` are the offline registry. To verify independently, use the [Overture PMTiles documentation](https://docs.overturemaps.org/examples/overture-tiles/) to inspect the selected [places archive](https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/places.pmtiles) at zoom 14, column 9799, row 6625. The optional online check below reads only the 2,572-byte range belonging to that tile, validates the checksum, and matches the GERS ID, source name, coordinates, source metadata and licensing. The data stays in memory. Recheck category, geographic plausibility and license before repinning a future release. Keep unverified community photos out of distributable assets.
+
+```sh
+python tools/geodata/stops.py --write
+python tools/geodata/stops.py
+python tools/geodata/commerce.py --write
+python tools/geodata/commerce.py --source
+python tools/geodata/validate.py --source
+python tools/geodata/test_edits.py
+```
+
+## Reading and refreshing the audit
+
+Run `python tools/geodata/validate.py --source --write-report` when only audit calculations have changed. It updates `assets/geodata/report.json` after the source rebuild matches the distributed world, GeoJSON, boundary crossings and horizon. Run `python tools/geodata/validate.py --source` again to check the saved measurements. Both commands work offline with the local caches. Normal validation without `--source` checks the distributed layers and recomputes the coverage section.
+
+- `coverage.roads.components` includes all mapped ways, even paths. `coverage.roads.navigation` excludes paths and disabled lines. It follows each directed edge from the projected spawn and traverses the reverse graph to count return journeys. A junction has at least three distinct neighbours. A shared position may simply join two parts of a road.
+- `comparison.roads` counts clipped source highways of at least 0.5 m. It compares exported lines with full-precision local OSM coordinates, allowing 1 cm rounding error, or 2 cm at the clip boundary. It checks every shared position against the original references and flags coincident yet unconnected nodes. Manually reshaped ways and affected junctions are counted separately. A second crossing between two already connected roads also needs a shared vertex.
+- `comparison.scale` compares straight distances between local road vertices with the corresponding zero-height WGS84 chords. `comparison.village` uses the unrounded source ring. `osm.area` uses the projected centimetre-rounded ring employed by the game. The two areas can differ slightly.
+- `comparison.footprints` includes eligible, fully contained candidates before duplicate removal and clipping. Retained percentages use the area of accepted source outlines only. They measure how much of those outlines survived trimming. `comparison.landUse` sums symmetric differences separately for each source way, including overlaps.
+- `comparison.terrain` reports differences between every absolute core-grid elevation and the raw bilinear DEM sample at that location. It measures smoothing, manual adjustments and output rounding. Independent survey error remains unknown.
+- `entries.json` contains the mapped place boundary and inbound vehicle crossings. The compiler excludes outbound-only crossings and tangencies. The sectors describe directions from the map origin. Official entrance names, signs and access arrangements require separate evidence.
 
 ## Manual changes
 
@@ -41,6 +73,15 @@ blender --background --factory-startup --python-exit-code 1 --python tools/geoda
 ```
 
 This command writes Sandala-World.blend. Save any manual Blender experiments under another name first. Scene X is east, Y is north, and Z is up. Source IDs are attached to road corridors and extruded footprint objects. The layers show terrain, road widths, building volumes, land-use edges and public anchors. The detailed facades, trees, weather and real-time materials are generated separately by the browser. Rebuilding the game does not read back from Blender.
+
+The sixth Blender collection contains the village boundary, crossing markers linked to source roads and the Ride start arrow. Save your work in a separate copy of the scene. In Object Properties → Custom Properties, edit a building's `height_estimate` or `model`, an unsplit road's `width` or `surface`, or a public anchor's `scale`, `rotation` (radians) or `model`. Move Ride start in XY and rotate it around Z. Other object transforms and mesh changes are for inspection only.
+
+```sh
+blender --background Sandala-World.blend --python-exit-code 1 --python tools/geodata/draft.py -- --test
+blender --background MyChanges.blend --python-exit-code 1 --python tools/geodata/draft.py
+```
+
+Run the first command on a freshly generated scene to test round-trip export in memory. The second makes a review draft in the ignored `tools/geodata/references/` folder only when something changed. Both the compiled layer and the existing corrections must still match the source digests recorded by Blender. Review the draft against `edits.json`, copy the approved changes into that file and run the build and validation commands above. Geometry changes to roads, planting, terrain and additional sites stay in the JSON workflow below.
 
 Only trusted developers edit files. There is no player-accessible editor. Keep `region.json`, `edits.json` and any licensed model changes under version control and review differences in `report.json` before release. The compiler never rewrites these edit files.
 

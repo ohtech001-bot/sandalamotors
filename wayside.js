@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {vehicle} from './effects.js'
 import {gap,yaw,onLine,lengthOf,onMap,inside} from './wayfinding.js'
+import {createPedestrians} from './pedestrians.js'
 
 // A small fictional fleet. Each vehicle follows its mapped lane, slows
 // before junctions and yields to riders already in front of it.
-export function createWayside(scene,geo,net,habitat,height){
+export function createWayside(scene,geo,net,habitat,height,entries=[]){
  const root=new T.Group()
  scene.add(root)
+ const signs=villageSigns(root,entries,geo,net,habitat,height)
  const paths=geo.roads.filter(s=>s.width>=6&&s.surface==='asphalt'&&lengthOf(s.points)>104)
  const fleet=paths.filter((_,i)=>i%Math.max(1,Math.ceil(paths.length/15))===0)
    .map((road,i)=>{
@@ -34,7 +36,7 @@ export function createWayside(scene,geo,net,habitat,height){
    }
  }
  const cars=[...fleet,...stalls]
- const obstacle=(x,z)=>cars.some(c=>{
+ const obstacle=(x,z)=>pedestrians.occupied(x,z)||cars.some(c=>{
    if(!c.body.visible)return false
    const {position:q,rotation:r}=c.body,s=Math.sin(r.y),u=Math.cos(r.y),a=x-q.x,b=z-q.z
    return Math.abs(a*s+b*u)<2.85&&Math.abs(a*u-b*s)<1.21
@@ -52,6 +54,7 @@ export function createWayside(scene,geo,net,habitat,height){
  gradient.addColorStop(0,'#ffffffed');gradient.addColorStop(.5,'#ffffff87');gradient.addColorStop(1,'#ffffff00')
  ctx.fillStyle=gradient;ctx.fillRect(0,0,64,64)
  const map=new T.CanvasTexture(c)
+ const pedestrians=createPedestrians(root,geo,net,habitat,height,map)
  const shadow=new T.Mesh(new T.PlaneGeometry(1.85,3.54).rotateX(-Math.PI/2),
    new T.MeshBasicMaterial({map,color:0x030610,depthWrite:false,transparent:true,opacity:.83}))
  root.add(shadow)
@@ -62,14 +65,31 @@ export function createWayside(scene,geo,net,habitat,height){
  root.add(dust)
  const life=new Float32Array(24)
  let wheel=0,particle=0,dist=0,lastX=0,lastZ=0
- function update(p,dt,time,options){
+ // The sound stage follows the nearest moving car, never an empty parking
+ // stall. Probe mapped walls sparingly, independently of graphics LOD.
+ const audible={x:0,z:0,a:0,v:0}
+ let probeIn=0,probeYaw=0
+ function update(p,dt,time,options,viewSite=null){
+   pedestrians.update(p,dt,time,options)
    const q=options.graphics
    const {x,z,a}=p,s=Math.sin(a),u=Math.cos(a)
    const y=height(x,z)
+   for(const sign of signs.groups)sign.visible=gap(p,sign.position)<185
+   probeIn-=dt
+   if(probeIn<=0||Math.abs(probeYaw-a)>.4||Math.hypot(x-lastX,z-lastZ)>10){
+     probeIn=.19;probeYaw=a
+     const wall=side=>{
+       for(const d of [4.5,8,13,19])if(habitat.blocked(x+u*d*side,z-s*d*side,1.3))return 5/(d+1)
+       return 0
+     }
+     p.wallLeft=wall(-1);p.wallRight=wall(1)
+   }
+   let nearest=48
+   p.audibleCar=null
    const across=(height(x+u,z-s)-height(x-u,z+s))*.5
-   shadow.position.set(x-.62*s,y+.043+.62*p.pitch,z-.62*u)
+   shadow.position.set(x-.62*s,y+.043+(p.curbHeight||0)+.62*p.pitch,z-.62*u)
    shadow.rotation.set(p.pitch,a,Math.atan(across),'YXZ')
-   shadow.visible=p.airHeight<.35
+   shadow.visible=p.airHeight<.35&&viewSite?.kind!=='storefront'
    for(const {body} of stalls)body.visible=gap(p,body.position)<175
    for(let i=0;i<fleet.length;i++){
      const car=fleet[i],{body,road,length}=car
@@ -89,9 +109,16 @@ export function createWayside(scene,geo,net,habitat,height){
      car.speed+=Math.max(-dt*8,Math.min(2*dt,limit-car.speed))
      car.d+=car.speed*dt
      body.visible=range<(q===0?108:205)&&nearEnd>6&&!habitat.blocked(pos.x,pos.z,1)&&!habitat.sanctuary(pos.x,pos.z,4)
+       &&!((viewSite?.kind==='storefront'||viewSite?.local)&&range<18)
+     body.castShadow=q>=2
      if(body.visible){
        body.position.set(pos.x,height(pos.x,pos.z)+.038,pos.z)
        body.rotation.set(Math.atan((height(ahead.x,ahead.z)-height(pos.x,pos.z))/3),turn,0,'YXZ')
+       if(range<nearest){
+         nearest=range
+         audible.x=pos.x;audible.z=pos.z;audible.a=turn;audible.v=car.speed
+         p.audibleCar=audible
+       }
      }
    }
    const attr=feather.attributes.position
@@ -132,7 +159,50 @@ export function createWayside(scene,geo,net,habitat,height){
      if(o.isInstancedMesh)o.dispose()
    })
    for(const item of [...geometries,...materials])item.dispose()
-   map.dispose();root.removeFromParent()
+   signs.texture?.dispose();map.dispose();root.removeFromParent()
  }
  return {update,dispose,obstacle}
+}
+
+// Decorative boards set back on the right of the two inbound paved roads.
+// These are art placements, not claims about real signs or physical gates.
+function villageSigns(root,entries,geo,net,habitat,height){
+ const groups=[]
+ let texture,board
+ for(const {paved,stop} of entries){
+   if(!paved)continue
+   const {a,x,z}=stop,s=Math.sin(a),c=Math.cos(a)
+   const offset=stop.edge.r+3.15
+   const X=x-4*s+offset*c,Z=z-4*c-offset*s
+   const near=net.project(X,Z)
+   if(!onMap(geo,X,Z,2)||habitat.blocked(X,Z,1.95)||habitat.sanctuary(X,Z,8)||near.distance<near.edge.r+2)continue
+   if(!board){
+     const canvas=document.createElement('canvas')
+     canvas.width=768;canvas.height=448
+     const ctx=canvas.getContext('2d')
+     ctx.fillStyle='#09473b';ctx.fillRect(0,0,768,448)
+     ctx.strokeStyle=ctx.fillStyle='#fafbea';ctx.lineWidth=9
+     ctx.beginPath();ctx.roundRect(14,14,740,420,22);ctx.stroke()
+     ctx.textAlign='center';ctx.direction='rtl'
+     ctx.font='900 146px Cairo,Arial';ctx.fillText('صندلة',384,152)
+     ctx.font='bold 100px Arial';ctx.fillText('סנדלה',384,272)
+     ctx.direction='ltr';ctx.font='bold 94px Arial';ctx.fillText('SANDALA',384,388)
+     texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4
+     board=new T.Group()
+     const steel=new T.MeshStandardMaterial({color:0x99a09c,roughness:.56,metalness:.36})
+     const post=new T.CylinderGeometry(.061,.072,3.61,8)
+     for(const side of [-1,1]){
+       const leg=new T.Mesh(post,steel);leg.position.set(side*.99,1.53,-.11);board.add(leg)
+     }
+     const back=new T.Mesh(new T.BoxGeometry(3.41,2,.11),steel)
+     const face=new T.Mesh(new T.PlaneGeometry(3.37,1.96),new T.MeshStandardMaterial({
+       map:texture,roughness:.64,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:.19}))
+     back.position.y=face.position.y=2.6;face.position.z=.059
+     back.castShadow=true;board.add(back,face)
+   }
+   const sign=board.clone()
+   sign.position.set(X,height(X,Z),Z);sign.rotation.y=a-.29
+   root.add(sign);groups.push(sign)
+ }
+ return {groups,texture}
 }

@@ -32,11 +32,12 @@ world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.json','tools
          'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
-for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
+for pattern in ['*.js', '*.css', 'pro/*.js', 'pro/*.css', 'pro/*.md', 'assets/home/*', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
                 'tools/checks.md', 'tools/triangles.json', 'tools/browser.d.ts',
                 'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',
                 'assets/bikes/*.glb', 'assets/bikes/convert.mjs', 'assets/bikes/README.md',
                 'assets/map/*.txt', 'assets/map/*.md', 'assets/map/*.json',
+                'assets/streets/*.jpg', 'assets/streets/README.md',
                 'assets/studio/*.jpg', 'assets/studio/*.hdr', 'assets/studio/README.md']:
     source.extend(root.glob(pattern))
 package('Sandala-Source.zip', root, source)

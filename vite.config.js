@@ -3,7 +3,7 @@ import {buildOffline} from './tools/offline.mjs'
 
 // The hosted build keeps its images, fonts and sound cacheable. For offline
 // play, inline only the local imports referenced by the generated entry point.
-const mime={json:'application/json',hdr:'image/vnd.radiance',glb:'model/gltf-binary',jpg:'image/jpeg',webp:'image/webp',png:'image/png',wav:'audio/wav',woff:'font/woff',woff2:'font/woff2'}
+const mime={json:'application/json',hdr:'image/vnd.radiance',glb:'model/gltf-binary',gltf:'model/gltf+json',jpg:'image/jpeg',webp:'image/webp',png:'image/png',wav:'audio/wav',webm:'video/webm',woff:'font/woff',woff2:'font/woff2'}
 function portable(){
  const files=readdirSync('dist/assets')
  const read=path=>readFileSync('dist/'+path,'utf8')
@@ -23,6 +23,7 @@ function portable(){
  for(const file of readdirSync('assets/geodata'))if(/\.(md|txt)$/.test(file)||file==='report.json')cpSync('assets/geodata/'+file,'dist/credits/geodata/'+file)
  cpSync('assets/bikes/README.md','dist/credits/bikes.md')
  cpSync('assets/studio/README.md','dist/credits/studio.md')
+ cpSync('assets/streets/README.md','dist/credits/streets.md')
  for(const font of ['cairo','barlow-condensed']){
    cpSync('node_modules/@fontsource/'+font+'/LICENSE','dist/credits/'+font+'-license.txt')
  }

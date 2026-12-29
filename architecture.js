@@ -1,60 +1,15 @@
 import * as T from 'three'
 import {contains,generator} from './habitatIndex.js'
-
-// Project the hoop frame onto the mapped corners, so long tunnels can
-// follow the slope while their end walls still meet the real footprint.
-function tunnel(ring,near,ctx,film,h){
- let start=0,long=0
- for(let i=0;i<4;i++){
-   const a=ring[i],b=ring[(i+1)%4]
-   const length=Math.hypot(b[0]-a[0],b[1]-a[1])
-   if(length>long){start=i;long=length}
- }
- const [a,b,c,d]=[0,1,2,3].map(i=>ring[(i+start)%4])
- const rows=Math.max(1,Math.min(12,Math.round(Math.hypot(d[0]-a[0],d[1]-a[1])/8)))
- const n=near?8:4,m=Math.ceil(long/(near?4.8:14))
- const {pos,colors,faces}=film
- const UV=(u,v,k)=>(1-v)*(a[k]+(b[k]-a[k])*u)+v*(d[k]+(c[k]-d[k])*u)
- const vertex=(u,v,Y,shade)=>{
-   const x=UV(u,v,0),z=UV(u,v,1)
-   pos.push(x,ctx.height(x,z)+Y,z)
-   colors.push(.54*shade,.646*shade,.673*shade)
-   return pos.length/3-1
- }
- for(let row=0;row<rows;row++){
-   let last
-   for(let j=0;j<=m*(near?2:1);j++){
-     const u=near?Math.min(1,(Math.floor(j/2)+j%2*.032)/m):j/m
-     const prev=last
-     last=pos.length/3
-     const shade=near&&j%2===0?.56:1
-     vertex(u,row/rows,-.26,.46*shade)
-     for(let k=0;k<=n;k++){
-       const a=k*Math.PI/n
-       vertex(u,(row+.5-.5*Math.cos(a))/rows,h*(.26+Math.sin(a)*.74),shade*(.67+.33*Math.sin(a)))
-     }
-     vertex(u,(row+1)/rows,-.26,.46*shade)
-     if(j>0)for(let k=0;k<n+2;k++)faces.push(prev+k,prev+k+1,last+k,last+k,prev+k+1,last+k+1)
-     if(u===0||u===1){
-       const first=vertex(u,(row+.5)/rows,-.24,.47)
-       for(let k=0;k<n+2;k++)faces.push(first,last+k,last+k+1)
-       if(near){
-         const v=(row+.5)/rows,x=UV(u,v,0),z=UV(u,v,1)
-         const yaw=Math.atan2(UV(u,0,1)-UV(u,1,1),UV(u,1,0)-UV(u,0,0))
-         ctx.batch.put('box',0x627e82,x,ctx.height(x,z)+1.05,z,1.96,2.25,.22,yaw)
-         ctx.batch.put('box',0xbcc5c8,x,ctx.height(x,z)+1.04,z,.086,2.31,.26,yaw)
-       }
-     }
-   }
- }
-}
+import {shopWindows} from './shopWindows.js'
+import {greenhouse} from './fieldRoofs.js'
 
 // Each streamed cell has one stone-and-glass shell mesh and a few batched
 // trim meshes. The same survey ring drives its entire facade and foundation.
 export function districts(group,buildings,near,ctx){
  const {facades,height,index,batch}=ctx
  const xyz=[],uv=[],rgb=[],faces=[]
- const film={pos:[],colors:[],faces:[]}
+ const film={pos:[],colors:[],faces:[],uv:[]}
+ const retail=shopWindows(group,ctx,near)
  const cream=0xf0e4cf,iron=0x3d4146,green=0x117456
  const sample=(shade)=>rgb.push(shade,shade,shade)
  const add=(type,color,x,y,z,w,h,d,angle=0,tilt=0)=>batch.put(type,color,x,y,z,w,h,d,angle,tilt)
@@ -66,13 +21,13 @@ export function districts(group,buildings,near,ctx){
    if(Math.abs(area)<1)continue
    if(area<0){ring.reverse();shape.reverse()}
    const kind=b.landmark?.kind||b.kind
-   if(kind==='greenhouse'&&ring.length===4){
-     tunnel(ring,near,ctx,film,b.height||3.5)
+   if(kind==='greenhouse'||kind==='greenhouse_horticulture'){
+     greenhouse(b,ring,near,ctx,film)
      continue
    }
    const mosque=kind==='mosque'
    const publicHall=['school','kindergarten','community_centre','public_building'].includes(kind)
-   const shed=['farm','greenhouse','greenhouse_horticulture','industrial','storage_tank','barn','shed','warehouse'].includes(kind)
+   const shed=['farm','industrial','storage_tank','barn','shed','warehouse'].includes(kind)
    const sides=ring.map(([x,z],i)=>{
      const [u,v]=ring[(i+1)%ring.length],length=Math.hypot(u-x,v-z)||.001
      const dx=(u-x)/length,dz=(v-z)/length
@@ -82,7 +37,8 @@ export function districts(group,buildings,near,ctx){
      const clear=index.clearance(mx+dz,mz-dx)
      return {x,z,dx,dz,length,edge,bays,size,mx,mz,clear,score:Math.min(length,17)*.68-clear}
    })
-   const front=sides.reduce((a,b)=>a.score>b.score?a:b)
+   const shop=ctx.fronts.get(b.id)
+   const front=(shop&&sides.find(s=>s.mx===shop.x&&s.mz===shop.z))||sides.reduce((a,b)=>a.score>b.score?a:b)
    const base=Math.max(...sides.map(s=>Math.max(...s.edge)))+.05
    const h=Math.max(2,b.height||(mosque?9.9:6.8))
    const floors=mosque?2:shed?1:Math.max(1,Math.min(7,b.levels||Math.round(h/3.32)))
@@ -91,6 +47,8 @@ export function districts(group,buildings,near,ctx){
    const trim=publicHall?0x65949b:pick([cream,0xe4d4c7,0xdcd9d0,0xbcaa95,0xf9f0df])
    const tone=.78+rng()*.21
    const glazing=mosque?4:publicHall?2:pick([0,0,1,1,2,2,2,3,4])
+   const domestic=!shed&&!publicHall&&!mosque&&Math.abs(area)<740
+   const detail=generator('exterior'+b.id)
    const landing=contains(ring,b.x,b.z)
    for(const s of sides){
      const {x,z,dx,dz,length,bays,size,edge,mx,mz}=s
@@ -99,9 +57,10 @@ export function districts(group,buildings,near,ctx){
      const at=(u,d)=>height(px(u,d),pz(u,d))-base
      const solid=(color,u,y,d,w,H,D)=>add('box',color,px(u,d),base+y,pz(u,d),w,H,D,angle)
      const room=(u,d)=>index.clearance(px(u,d),pz(u,d))>.48&&!index.occupied(px(u,d),pz(u,d),.45,b)
-     function bay(j,low,high,tile,tint=1,portion=1){
+     function bay(j,low,high,tile,tint=1,portion=1,from=0,to=1){
+       if(to-from<.001)return
        const a=xyz.length/3
-       const x1=x+dx*j*size,z1=z+dz*j*size,x2=x1+dx*size,z2=z1+dz*size
+       const x1=x+dx*(j+from)*size,z1=z+dz*(j+from)*size,x2=x+dx*(j+to)*size,z2=z+dz*(j+to)*size
        const y1=base+low,y2=base+high
        xyz.push(x1,y1,z1,x1,y2,z1,x2,y2,z2,x2,y1,z2)
        const bright=tint*tone,shadow=bright*(low<.1?.49:.94)
@@ -112,33 +71,56 @@ export function districts(group,buildings,near,ctx){
      }
      const portal=Math.floor((bays-1)/2)
      const entry=(portal+.5)*size-length/2
-     const free=main&&length>3.1&&room(entry,1.3)
+     const free=main&&!shop&&length>3.1&&room(entry,1.3)
+     const threshold=main&&shop?retail.front(shop,base,step):0
      const balcony=free&&!shed&&!publicHall&&!mosque&&floors>1&&length>5&&room(0,1.4)
      for(let j=0;j<bays;j++){
        const u=(j+.5)*size-length/2
        const lo=Math.min(edge[j],edge[j+1])-base-.32
-       bay(j,lo,0,7,.69,Math.min(1,-lo/step))
+       bay(j,lo,threshold,7,.69,Math.min(1,(threshold-lo)/step))
        for(let f=0;f<floors;f++){
+         if(main&&shop&&f===0){
+           // Open the ground floor to a recessed display. Keep the stone
+           // piers, upper storeys and surveyed outline of the same house.
+           bay(j,threshold,step,7,1,1,0,Math.min(1,.5+(-shop.width/2-u)/size))
+           bay(j,threshold,step,7,1,1,Math.max(0,.5+(shop.width/2-u)/size),1)
+           continue
+         }
          const y=f*step
+         // Stable per-room shutter positions survive streaming and LOD changes.
+         const roll=detail()
+         const windowType=domestic&&glazing!==4&&glazing!==2?
+           (roll<.19?3:roll<.35?1:glazing===3?0:glazing):glazing
          const tile=size<1.94?7:main&&j===portal&&f===0?6:
-           balcony&&j===portal&&f>0?5:shed&&j%4!==0?7:glazing
+           balcony&&j===portal&&f>0?5:shed&&j%4!==0?7:windowType
          bay(j,y,y+step,tile,balcony&&f<floors-1&&Math.abs(u)<3.5?.73:1)
          if(!near)continue
          if(tile<5&&(main||mosque||publicHall)){
            solid(cream,u,y+.265*step,.057,size*(tile===2?.77:.60),.079,.21)
            if(publicHall||mosque)solid(trim,u,y+.897*step,.12,size-.04,.101,.31)
+           if(domestic&&tile<4&&roll<.49){
+             const width=size*(tile===2?.69:.536)
+             solid(trim,u,y+.806*step,.041,width+.12,.106,.15)
+             for(const side of [-1,1])solid(trim,u+side*width*.5,y+.54*step,.032,.072,step*.524,.085)
+           }
          }
          if(mosque&&size>2.3)solid(cream,u-size*.47,h*.49,.085,.28,h,.19)
-         if(tile===7&&main&&size>2.1&&!shed&&f>0){
-           solid(0xd0c9bb,u,y+1.88,.17,.77,.5,.37)
-           solid(iron,u+.06,y+1.88,.36,.38,.35,.035)
+         if(domestic&&f>0&&tile<4&&s.clear<13&&size>2.78&&j+1<bays&&roll>.865&&
+            !(balcony&&Math.abs(u+size*.5)<size*1.5)){
+           const mid=u+size*.5,H=y+.64*step
+           if(!room(mid,.46))continue
+           solid(0xe0ddd3,mid,H,.221,.81,.51,.34)
+           add('drum',iron,px(mid-.094,.40),base+H,pz(mid-.094,.40),.205,.029,.205,angle,Math.PI/2)
+           solid(0xb0b4ac,mid-.094,H,.42,.399,.033,.028)
+           solid(0x4b817e,mid+.245,H+.147,.406,.203,.041,.023)
+           solid(0x998e7f,mid+.334,H-.47,.068,.045,.507,.061)
          }
        }
        bay(j,h-parapet,h,7,.97,parapet/step)
      }
      if(!near||length<1.25)continue
      solid(cream,0,h,.04,length+.11,.12,.25)
-     solid(0x908275,0,.16,.04,length,.33,.10)
+     if(!main||!shop)solid(0x908275,0,.16,.04,length,.33,.10)
      if(publicHall)solid(trim,0,h-.31,.115,length,.31,.28)
      if(free){
        const w=Math.min(size*.9,2.49)
@@ -238,14 +220,17 @@ export function districts(group,buildings,near,ctx){
      }
    }
  }
+ retail.finish()
  if(film.faces.length){
    const surface=new T.BufferGeometry()
    surface.setAttribute('position',new T.Float32BufferAttribute(film.pos,3))
+   surface.setAttribute('uv',new T.Float32BufferAttribute(film.uv,2))
    surface.setAttribute('color',new T.Float32BufferAttribute(film.colors,3))
    surface.setIndex(film.faces);surface.computeVertexNormals()
-   const greenhouse=new T.Mesh(surface,ctx.plastic)
-   greenhouse.receiveShadow=greenhouse.castShadow=near
-   group.add(greenhouse)
+   const sheds=new T.Mesh(surface,ctx.plastic)
+   sheds.name='Agricultural tunnels'
+   sheds.receiveShadow=sheds.castShadow=near
+   group.add(sheds)
  }
  if(!faces.length)return
  const geometry=new T.BufferGeometry()

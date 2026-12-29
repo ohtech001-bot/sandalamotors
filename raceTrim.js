@@ -218,7 +218,7 @@ export function headlamp(geometry,mat){
 function tire(front,mesh,radius,big){
   // The original R3 tire has just a few radial sections and no tread.
   // Sweep a rounded section around the axle with continuous UVs.
-  const width=front?(big?.066:.057):big?.098:.078
+  const width=front?(big?.066:.057):big?.098:.081
   const lip=big?.216:front?.223:.224
   const cross=[[.56,lip-.008],[.85,lip],[.975,lip+.012],[1,lip+.025],[.94,radius-.025],
     [.78,radius-.015],[.55,radius-.006],[.32,radius-.002],[0,radius]]
@@ -256,7 +256,7 @@ function tire(front,mesh,radius,big){
   mat.color.set(0xffffff)
   mat.map=texture(mat,256,512,ctx=>{
     const grad=ctx.createLinearGradient(0,0,256,0)
-    for(const [pos,c] of [[0,'#0b0b0d'],[.14,'#16181b'],[.29,'#292b2e'],[.42,'#202329'],[.5,'#333537'],[.58,'#202329'],[.71,'#292b2e'],[.86,'#16181b'],[1,'#0b0b0d']])grad.addColorStop(pos,c)
+    for(const [pos,c] of [[0,'#0b0b0d'],[.14,'#16181b'],[.29,'#33353a'],[.42,'#262932'],[.5,'#414247'],[.58,'#262932'],[.71,'#33353a'],[.86,'#16181b'],[1,'#0b0b0d']])grad.addColorStop(pos,c)
     ctx.fillStyle=grad
     ctx.fillRect(0,0,256,512)
     // Directional water channels with polished lips and scuffed shoulders.
@@ -271,9 +271,9 @@ function tire(front,mesh,radius,big){
           ctx.beginPath()
           ctx.moveTo(128+side*x,pos+y)
           ctx.quadraticCurveTo(128+side*(x+d*.22),pos+y+h*.51+lip*3,128+side*(x+d),pos+y+h+lip*2)
-          ctx.lineTo(128+side*(x+d+.6),pos+y+h-9)
+          ctx.lineTo(128+side*(x+d+.6),pos+y+h-13)
           ctx.quadraticCurveTo(128+side*(x+d*.29),pos+y+h*.46,128+side*x,pos+y)
-          ctx.fillStyle=lip?'#56595b':'#08090b'
+          ctx.fillStyle=lip?'#656667':'#050608'
           ctx.fill()
         }
       }
@@ -282,9 +282,16 @@ function tire(front,mesh,radius,big){
       if(!big)channel(22,90,51,63)
     }
     for(const side of [-1,1]){
+      for(const x of [94,97,114]){
+        ctx.fillStyle=x===97?'#060708':'#35373b'
+        ctx.fillRect(128+x*side,0,1.5,512)
+      }
       ctx.save();ctx.translate(128+side*105,256);ctx.rotate(-side*Math.PI/2)
       ctx.fillStyle='#44474d';ctx.textAlign='center';ctx.font='900 14px Arial'
       ctx.fillText(big?'SM • TRACK 01':'SM • ROAD SPORT',0,5,164)
+      ctx.font='bold 11px Arial'
+      ctx.fillText((front?big?'120/70':'110/70':big?'190/55':'150/60')+' ZR17',151,4,94)
+      ctx.fillText('ROTATION   ➤',-149,4,94)
       ctx.restore()
     }
   })
@@ -305,7 +312,7 @@ export function runningGear(wheels,big,dirt,color,id){
     const offset=dirt?(front?.022:.032):big?(front?.068:.092):front?.046:.056
     const band=new T.MeshStandardMaterial({color,metalness:.48,roughness:.28,side:T.DoubleSide})
     band.userData.paint=true
-    const width=id%3===2?.006:.0037
+    const width=id%3===2?.006:.0045
     for(const side of [-1,1]){
       const rim=new T.Mesh(new T.RingGeometry(radius-width,radius,84,1),band)
       rim.position.x=side*offset
@@ -410,11 +417,11 @@ export function silencer(group,big,dirt){
 
 // A segmented, brake-responsive lens replacing the short rectangular
 // strip. The colour is carried in the geometry, keeping a single LED draw.
-export function tailLens(big,dirt){
-  const parts=[],scale=dirt?.48:big?.52:1
-  const band=(x1,y1,x2,y2,h,z,color)=>{
+export function tailLens(big,dirt,riding=true){
+  const parts=[],scale=dirt?.48:big?.65:1
+  const band=(x1,y1,x2,y2,h,z,color,thickness=.005)=>{
     const dx=x2-x1,dy=y2-y1
-    const g=new T.BoxGeometry(Math.hypot(dx,dy)*scale,h,.005)
+    const g=new T.BoxGeometry(Math.hypot(dx,dy)*scale,h,thickness)
     g.rotateZ(Math.atan2(dy,dx)).translate((x1+x2)*scale*.5,(y1+y2)*scale*.5,z)
     const colors=new Float32Array(3*g.attributes.position.count)
     const c=new T.Color(color)
@@ -422,21 +429,44 @@ export function tailLens(big,dirt){
     g.setAttribute('color',new T.BufferAttribute(colors,3))
     parts.push(g)
   }
+  // The stock tail slopes upward. Recess the lower LED row and wrap the
+  // side strips in a deep housing tied to the underside of the seat.
+  band(-.065,0,.065,0,dirt?.018:.029,-.015,0x280b0a,.029)
   for(const side of [-1,1]){
-    band(0,0,.061*side,.001,.011,.001,0xff1708)
-    band(.06*side,.001,.081*side,.017,.009,.001,0xfd2711)
+    band(.058*side,0,.086*side,.017,.019,-.015,0x37100f,.029)
+    band(0,0,.061*side,.001,.014,.001,0xff1708)
+    band(.06*side,.001,.081*side,.017,.012,.001,0xfd2711)
     if(!dirt){
       for(let j=0;j<5;j++){
         const x=.004+j*.011
         band(x*side,.001,(x+.007)*side,.001,.004,.005,0xffb98d)
       }
-      band(.002*side,-.015,.047*side,-.012,.004,.002,0xff321b)
+      band(.002*side,-.015,.047*side,-.012,.005,-.001,0xff321b)
+      band(.061*side,.002,.079*side,.016,.004,.005,0xff8964)
     }
   }
   const g=mergeGeometries(parts)
   for(const part of parts)part.dispose()
   const tail=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
-  tail.position.set(0,dirt?.976:big?.966:.92,dirt?.165:big?.183:.24)
+  tail.position.set(0,dirt?.976:big?.964:.918,dirt?.165:big?.183:.224)
+  if(!dirt)tail.rotation.x=.44
+  if(riding){
+    // A tightly masked optical halo follows the existing brake intensity.
+    // No post-processing pass or additional point lights.
+    const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false,
+      blending:T.AdditiveBlending})
+    mat.map=texture(mat,128,128,ctx=>{
+      const glow=ctx.createRadialGradient(64,64,0,64,64,64)
+      for(const [offset,color] of [[0,'#ff5029'],[.2,'#ff2008bb'],[.58,'#ff160042'],[1,'#ff160000']])glow.addColorStop(offset,color)
+      ctx.fillStyle=glow
+      ctx.fillRect(0,0,128,128)
+    })
+    const bloom=new T.Mesh(new T.PlaneGeometry(.46*scale,.24*scale),mat)
+    bloom.position.z=.022
+    bloom.rotation.x=-tail.rotation.x
+    bloom.onBeforeRender=()=>{mat.opacity=tail.material.color.r>1?.88:.19}
+    tail.add(bloom)
+  }
   return tail
 }
 

@@ -55,6 +55,12 @@ async function drive(mode){
  for(const [width,height] of [[320,568],[390,844],[541,960],[768,1024],[480,320],[568,320],[844,390]]){
    await page.setViewportSize({width,height})
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+   if(width<=height){
+     await page.locator('#rotatePhone:modal').waitFor()
+     assert.ok(await page.evaluate(()=>document.getElementById('rotatePhone').contains(document.elementFromPoint(innerWidth/2,innerHeight/2))))
+     continue
+   }
+   await page.locator('#rotatePhone').waitFor({state:'hidden'})
    const {issues,points}=await page.evaluate(inspect,{selector,keys})
    errors.push(...issues.map(issue=>mode+' '+width+'x'+height+' '+issue))
    if([320,390,844].includes(width))await page.screenshot({path:'tools/pads-'+mode+'-'+width+'.jpg',quality:93})
