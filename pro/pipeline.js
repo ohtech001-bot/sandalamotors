@@ -168,7 +168,7 @@ const blurShader=common+`
  }`
 const composeShader=common+wetness+`
  uniform sampler2D sceneMap,occlusion,beams,mirror,lut;uniform vec3 eye,sun,sunColor;
- uniform vec2 halfTexel;uniform float fogDensity,ground,useOcclusion,useBeams,useMirror,overcast,day,occlusionPower;
+ uniform vec2 halfTexel;uniform float fogDensity,ground,useOcclusion,useBeams,useMirror,overcast,mist,day,occlusionPower;
  ${skyLookup}
  vec4 soft(sampler2D map,float z){
    // Nearest-depth upsampling keeps half-resolution effects inside edges.
@@ -185,7 +185,10 @@ const composeShader=common+wetness+`
    float z=rawDepth(uvs);
    vec3 v=position3(uvs,min(z,.999999)),p=(toWorld*vec4(v,1.)).xyz,ray=p-eye;
    float len=length(ray);vec3 d=ray/len;
-   if(z<1.){
+   vec3 h=skyAt(lut,normalize(vec3(d.x,max(.028,d.y),d.z)));
+   // Mist also covers the lower sky, so distant roofs dissolve into it.
+   if(z>=1.)c=mix(c,h,mist*exp(-max(0.,d.y)*3.2));
+   else{
      float l=dot(c,vec3(.25,.6,.15));
      if(useOcclusion>.5){
        vec2 a=soft(occlusion,v.z).rg;
@@ -211,10 +214,9 @@ const composeShader=common+wetness+`
      float dense=fogDensity*len;
      float layer=exp(-max(0.,(p.y+eye.y)*.5-ground)*.012);
      float fog=1.-exp(-dense*dense*mix(1.,layer,.6));
-     vec3 h=skyAt(lut,normalize(vec3(d.x,max(.028,d.y),d.z)));
      c=mix(c,h,fog);
    }
-   if(useBeams>.5){vec4 b=soft(beams,v.z);c=c*mix(1.,b.a,step(z,.99999))+b.rgb;}
+   if(useBeams>.5){vec4 b=soft(beams,v.z);float thin=z<1.?b.a:1.;c=mix(h*mist,c,thin)+b.rgb;}
    gl_FragColor=vec4(min(c,vec3(60.)),1.);
  }`
 const downShader=`
@@ -319,7 +321,7 @@ export function createPipeline(renderer){
  const mirror=pass(reflectionShader,{...shared,...moist,eye,lut,sceneMap:u(null)},{defines:{STEPS:26}})
  const smooth=pass(blurShader,{...shared,source:u(null),unit:u(new T.Vector2())})
  const compose=pass(composeShader,{...shared,...moist,eye,sun,sunColor,lut,ground,sceneMap:u(null),occlusion:u(null),beams:u(null),mirror:u(null),halfTexel:u(new T.Vector2()),
-   fogDensity:u(.0025),useOcclusion:u(0),useBeams:u(0),useMirror:u(0),overcast:u(0),day:u(1),occlusionPower:u(1.25)})
+   fogDensity:u(.0025),useOcclusion:u(0),useBeams:u(0),useMirror:u(0),overcast:u(0),mist:u(0),day:u(1),occlusionPower:u(1.25)})
  const down=pass(downShader,{source:u(null),texel:u(new T.Vector2()),first:u(0)})
  const up=pass(upShader,{source:u(null),base:u(null),texel:u(new T.Vector2()),mixIn:u(.6)})
  const metering=pass(meterShader,{source:u(null),last:u(null),rate:u(1)})
@@ -400,14 +402,8 @@ export function createPipeline(renderer){
      }
      c.halfTexel.value.set(1/set.b.width,1/set.b.height)
    }
-   c.sceneMap.value=set.scene.texture;c.fogDensity.value=look.fog;c.overcast.value=look.overcast;c.day.value=look.day
+   c.sceneMap.value=set.scene.texture;c.fogDensity.value=look.fog;c.overcast.value=look.overcast;c.mist.value=look.mist;c.day.value=look.day
    draw(renderer,compose,set.color)
-   // Spray and smoke go over the finished wet road, faded against its depth.
-   const over=look.overlay
-   if(over?.visible){
-     const {depthMap,texel}=over.userData.uniforms,clear=renderer.autoClear;depthMap.value=set.scene.depthTexture;texel.value.copy(shared.texel.value)
-     renderer.autoClear=false;renderer.setRenderTarget(set.color);renderer.render(over,camera);renderer.autoClear=clear
-   }
    let source=set.color
    for(const [i,mip] of set.mips.entries()){
      down.uniforms.source.value=source.texture;down.uniforms.first.value=i?0:1

@@ -55,7 +55,7 @@ test('Only built files are served. JSON room calls require same origin and known
     await post({...valid,...args},'invalid')
   }
   const m=await create()
-  for(const input of [{turn:2},{gas:-1},{brake:'yes'},{boost:1},{finish:1},{s:990},{gates:12},{reset:1},null]){
+  for(const input of [{turn:2},{gas:-1},{brake:'yes'},{boost:1},{drift:1},{finish:1},{s:990},{gates:12},{reset:1},null]){
     await post(watch(m,'sync',{input}),'invalid')
   }
   await post(watch(m,'sync',{seq:-1}),'invalid')
@@ -140,6 +140,20 @@ test('Eight riders share a single authoritative clock, fixed grid, gates and fin
   await post(watch(host),'expired')
 })
 
+test('The room applies rear-wheel drift and wheelie as distinct rider inputs',async t=>{
+  const {post,watch,create,join,sync,advance}=await harness(t)
+  const a=await create()
+  await join(a.code)
+  await post(watch(a,'start'))
+  for(let n=0;n<10;n++){advance(500);await sync(a,{gas:1})}
+  await sync(a,{turn:1,drift:true})
+  advance(370)
+  const skid=(await sync(a,{gas:1,trick:true})).racers[0]
+  assert.ok(skid.slip>.7&&skid.slide>.15&&skid.tilt===0)
+  advance(380)
+  const lifted=(await sync(a,{})).racers[0]
+  assert.ok(lifted.tilt>.4&&lifted.slip<skid.slip)
+})
 test('Stale input is dropped, lost clients coast and can return to the same slot',async t=>{
   const {post,watch,create,join,sync,advance}=await harness(t)
   const a=await create(),b=await join(a.code)

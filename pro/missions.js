@@ -5,7 +5,8 @@ import {missions as jobs,people,portrait} from './story.js'
 import {readProgress,writeProgress,packBits,unpackBits,request} from './progress.js'
 import {villager} from './people.js'
 import {onBump} from './wake.js'
-import survey from '../assets/geodata/streetview.json'
+import {sunVector} from '../earthSky.js'
+import survey from '../assets/geodata/streetview.json' with {type:'json'}
 
 const {max,min,abs,sin,cos,round,ceil,floor,hypot,PI,atan2}=Math
 const clock=s=>{s=max(0,s);return floor(s/60)+':'+String(floor(s%60)).padStart(2,'0')}
@@ -25,7 +26,7 @@ function beacon(scene){
 }
 
 export function createMissions(host){
- const {state,p,save,options,t,toast,reward,target,clear,jump,menu,route,geo,net,habitat,height,scene,renderer,getRider,sound,stage,bumps}=host
+ const {state,p,save,t,toast,reward,target,clear,jump,menu,route,geo,net,habitat,height,scene,renderer,getRider,sound,stage,bumps,ready,hold,held,options}=host
  const store=readProgress(),mark=beacon(scene),pick=o=>t(o.ar,o.en),pair=a=>t(a[0],a[1])
  const persist=()=>writeProgress(store)
  const find=ref=>{
@@ -80,13 +81,23 @@ export function createMissions(host){
    for(const [x,z] of spots){if(habitat.blocked(x,z,.3)||state.obstacle(x,z))continue
      npc=villager(people[who]);npc.group.position.set(x,height(x,z)+.1,z);npc.x=x;npc.z=z;scene.add(npc.group);break}
  }
+ // Mission hours are written for spring. In other seasons the clock moves
+ // until the sun stands at a similar height, so dawn stays dawn in December.
+ function lit(hour){
+   const at=(h,season)=>sunVector(h,season,look).y,wanted=at(hour,'spring'),step=hour<12?.05:-.05
+   if(wanted<=0)return hour
+   let h=hour
+   while(at(h,options.season)<min(wanted,.12)&&abs(h-12)>.1)h+=step
+   if(wanted<.25)while(at(h,options.season)>wanted+.06&&h>1&&h<23)h-=step
+   return h
+ }
  function begin(job){
    const route_=planned(job);if(!route_.steps.length)return
-   menu.close();clear();stop()
-   const before={clock:options.clock,hour:options.hour,weather:options.weather}
-   if(job.hour){options.hour=job.hour;options.weather=job.weather}
+   menu.close();if(!ready())return
+   clear();stop()
+   if(job.hour)hold({hour:lit(job.hour),weather:job.weather})
    jump(route_.start)
-   run={job,...route_,index:0,time:0,cargo:100,hold:0,falls:0,over:0,before,shots:0,left:0}
+   run={job,...route_,index:0,time:0,cargo:100,hold:0,falls:0,over:0}
    store.rides++;meet(job.who,route_.start);say(job.who,job.tale===undefined?job.say:[t('اركب معي في الذاكرة.','Ride with me through memory.'),'Ride with me through memory.'],7)
    intro=save.reduceMotion?0:4.2;stage.sting('start');getRider()?.wave();next()
  }
@@ -97,8 +108,7 @@ export function createMissions(host){
  }
  function stop(){
    if(!run)return
-   const {before}=run;Object.assign(options,{hour:before.hour,weather:before.weather});if(before.clock==='live')options.clock='live'
-   run=null;intro=0;mark.group.visible=false;card.hidden=true;clear()
+   hold(null);run=null;intro=0;mark.group.visible=false;card.hidden=true;clear()
  }
  function finish(ok,why){
    const {job,time,times,cargo,falls,meters,over}=run
@@ -194,7 +204,8 @@ export function createMissions(host){
      if(!run)return
      if(intro>0){intro-=dt;if(drive?.gas>.2||drive?.brake>.2)intro=min(intro,.001);else p.v=0;lastV=p.v;return}
      const s=run.steps[run.index],d=gap(p,s),v=abs(p.v),{job}=run
-     run.time+=dt
+     // The clock waits during a police chase or a roadside repair.
+     if(!held())run.time+=dt
      if(p.fall&&!run.down){run.down=true;run.falls++;run.cargo-=34}else if(!p.fall)run.down=false
      const shock=abs(v-lastV)/max(dt,.004)
      if(shock>85&&abs(v-lastV)>2)run.cargo-=min(30,abs(v-lastV)*2.4);else if(shock>8.8)run.cargo-=dt*(shock-8.8)*1.15
@@ -241,8 +252,8 @@ export function createMissions(host){
      run.index++;inFrame=false
      if(run.index===run.steps.length)finish(true);else next()
    },
-   dispose(){store.streets=packBits(ridden);store.share=share();persist();abort.abort();npc?.dispose();mark.dispose();root.remove()}
+   dispose(){run=null;store.streets=packBits(ridden);store.share=share();persist();abort.abort();npc?.dispose();mark.dispose();root.remove()}
  }
- if(import.meta.env?.DEV)globalThis.__sandala={...globalThis.__sandala,missions:api}
+ if(import.meta.env?.DEV)globalThis.__sandala={...globalThis.__sandala,missions:api,hold}
  return api
 }

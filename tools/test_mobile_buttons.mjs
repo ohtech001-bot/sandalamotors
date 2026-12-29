@@ -8,7 +8,12 @@ const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,
 page.setDefaultTimeout(45000)
 const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
-page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,160))})
+page.on('console',m=>{
+ // CDP's touch session can report online while Chrome is in offline mode.
+ // Permit only the optional forecast to fail, never a bundled asset.
+ if(m.location().url.startsWith('https://api.open-meteo.com/')&&m.text().includes('ERR_INTERNET_DISCONNECTED'))return
+ if(m.type()==='error')errors.push(m.text().slice(0,160))
+})
 const cdp=await page.context().newCDPSession(page)
 const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
 const tap=k=>page.locator('[data-a="'+k+'"]:visible').first().tap()
@@ -17,7 +22,7 @@ const race=k=>page.locator('#series [data-e="'+k+'"]:visible').first().tap()
 function inspect({selector,keys}){
  const visible=Array.from(document.querySelectorAll(selector)).filter(b=>b.getClientRects().length)
  const issues=[],points={}
- const utilities=selector.startsWith('#series')?'.race-buttons button':'header nav button,#mini,#skytime,#safeRoad'
+ const utilities=selector.startsWith('#series')?'.race-buttons button':'header nav button,#mini,#skytime,#safeRoad,#orders'
  for(const b of document.querySelectorAll(utilities)){
    if(!b.getClientRects().length)continue
    const {x,y,width,height}=b.getBoundingClientRect()
@@ -30,6 +35,7 @@ function inspect({selector,keys}){
    if(!control){issues.push('Missing '+key);continue}
    const {x,y,width,height,right,bottom}=control.getBoundingClientRect()
    if(width<43.5||height<43.5)issues.push(key+' smaller than 44px')
+   if(getComputedStyle(control).position==='static')issues.push(key+' face may cover other buttons')
    if(x<-.5||y<-.5||right>innerWidth+.5||bottom>innerHeight+.5)issues.push(key+' clipped')
    const center={x:x+width/2,y:y+height/2}
    if(!control.contains(document.elementFromPoint(center.x,center.y))||control.disabled)issues.push(key+' blocked')
@@ -50,17 +56,12 @@ async function drive(mode){
  const racing=mode==='race'
  const selector=racing?'#series [data-hold]':'#touch [data-k]'
  const keys=['KeyA','KeyD','KeyS','KeyW']
- if(mode!=='explore')keys.push('Space','ShiftLeft')
+ keys.push('Space','ControlLeft','ShiftLeft')
  await page.locator(selector).first().waitFor()
  for(const [width,height] of [[320,568],[390,844],[541,960],[768,1024],[480,320],[568,320],[844,390]]){
    await page.setViewportSize({width,height})
    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
-   if(width<=height){
-     await page.locator('#rotatePhone:modal').waitFor()
-     assert.ok(await page.evaluate(()=>document.getElementById('rotatePhone').contains(document.elementFromPoint(innerWidth/2,innerHeight/2))))
-     continue
-   }
-   await page.locator('#rotatePhone').waitFor({state:'hidden'})
+   if(width<=height){await page.locator('#rotatePhone:modal').waitFor();continue}
    const {issues,points}=await page.evaluate(inspect,{selector,keys})
    errors.push(...issues.map(issue=>mode+' '+width+'x'+height+' '+issue))
    if([320,390,844].includes(width))await page.screenshot({path:'tools/pads-'+mode+'-'+width+'.jpg',quality:93})

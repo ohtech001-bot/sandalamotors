@@ -51,13 +51,11 @@ export function createMusic(volume=()=>.6){
  }
 }
 export function createStage({save,geo,survey,route,bumps=[]}){
- let out,air,rainy,clockAt=2,splashAt=0,wet=0,started=false,quiet=false,lastPitch=0
+ let out,clockAt=2,splashAt=0,wet=0,started=false,quiet=false,lastPitch=0
  const abort=new AbortController(),level=()=>quiet||document.hidden?0:(save.volume??.6)*(save.effectsVolume??1)
  function boot(){
    if(started||!context())return
    started=true;ctx.resume?.();out=ctx.createGain();out.gain.value=0;out.connect(ctx.destination)
-   const loop=(freq,q)=>{const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();s.buffer=noise;s.loop=true;f.type='bandpass';f.frequency.value=freq;f.Q.value=q;g.gain.value=0;s.connect(f).connect(g).connect(out);s.start(0,random());return {f,g:g.gain}}
-   air=loop(420,.4);rainy=loop(5200,.35)
  }
  for(const type of ['pointerdown','keydown'])window.addEventListener(type,boot,{signal:abort.signal})
  if(navigator.userActivation?.hasBeenActive)boot()
@@ -92,8 +90,8 @@ export function createStage({save,geo,survey,route,bumps=[]}){
    },
    update(p,dt,{options,wetness=0,flushed=0,paused=false}){
      if(!started)return
-     quiet=paused;const t=ctx.currentTime,v=abs(p.v),hour=options.hour,rain=options.weather==='rain',day=hour>6&&hour<19
-     out.gain.setTargetAtTime(level(),t,.12);air.g.setTargetAtTime(.02+min(.075,v*.0017)+(rain?.02:0),t,.3);air.f.frequency.setTargetAtTime(360+v*22,t,.3);rainy.g.setTargetAtTime(rain?.075:0,t,.6)
+     quiet=paused;const t=ctx.currentTime,v=abs(p.v),hour=options.hour,rain=options.weather==='rain'||options.weather==='storm',day=hour>6&&hour<19
+     out.gain.setTargetAtTime(level(),t,.12);
      if(flushed)for(let i=0;i<min(9,flushed*3);i++)burst(voice(random()*1.2-.6,.15),t+i*.05+random()*.03,.05,820+random()*500,.35,1.4)
      // Sheets of water leave the tyres in puddles.
      wet+=((wetness>.32?1:0)-wet)*min(1,dt*5)
@@ -103,7 +101,7 @@ export function createStage({save,geo,survey,route,bumps=[]}){
      clockAt=2.4+random()*6
      const far=.35+random()*.9,pan=random()*1.8-.9,go=n=>calls[n](voice(pan,far),t+.03)
      const s=school.length?nearest(school,p):{d:9e9},w=sites.length?nearest(sites,p):{d:9e9},r=random()
-     if(rain){if(r<.2)calls.thunder(voice(pan,.6),t);return}
+     if(rain){return}
      if(day&&s.d<95&&hour<15.5&&r<.6)calls.child(voice(pan*.6,s.d/80),t);else if(day&&w.d<90&&hour>7&&hour<17&&r<.62)calls.hammer(voice(pan*.7,w.d/70),t)
      else if(hour>4.4&&hour<8.4&&r<.55)go('rooster');else if(day)go(r<.6?'dove':r<.76?'dog':r<.86?'rooster':'tractor');else go(r<.55?'owl':r<.86?'dog':'owl')
      lastPitch=r

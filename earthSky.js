@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {visorRain} from './atmosphere.js'
+import {weatherVolume} from './stormSky.js'
+import {airLight} from './daylight.js'
 import environment from './horizon.png'
 import {geo,height} from './geo.js'
 import {sampleGrid} from './data.js'
@@ -49,9 +51,9 @@ function skyline(){
  }
  return {tex,update}
 }
-function sky(group,env,solar,horizon,ridges){
+function sky(group,env,solar,horizon,ridges,clouds){
  const uniforms={skyTexture:{value:env},lightDir:{value:solar},mist:{value:horizon},
-   profile:{value:ridges.tex},
+   profile:{value:ridges.tex},...clouds.uniforms,
    cloudTime:{value:0},day:{value:1},evening:{value:0},overcast:{value:0}}
  const material=new T.ShaderMaterial({depthWrite:false,side:T.BackSide,uniforms,
   vertexShader:`
@@ -66,6 +68,8 @@ function sky(group,env,solar,horizon,ridges){
   uniform sampler2D skyTexture,profile;
   uniform vec3 lightDir,mist;
   uniform float day,evening,overcast,cloudTime;
+  ${airLight}
+  ${clouds.shader}
   void main(){
     vec3 d=normalize(ray);
     float h=max(0.,d.y);
@@ -75,27 +79,29 @@ function sky(group,env,solar,horizon,ridges){
     float gap=length((clouds-vec2(.686,.54))*vec2(2.,1.));
     sampleCloud=mix(texture2D(skyTexture,vec2(fract(clouds.x+.21),uv.y)).rgb,sampleCloud,smoothstep(.04,.17,gap));
     float masses=smoothstep(.014,.94,sampleCloud.r-.26*sampleCloud.b+.03);
-    vec3 blue=mix(vec3(.003,.008,.032),vec3(.022,.175,.44),day);
-    blue=mix(blue,vec3(.067,.11,.255),evening*.65);
+    vec3 blue=mix(vec3(.009,.016,.052),clearAtmosphere(d,lightDir),day);
+    blue=mix(blue,vec3(.067,.11,.255),evening*.26);
     blue=mix(blue,vec3(.105,.14,.179)*(.14+.86*day),overcast);
-    vec3 sky=mix(mist,blue,smoothstep(.0,.59,h));
+    vec3 sky=mix(mist,blue,smoothstep(.0,.32,h));
     vec2 cell=uv*vec2(1200.,600.);
     float stars=fract(sin(dot(floor(cell),vec2(41.7,38.1)))*163.92);
     sky+=smoothstep(.997,1.,stars)*(1.-smoothstep(.04,.38,length(fract(cell)-.5)))*(1.-day)*smoothstep(.11,.51,h);
     vec3 litCloud=mix(vec3(.905,.959,1.),vec3(1.,.53,.3),evening);
     litCloud=mix(litCloud,vec3(.496,.524,.546),overcast);
-    sky=mix(sky,litCloud*(.039+.961*day),masses*smoothstep(.02,.19,h));
+    sky=mix(sky,litCloud*(.039+.961*day),masses*smoothstep(.02,.19,h)*.52);
     float glow=max(0.,dot(lightDir,d));
     float disc=1.-smoothstep(.014,.017,length(d-lightDir));
     vec3 beam=mix(vec3(1.,.91,.81),vec3(1.,.457,.183),evening);
-    sky+=beam*(2.*disc+.47*pow(glow,190.)+.29*pow(glow,17.))*(1.-overcast)*(1.-masses*.85)*smoothstep(-.03,.008,d.y);
+    sky+=beam*(9.*disc+1.7*pow(glow,390.)+.25*pow(glow,17.))*(1.-overcast)*(1.-masses*.85)*smoothstep(-.03,.008,d.y);
     sky+=vec3(.65,.77,.88)*(1.-smoothstep(.011,.013,length(d+lightDir)))*(1.-overcast)*(1.-day);
+    sky=cloudLayer(sky,d,lightDir,day,evening,overcast);
     vec3 ridge=texture2D(profile,vec2(uv.x,.5)).rgb*.249;
     vec3 cover=smoothstep(vec3(-.0011),vec3(.0011),ridge-d.y);
     vec3 rangeColor=mist*mix(vec3(.47,.603,.665),vec3(.69,.476,.46),evening);
     float occlusion=max(max(.49*cover.g,.34*cover.b),.68*cover.r);
     sky=mix(sky,rangeColor,occlusion*(1.-overcast)*smoothstep(-.027,.009,d.y));
     gl_FragColor=vec4(sky,1.);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`})
  const mesh=new T.Mesh(new T.BoxGeometry(),material)
@@ -148,32 +154,33 @@ export function valleySky(scene,group,settings){
  sun.castShadow=true
  const size=[1024,1536,2048,3072][settings.graphics??1]
  sun.shadow.mapSize.setScalar(size)
- const w=low?52:68
+ const w=low?48:64
  Object.assign(sun.shadow.camera,{left:-w,right:w,top:w,bottom:-w,near:1,far:530})
- sun.shadow.normalBias=.058;sun.shadow.bias=-.00019
+ sun.shadow.normalBias=.034;sun.shadow.bias=-.000085
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.autoUpdate=false
- const ridges=skyline()
- const direction=new T.Vector3(),uniforms=sky(group,env,direction,scene.fog.color,ridges)
+ const ridges=skyline(),volume=weatherVolume(settings.graphics??1)
+ const direction=new T.Vector3(),uniforms=sky(group,env,direction,scene.fog.color,ridges,volume)
  const rain=showers(group,low)
- let lastHour=-42,lastSeason,lastX=Infinity,lastZ=0,t=0
+ let lastHour=-42,lastSeason,lastX=Infinity,lastZ=0,t=0,stormAge=0
  function update(player,dt,settings){
    const {season='spring',weather='clear',hour=16,reduceMotion=false}=settings
    const wet=weather==='rain',fog=weather==='fog'
-   const clouds=wet?.94:fog?.83:weather==='cloudy'?.67:0
+   const observed=settings.conditions
+   const clouds=wet?.94:fog?.83:observed?observed.cover*.0092:weather==='cloudy'?.67:0
    const {x,z,a=0}=player
-   // Moving riders and traffic cast live shadows on high presets. Smaller
-   // devices retain the cached building shadow and contact shadows.
-   sun.shadow.autoUpdate=settings.graphics>=2
    ridges.update(x,z)
    t+=dt
-   sunVector(hour,season,direction)
+   if(settings.sun)direction.copy(settings.sun)
+   else sunVector(hour,season,direction)
    const day=smoothstep(direction.y,-.155,.185),lamps=1-smoothstep(direction.y,-.085,.145)
-   const gold=smoothstep(direction.y,-.16,.045)*(1-smoothstep(direction.y,.12,.53))
+   const gold=smoothstep(direction.y,-.16,.045)*(1-smoothstep(direction.y,.095,.41))*(1-.72*clouds)
    uniforms.day.value=day
    uniforms.evening.value=gold
    uniforms.overcast.value=clouds
-   uniforms.cloudTime.value=reduceMotion?0:t*.00076
+   uniforms.cloudTime.value=reduceMotion?0:t*.00076*(observed?Math.min(3,.3+observed.wind/16):1)
+   stormAge=wet&&!reduceMotion?stormAge+dt:0
+   volume.update(t,stormAge,reduceMotion,a)
    rain(t,player.v||0,wet,!reduceMotion)
    scene.fog.density=fog?.013:wet?.0047:low?.0036:.00249
    scene.fog.color.copy(haze).lerp(amber,gold).lerp(storm,clouds).lerp(night,1-day)
@@ -194,11 +201,11 @@ export function valleySky(scene,group,settings){
    const dx=-sin(a),dz=-cos(a),y=height(x,z)
    beam.position.set(x+dx*1.57,y+.94,z+dz*1.57)
    beam.target.position.set(x+dx*16,height(x+dx*16,z+dz*16),z+dz*16)
-   beam.intensity=lamps*115+(wet||fog?42:0)
+   beam.intensity=settings.walking?0:lamps*115+(wet||fog?42:0)
    return lamps
  }
- return {update,dispose(){
-    sun.shadow.dispose();scene.fog=null;scene.environment=null;env.dispose();ridges.tex.dispose()
+ return {update,sun,beam,dispose(){
+    sun.shadow.dispose();scene.fog=null;scene.environment=null;env.dispose();ridges.tex.dispose();volume.dispose()
     group.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}})
  }}
 }

@@ -33,11 +33,12 @@ function groom({body,back,flight,bill,leg,neck,legs,span,chord,length,tail,crest
  const g=k.geometry();g.setAttribute('wing',new T.Float32BufferAttribute(wing,1));return g
 }
 const breeds={
- stork:{body:0xf2f0ea,back:0xf6f4ee,flight:0x15171a,bill:[0xc8371f,.2],leg:0xc23a22,neck:.34,legs:.5,span:.92,chord:.42,length:.62,tail:.17},
  egret:{body:0xf7f6f1,back:0xfbfaf6,flight:0xf4f3ee,bill:[0xe0a62a,.075],leg:0x2c2e2c,neck:.18,legs:.2,span:.44,chord:.21,length:.34,tail:.1,crest:0xe8c48c},
  dove:{body:0x8f8790,back:0x9b9aa3,flight:0x4d5059,bill:[0x2d2b2d,.022],leg:0xb5483f,neck:.045,legs:.05,span:.29,chord:.145,length:.25,tail:.12,crest:0x5e6f6a}
 }
-export function createBirds({scene,geo,habitat,height,route}){
+// The storks overhead are those of flock.js. This layer adds the birds that
+// live on the ground and scatter in front of a motorcycle.
+export function createBirds({scene,geo,habitat,height,shops}){
  const root=new T.Group();root.name='Birds';scene.add(root)
  const rng=generator('sandala birds'),flocks=[],time={value:0}
  const make=(name,n)=>{
@@ -55,22 +56,20 @@ export function createBirds({scene,geo,habitat,height,route}){
          transformed.x=hinge+side*x*cos(a);transformed.y+=x*sin(a);}
        }`)
    }
-   const mesh=new T.InstancedMesh(geometry,material,n);mesh.name='Bird '+name;mesh.frustumCulled=false;mesh.castShadow=name!=='stork';root.add(mesh)
+   const mesh=new T.InstancedMesh(geometry,material,n);mesh.name='Bird '+name;mesh.frustumCulled=false;mesh.castShadow=true;root.add(mesh)
    return {mesh,motion,birds:[],name}
  }
  const add=(set,o)=>set.birds.push({phase:rng()*6.3,beat:0,spread:0,fly:0,vx:0,vy:0,vz:0,...o})
- // White storks circle in thermals over the valley on their way south.
- const storks=make('stork',14),fields=geo.landuse.filter(l=>l.kind==='farmland'||l.kind==='meadow').slice(0,40)
+ const fields=geo.landuse.filter(l=>l.kind==='farmland'||l.kind==='meadow').slice(0,40)
  const centre=(l)=>{const n=l.points.length;return l.points.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0])}
- for(let i=0;i<14;i++){const c=i<8?[150,40]:[-190,190];add(storks,{cx:c[0],cz:c[1],radius:36+rng()*44,altitude:46+rng()*36,angle:rng()*6.3,rate:(i<8?1:-1)*(.1+rng()*.035)})}
  const egrets=make('egret',22),near=fields.map(centre).filter(([x,z])=>hypot(x,z)<560).sort((a,b)=>hypot(...a)-hypot(...b)).slice(0,6)
  for(let i=0;i<22&&near.length;i++){const [x,z]=near[i%near.length],a=rng()*6.3,d=2+rng()*13;add(egrets,{hx:x+cos(a)*d,hz:z+sin(a)*d})}
- const doves=make('dove',36),spots=route.shops.filter((_,i)=>i%3===0).slice(0,6)
+ const doves=make('dove',36),spots=shops.slice(0,6)
  for(let i=0;i<36&&spots.length;i++){const s=spots[i%spots.length],side=i%2?1:-1,a=rng()*6.3,d=rng()*2.1;const x=s.x+s.nx*4.1+s.nz*side*3+cos(a)*d,z=s.z+s.nz*4.1-s.nx*side*3+sin(a)*d;if(!habitat.blocked(x,z,.4))add(doves,{hx:x,hz:z})}
- flocks.push(storks,egrets,doves)
+ flocks.push(egrets,doves)
  const o=new T.Object3D();let flushed=0
  for(const s of flocks)for(const b of s.birds)if(b.hx!==undefined){b.x=b.hx;b.z=b.hz;b.y=height(b.hx,b.hz);b.a=rng()*6.3;b.wait=0}
- return {root,get flushed(){const n=flushed;flushed=0;return n},storks:storks.birds,
+ return {root,get flushed(){const n=flushed;flushed=0;return n},
    update(p,dt,options,still){
      dt=still?0:min(dt,.05);time.value+=dt
      const day=options.hour>5.6&&options.hour<18.8&&options.weather!=='rain',quality=options.graphics
@@ -79,12 +78,7 @@ export function createBirds({scene,geo,habitat,height,route}){
      for(const set of flocks){
        let n=0
        for(const b of set.birds){
-         if(b.radius){
-           if(!day)continue
-           b.angle+=b.rate*dt;const x=b.cx+cos(b.angle)*b.radius,z=b.cz+sin(b.angle)*b.radius,y=height(b.cx,b.cz)+b.altitude+5*sin(b.angle*.7+b.phase),s=Math.sign(b.rate)
-           const flap=max(0,sin(time.value*.35+b.phase)-.62)*2.3;b.phase+=dt*(1+flap*6)
-           Object.assign(b,{x,y,z});o.position.set(x,y,z);o.rotation.set(0,atan2(sin(b.angle)*s,-cos(b.angle)*s),s*-.32,'YXZ');o.scale.setScalar(1.15);set.motion.setXYZW(n,b.phase*5,flap*.42,1,breeds.stork.length*.13)
-         }else{
+         {
            const far=hypot(b.x-p.x,b.z-p.z)
            if(far>150||!day&&b.fly===0)continue
            if(b.fly===0){

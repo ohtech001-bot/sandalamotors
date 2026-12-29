@@ -2,7 +2,19 @@
 
 This report describes the geographic exploration area in dataset 1.0.0. All geographic layers are bundled locally. The earlier village mode, its game services, the mountain trail and closed courses have separate art and game layouts. They do not establish the location of any real service or road.
 
+## Runtime street layer
+
+The new village appearance uses [Apple satellite view](https://maps.apple.com/?ll=32.52312,35.32377&z=17&t=k) and [Google aerial view at the southern bend](https://www.google.com/maps/@32.5204132,35.3233585,236m/data=!3m1!1e3) for visual comparison. The pale roof in the yard has an estimated size, orientation and height. The service area is represented by the original routable paths over continuous ground. The observed roof has no assigned tenant. The original Liwan and Pizza pins are unchanged.
+
+Owner-provided driving footage informed curb paint, loop railings, bus shelters, bump markings, overhead lines, residential stone finishes and curbside activity. The 768 m street ride is a game itinerary. Lane widths, parked vehicles, hump and pole locations, roof fixtures, olive rows, yards and storefront designs are illustrative. No video frames, audio, identifiers, photographs or map tiles from these references are shipped.
+
+The packaged base dataset is unchanged. `sandalaStreets.js` joins three gaps (about 197 m in total) using existing road nodes, interpolated intersections and clearance between mapped buildings. These are estimated in-game links with approximate widths. The OSM-derived network remains under ODbL 1.0. The street layer is included with the map archive.
+
+Visual checks used [Apple Maps](https://maps.apple.com/?ll=32.52312,35.32377&z=17) for local street names and alignment, [Google Maps aerial view](https://www.google.com/maps/@32.5229526,35.3240221,362m/data=!3m1!1e3) for the street pattern and field edges, and the [2012 road-level view](https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=32.526184,35.3189829&heading=114) for the approach. Street name extents, lettering, planting, yard walls and agricultural structures are visual interpretations. No Google or Apple tiles or photographs are packaged. The game uses local geometry and only opens external map links on request.
+
 ## Scope and coordinate system
+
+The road supplement `routes.json` is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. Overpass timestamp 2026-12-27T14:03:57Z. It adds tagged travel direction, roundabout and road references, the [community-mapped village ring](https://www.openstreetmap.org/relation/21236810) and inferred crossings. Single-lane widths, sign placement, islands, markings, traffic, frontage, greenhouse and shed rendering are illustrative. [Google Maps](https://www.google.com/maps/@32.52312,35.32377,17z) and the July 2012 Street View approach were visual references only. No Google imagery or tiles are distributed.
 
 The local origin is 32.52312° N, 35.32377° E. One unit is one metre. East is positive X, south is positive Z and north is up on the map. Conversion uses the WGS84 ellipsoid at the origin with 93,952.70918 m per degree longitude and 110,896.00487 m per degree latitude. The local linear approximation introduces sub-metre scale errors over this window. Centimetre rounding of vertices does not imply survey precision.
 
@@ -24,11 +36,8 @@ The [Overpass API](https://overpass-api.de/) response reports an OSM base timest
 | Mapped layer | Measured result |
 | --- | --- |
 | Roads and paths | 124 source ways clipped to 125 lines, 33.444 km in total including 3 paths. There are 868 distinct positions and 149 points shared by multiple lines. |
-| Directions | 25 clipped ways carry one-way travel, including six arcs forming four roundabouts. Navigation follows the tagged directions and the implied direction of roundabouts. An unmeasured one-way approach uses up to 4.45 m and a roundabout up to 6.1 m. Original building setbacks remain unchanged. |
 | Agricultural tracks | 37 segments, 15.844 km. Surface tags are incomplete. The dirt and gravel split is an artistic estimate. Widths are class defaults as no local numeric widths were supplied. |
 | Connectivity | 123 lines share one graph of 32.677 km. A 758.87 m [track](https://www.openstreetmap.org/way/414383590) is separated by 12.31 m. A 7.31 m [edge stub](https://www.openstreetmap.org/way/785773624) is separated by 54.80 m. No connectors have been invented. |
-| Vehicle navigation | Removing pedestrian paths leaves 32.112 km of roads. The network connected to spawn spans 31.346 km. All 855 of its vertices support outward and return routes under the compiled one-way rules. Five vertices lie on the disconnected segments. |
-| Within the mapped place boundary | The boundary encloses 7.485 km of road and path centre lines and 418 ordinary building centroids. Nine inbound vehicle crossings were derived from intersections with this boundary. Their positions and compass sectors describe the map. Official entrances, road signs and local names remain unverified. |
 | Land use | 32 clipped polygons including 13 farmland pieces covering about 4.24 km², 3 forest pieces, 5 scrub pieces and public recreation areas. Some polygons overlap. Field edges represent mapped land use, not precise parcel lines. |
 | Markers | Eight public site polygons. The [mosque](https://www.openstreetmap.org/way/1594609563), [school grounds](https://www.openstreetmap.org/way/1078517344), [basketball court](https://www.openstreetmap.org/way/1078517343), [larger pitch](https://www.openstreetmap.org/way/123594216), [smaller pitch](https://www.openstreetmap.org/way/575711958), [park](https://www.openstreetmap.org/way/785797257), [playground](https://www.openstreetmap.org/way/785797275) and [parking area](https://www.openstreetmap.org/way/1465279527) use OSM positions. Some lie beyond the central village. |
 
@@ -50,14 +59,12 @@ Contains modified Copernicus Sentinel data 2025. [Sentinel-2 L2A](https://regist
 
 ## Validation and missing information
 
-The developer tests compare road geometry, building outlines, land use, site anchors and elevations with the local sources. They also check coordinate round trips, the playable boundary, road intersections, spawn clearance and agreement between geographic and game coordinates. No ordinary building footprint intersects a configured road width. The nearest ordinary footprint is 3.75 m from spawn. Machine-readable results are stored in [report.json](report.json).
-
-| Comparison with cached inputs | Result and interpretation |
-| --- | --- |
-| OSM geometry | All 124 source highway ways with at least 0.5 m inside the play area were represented. All 149 shared positions match common OSM node IDs. Maximum observed displacement of clipped lines due to rounding was 0.0166 m. Only 12 ways specify a surface and none specify a numeric width. Streets missing from the source would also be missing here. |
-| Local scale | Across 921 consecutive road vertex pairs at least one metre apart, the largest relative difference between game length and a WGS84 chord at zero altitude was 0.06667%. This calculation includes geographic coordinate rounding. |
-| Footprints | After clearance adjustments, accepted outlines retained 99.33% of their OSM source area and 99.24% of their Microsoft source area. These figures exclude rejected or duplicate candidates. They cannot measure the percentage of real buildings detected. |
-| Terrain | Across all 25,921 core nodes the smoothed surface differs from the raw interpolated DEM by 0.635 m on average in absolute terms, with a maximum of 7.043 m. These figures measure processing changes. Surveyed ground-level accuracy remains unknown. |
-| Seasonal sampling | The two vegetation grids each contain 160,801 valid samples. The developer check reproduced the derived indices and brightness from the six locally cached sampled bands. |
+The developer tests compare road geometry, building outlines, land use, site anchors and elevations with the local sources. They also check coordinate round trips, the playable boundary, road intersections, spawn clearance and agreement between geographic and game coordinates. No building intersects the configured road widths. The nearest ordinary footprint is 3.75 m from spawn. Machine-readable results are stored in report.json.
 
 Better fidelity requires updated licensed building polygons, surveyed street widths and surface types, finer bare-earth elevation samples, confirmed public entrances and surveyed roof heights. Public exterior photos from several angles with reuse permission and one known dimension per landmark would support model replacement. Avoid residents, addresses, vehicle plates, private interiors and restricted sites.
+
+## Village shops and entrances
+
+See the nine shop stops in `stops.md` in the map credits and the in-game Shops tab. The records in `shopfronts.json` include five approximate location codes, two positions supplied by the project owner, and one provisional location for Piano Cafe. The nursery uses the separate Overture point. The facades, storefront illustrations, traffic sounds and delivery activities are original simulations. The streets follow the separate OSM network.
+
+The explorer fetches temperature, cloud cover, precipitation, WMO code and wind for the fixed village coordinates from [Open-Meteo](https://open-meteo.com/en/docs). Conditions are model estimates. The local clock uses Asia/Jerusalem. Solar motion follows the [NOAA solar equations](https://gml.noaa.gov/grad/solcalc/calcdetails.html) and prayer times use the [Muslim World League convention](https://praytimes.org/docs/calculation). These calculations do not include mosque-specific offsets. The audio credit is in `credits/adhan.md`.

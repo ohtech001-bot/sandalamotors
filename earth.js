@@ -4,6 +4,7 @@ import {sampleGrid} from './data.js'
 import {groundMaterials} from './earthFields.js'
 import {roadMask,streetDetail,indexStreets,streetMaterials} from './earthRoads.js'
 import {valleySky} from './earthSky.js'
+import {wetMirror} from './wetMirror.js'
 
 const {max,min,ceil,hypot,abs}=Math
 
@@ -61,40 +62,7 @@ function hills(group,empty,material){
    dispose(){geom.dispose();cover.material.dispose()}}
 }
 
-// Wheel contact for the same short, draped strips sent to the renderer.
-// A contact patch rounds the lip, including the lowered pedestrian ramps.
-export function sidewalkContacts(){
- const bins=new Map(),key=(x,z)=>Math.floor(x/4)+4096*Math.floor(z/4)
- return {
-   add(edge,outer){
-     const mid=(i,j)=>(edge[i][j]+outer[i][j])*.5
-     const x=mid(0,0),z=mid(0,2),dx=mid(1,0)-x,dz=mid(1,2)-z
-     const d=dx*dx+dz*dz
-     if(d<.0001)return
-     const offset=i=>edge[i][1]-height(edge[i][0],edge[i][2])
-     const a=offset(0),b=offset(1)
-     const id=key(x+dx*.5,z+dz*.5)
-     if(!bins.has(id))bins.set(id,[])
-     bins.get(id).push({x,z,dx,dz,d,a,b})
-   },
-   lift(x,z){
-     const id=key(x,z)
-     let best=0
-     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-       const bin=bins.get(id+i+j*4096)
-       if(!bin)continue
-       for(const s of bin){
-         const a=x-s.x,b=z-s.z,u=min(1,max(0,(a*s.dx+b*s.dz)/s.d))
-         const r=(a-u*s.dx)**2+(b-u*s.dz)**2
-         if(r<1)best=max(best,(s.a+u*(s.b-s.a))*min(1,(1-r)*1.73))
-       }
-     }
-     return best
-   }
- }
-}
-
-function terrainStream(group,shops,local){
+function terrainStream(group,mirror,clearFront){
  const {grid,bounds}=geo
  const [x0,z0,x1,z1]=bounds
  const size=grid.step*max(1,Math.round(geo.chunkSize/grid.step))
@@ -102,8 +70,8 @@ function terrainStream(group,shops,local){
  const levels=[resolution,resolution*4,resolution*8]
  const masks=[[80,256,576],[96,320,768],[112,400,960],[144,480,1152]]
  const active=new Map(),pool=[[],[],[]]
- const makeTile=indexStreets(shops,local)
- const land=groundMaterials(shops),detail=streetMaterials()
+ const makeTile=indexStreets()
+ const land=groundMaterials(mirror),detail=streetMaterials()
  const empty=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1)
  empty.needsUpdate=true
  const border=hills(group,empty,land.surface)
@@ -129,8 +97,7 @@ function terrainStream(group,shops,local){
    const patch=terrainPatch(x,z,size,levels[level],pool[level].pop())
    const mesh=new T.Mesh(patch,material)
    mesh.receiveShadow=true
-   tile.walk=level===2?sidewalkContacts():null
-   const objects=level>0?streetDetail(tile,detail):[]
+   const objects=level>0?streetDetail(tile,detail,clearFront,level===2):[]
    if(old)release(old)
    mesh.name='Sandala tile '+key
    group.add(mesh)
@@ -138,6 +105,7 @@ function terrainStream(group,shops,local){
    active.set(key,{key,tile,level,mesh,objects})
  }
  function refresh(player,settings){
+   detail.wet(settings.weather==='rain')
    const {x,z,a=0,v=0}=player
    const preset=settings.graphics??1
    const distance=hypot(x-lastX,z-lastZ)
@@ -187,17 +155,8 @@ function terrainStream(group,shops,local){
      stats.triangleCount+=t.mesh.geometry.index.count/3
    }
  }
- function lift(x,z){
-   const i=Math.floor((x-x0)/size),j=Math.floor((z-z0)/size)
-   let h=active.get(i+':'+j)?.tile.walk?.lift(x,z)||0
-   // A segment can belong to either tile at a seam.
-   if(abs(x-x0-(i+.5)*size)>size*.5-4||abs(z-z0-(j+.5)*size)>size*.5-4){
-     for(const t of active.values())if(t.level===2)h=max(h,t.tile.walk.lift(x,z))
-   }
-   return h
- }
- return {stats,lift,update(player,options,lamps){
-    refresh(player,options);detail.update(lamps,options.weather);land.update(options,lamps)
+ return {stats,update(player,options,lamps){
+    refresh(player,options);detail.update(lamps);land.update(options)
  },dispose(){
     for(const t of active.values())release(t)
     for(const level of pool)for(const geometry of level)geometry.dispose()
@@ -205,19 +164,28 @@ function terrainStream(group,shops,local){
  }}
 }
 
-export function createEarth(scene,options={},shops=[],local=[]){
+export function createEarth(scene,options={},clearFront=/** @type {(x:number,z:number)=>boolean} */(()=>true)){
  const terrain=new T.Group(),sky=new T.Group()
  scene.add(terrain,sky)
  const lighting=valleySky(scene,sky,options)
- const surface=terrainStream(terrain,shops,local)
- return {stats:surface.stats,lift:surface.lift,
+ const mirror=wetMirror(),surface=terrainStream(terrain,mirror,clearFront)
+ const point=new T.Vector3(),normal=new T.Vector3()
+ return {stats:surface.stats,lighting,
    update(camera,player,dt,settings=options){
      const lamps=lighting.update(player,dt,settings)
      surface.update(player,settings,lamps)
    },
+   reflect(renderer,camera,{x,z},dt,settings,viewing){
+     const tier=settings.weather==='rain'&&!viewing?settings.graphics:0
+     if(tier){
+       point.set(x,height(x,z),z)
+       normal.set(height(x-2,z)-height(x+2,z),4,height(x,z-2)-height(x,z+2)).normalize()
+     }
+     mirror.capture(renderer,scene,camera,point,normal,[terrain],tier,dt)
+   },
    dispose(){
      scene.remove(terrain,sky)
-     surface.dispose();lighting.dispose()
+     surface.dispose();lighting.dispose();mirror.dispose()
      terrain.clear();sky.clear()
    }
  }

@@ -1,7 +1,7 @@
 import { bikes, gear } from './data.js'
 import { maxLevel, upgradeRates } from './equipment.js'
 
-export const saveVersion = 4
+export const saveVersion = 5
 const primary = 'sandala'
 const mirror = 'sandala.backup'
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -12,7 +12,7 @@ const ranges = {
   graphics:[0,3], fov:[50,85], camera:[0,3], sensitivity:[.5,1.5],
   shake:[0,1], volume:[0,1], lastVolume:[0,1], engineVolume:[0,1], effectsVolume:[0,1]
 }
-const flags = ['adaptive','simulation','autoGas','tilt','haptics','reduceMotion','assist']
+const flags = ['adaptive','simulation','autoGas','tilt','haptics','reduceMotion','assist','motionBlur']
 /** @type {Record<string, (string | number)[]>} */
 const choices = {
   lang:['ar','en'], season:['spring','late'], quality:[.6,.65,.8,1,1.25,1.5,1.65]
@@ -34,8 +34,8 @@ function collection(source, base, length) {
 }
 
 // Original releases wrote the unversioned record directly, with engine levels
-// keyed by the permanent bike index. V4 keeps those IDs and adds parallel maps
-// for other parts. Never shallow-merge an arbitrary stored object into game state.
+// keyed by the permanent bike index. V5 also stores damage by that index.
+// Never shallow-merge an arbitrary stored object into game state.
 function migrate(source, defaults) {
   const save = {...defaults,version:saveVersion}
   for (const [key,[min,max]] of Object.entries(ranges)) {
@@ -52,6 +52,13 @@ function migrate(source, defaults) {
   save.owned = collection(source.owned, defaults.owned || [0], bikes.length)
   save.items = collection(source.items, defaults.items || [0,4], gear.length)
   save.id = save.owned.includes(source.id) ? source.id : save.owned[0]
+  save.damage = {}
+  if (record(source.damage)) {
+    for (const id of save.owned) {
+      const value = source.damage[id]
+      if (value && integer(value,100)) save.damage[id] = value
+    }
+  }
   save.helmet = save.items.includes(source.helmet) && source.helmet<4 ? source.helmet : 0
   save.suit = save.items.includes(source.suit) && source.suit>=4 ? source.suit : 4
   for (const key of ['colors','wheels',...Object.keys(upgradeRates)]) {
@@ -62,12 +69,20 @@ function migrate(source, defaults) {
   }
   // Career knows its current set of tracks, trophy IDs and achievement keys.
   save.career = record(source.career) ? source.career : structuredClone(defaults.career || {})
+  save.courier={count:0,coins:0,tips:0}
+  for(const key of Object.keys(save.courier)){
+    const value=source.courier?.[key]
+    if(integer(value,Number.MAX_SAFE_INTEGER))save.courier[key]=value
+  }
   const district=source.district
   if(record(district)){
     const valid=(value,items)=>items.includes(value)?value:items[0]
-    save.district={season:valid(district.season,['spring','winter','autumn','summer']),
-      weather:valid(district.weather,['clear','cloudy','fog','rain']),
-      clock:valid(district.clock,['9','live','6','13','17.7','22']),
+    // Switch legacy morning presets to village time once, preserving progress.
+    const live=district.liveSettings===true?district:{}
+    save.district={liveSettings:true,adhan:live.adhan!==false,
+      season:valid(live.season,['now','spring','winter','autumn','summer']),
+      weather:valid(live.weather,['now','clear','cloudy','fog','rain']),
+      clock:valid(live.clock,['now','9','live','6','13','17.7','22']),
       completed:district.completed===true,
       visits:Array.isArray(district.visits)?[...new Set(district.visits.filter(s=>typeof s==='string'&&/^[\w:-]{1,38}$/.test(s)))].slice(0,128):[]}
   }

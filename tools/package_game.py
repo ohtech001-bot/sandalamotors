@@ -27,9 +27,10 @@ source = [
         'tsconfig.json', '.gitignore', 'music-5s-bb1afbd80acd.wav'
     ]
 ]
-world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.json','tools/geodata/*.txt',
+world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/geodata/*.json','tools/geodata/*.txt',
          'tools/geodata/*.md','tools/geodata/*.geojson','assets/geodata/*.json',
-         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb',
+         'assets/geodata/*.md','assets/geodata/*.txt','assets/landmarks/*.glb','assets/adhan/*',
+         'assets/masonry/*.jpg','assets/masonry/*.glb','assets/masonry/*.json','assets/masonry/*.md','Sandala-Houses.blend',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
 for pattern in ['*.js', '*.css', 'pro/*.js', 'pro/*.css', 'pro/*.md', 'assets/home/*', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
@@ -58,6 +59,15 @@ package('Sandala-Rooms.zip', root, [
 ])
 package('Sandala-Map.zip', root, [
     *world,
+    root / 'wayfinding.js', root / 'villageRoads.js', root / 'sandalaStreets.js', root / 'shopSites.js',
+    root / 'streetPlates.js', root / 'homePlots.js', root / 'entryScenery.js',
+    root / 'liwanYard.js', root / 'trafficCalming.js', root / 'streetMargins.js', root / 'roadsideModels.js',
+    root / 'parkedCar.js', root / 'residential.js', root / 'courtyards.js', root / 'habitatIndex.js',
+    root / 'shopStreetDetails.js', root / 'earthRoads.js', root / 'earthFields.js', root / 'streetFinish.js',
+    root / 'streetCorners.js', root / 'streetStops.js',
+    root / 'tools/build_houses.py',root / 'tools/check_houses.py',root / 'tools/plan_houses.mjs',root / 'tools/bake_glazing.mjs',
+    *root.glob('tools/blender_*.py'),root / 'buildingKit.js',root / 'roomRays.js',
+    root / 'assets/streets/README.md',
     root / 'SANDALA-WORLD.md',
     root / 'Sandala.blend', root / 'Sandala-World.blend', root / 'tools/prepare_map.py',
     root / 'tools/triangles.json', root / 'tools/build_village.py',

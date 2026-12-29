@@ -20,7 +20,7 @@ export function onMap(geo,x,z,margin=0){
 }
 const key=(x,z)=>Math.floor(x/40)+4096*Math.floor(z/40)
 export function createNetwork(geo){
- const nodes=[],ids=new Map(),squares=new Map(),segments=[],circleNodes=new Set()
+ const nodes=[],ids=new Map(),squares=new Map(),segments=[]
  function vertex(x,z){
    const id=x+','+z
    if(!ids.has(id)){
@@ -30,18 +30,15 @@ export function createNetwork(geo){
    return ids.get(id)
  }
  for(const road of geo.roads){
-   if(road.surface==='path'||road.drive===false)continue
+   if(road.surface==='path'||road.kind==='footway'||road.drive===false)continue
    let start
    for(const [x,z] of road.points){
      const end=vertex(x,z)
-     if(road.roundabout)circleNodes.add(end)
      if(start!=null&&start!==end){
        const a=nodes[start],b=nodes[end]
        const length=gap(a,b),r=road.width/2
        const s={a,b,start,end,length,r,road,dx:x-a.x,dz:z-a.z}
        segments.push(s)
-       // Preserve the undirected neighbourhood for connected components
-       // and intersection counts, but flag prohibited turns for navigation.
        a.links.push([end,length,true])
        b.links.push([start,length,!road.oneway])
        for(let i=Math.floor((Math.min(x,a.x)-r-1)/40);i<=Math.floor((Math.max(x,a.x)+r+1)/40);i++){
@@ -80,21 +77,49 @@ export function createNetwork(geo){
    if(result){result.distance=Math.sqrt(dist);result.a=yaw(result.edge.dx,result.edge.dz)}
    return result
  }
- function contact(x,z){
+ function contact(x,z,heading){
    const group=squares.get(key(x,z))
    if(!group)return null
-   const closest=project(x,z,group)
-   if(closest.distance<=closest.edge.r+.25)return closest
-   // Offset junctions where a narrow side street meets a wider road.
+   const riding=Number.isFinite(heading)
+   const fx=riding?-Math.sin(heading):0,fz=riding?-Math.cos(heading):0
+   let priority=Infinity,best=Infinity,edge,u
    for(const s of group){
-     if(s.r<=closest.edge.r)continue
-     const p=project(x,z,[s])
-     if(p.distance<=s.r+.25)return p
+     const a=x-s.a.x,b=z-s.a.z
+     const t=Math.min(1,Math.max(0,(a*s.dx+b*s.dz)/(s.length*s.length)))
+     const dx=a-t*s.dx,dz=b-t*s.dz,d2=dx*dx+dz*dz
+     if(d2>(s.r+.25)**2)continue
+     // Match the painted road mask and suspension map. A trail joining a
+     // paved road only changes grip once the tyre leaves the paved surface.
+     // The shoulder tolerance never outranks an actual carriageway.
+     const paved=s.road.surface==='asphalt'
+     const rank=(d2<=s.r*s.r?0:2)+(paved?0:1)
+     if(rank>priority)continue
+     let score=d2
+     if(riding){
+       // A rider following the right-hand lane can be closer to a splitter's
+       // one-way centreline than their own street. Compare the headings and
+       // the actual lane positions, without joining nearby unrelated nodes.
+       const vx=s.dx/s.length,vz=s.dz/s.length
+       const along=vx*fx+vz*fz,across=vx*fz-vz*fx
+       const offset=paved&&!s.road.oneway?Math.sign(along)*Math.min(1.55,s.r*.46):0
+       const lane=(dx+vz*offset)**2+(dz-vx*offset)**2
+       // Prefer a legal approach if a splitter and its opposite carriageway
+       // both cover this point. An isolated wrong-way street still matches.
+       const opposed=s.road.oneway&&along<0?1:0
+       score=.2*d2+.8*lane+2*across*across+opposed
+     }
+     if(rank===priority&&score>=best)continue
+     priority=rank;best=score;edge=s;u=t
    }
-   return null
+   if(!edge)return null
+   const px=edge.a.x+u*edge.dx,pz=edge.a.z+u*edge.dz
+   return {x:px,z:pz,edge,u,distance:Math.hypot(px-x,pz-z),a:yaw(edge.dx,edge.dz)}
  }
- function route(x,z,end){
-   const from=project(x,z),to=end.edge?end:project(end.x,end.z)
+ function route(x,z,end,heading){
+   // Survey points and stored destinations keep their exact projection.
+   // Only a live rider supplies a heading to disambiguate junctions.
+   const from=(Number.isFinite(heading)&&contact(x,z,heading))||project(x,z)
+   const to=end.edge?end:project(end.x,end.z)
    if(!from||!to||from.edge.a.island!==to.edge.a.island)return null
    const line=[[x,z],[from.x,from.z]]
    let distance=0
@@ -126,33 +151,9 @@ export function createNetwork(geo){
    }
    line.push([to.x,to.z])
    for(let i=1;i<line.length;i++)distance+=Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
-   const offroad=from.distance>from.edge.r+3
-   const turn=offroad?null:nextTurn(line,ids,nodes,circleNodes)
-   return {points:line,meters:distance,offroad,turn}
+   return {points:line,meters:distance,offroad:from.distance>from.edge.r+3}
  }
  return {nodes,segments,largest,component,project,contact,route}
-}
-// Ignore the rider's lateral offset and ordinary bends. Only shared graph
-// nodes can be turns. On the local east/south plane a right turn is positive.
-function nextTurn(points,ids,nodes,circleNodes){
- let meters=0
- for(let i=2;i<points.length-1;i++){
-   const [x,z]=points[i],[ax,az]=points[i-1],[bx,bz]=points[i+1]
-   const u=x-ax,v=z-az,dx=bx-x,dz=bz-z
-   const d=Math.hypot(u,v)
-   meters+=d
-   if(d<.05||Math.hypot(dx,dz)<.05)continue
-   const node=ids.get(x+','+z)
-   if(circleNodes.has(node)){
-     if(!circleNodes.has(ids.get(ax+','+az))&&i!==2)return {type:'circle',meters}
-     if(!circleNodes.has(ids.get(bx+','+bz))&&i+1!==points.length-1)return {type:'exit',meters}
-     continue
-   }
-   if(node==null||nodes[node].links.length<3)continue
-   const angle=Math.atan2(u*dz-v*dx,u*dx+v*dz)
-   if(Math.abs(angle)>.49)return {type:angle>0?'right':'left',meters}
- }
- return null
 }
 export function onLine(points,distance){
  for(let i=1;i<points.length;i++){

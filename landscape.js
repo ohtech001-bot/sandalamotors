@@ -1,22 +1,20 @@
 import './landscape.css'
 
-// Installation declares the preferred screen orientation. In a normal tab
-// use the actual viewport to enforce it, even when native locking is denied.
+// Some mobile browsers decline the lock outside a gesture or fullscreen.
+// Guard actual input and time in both cases, including a held throttle.
 export function landscapeMode(onChange){
- const screenLock=screen.orientation
+ const orientation=/** @type {ScreenOrientation & {lock?:(direction:'landscape')=>Promise<void>}} */(screen.orientation)
  const coarse=matchMedia('(pointer: coarse)')
  const handheld=()=>coarse.matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
- const prompt=document.getElementById('rotatePhone')
+ const panel=/** @type {HTMLDialogElement} */(document.getElementById('rotatePhone'))
  const button=document.getElementById('turnFull')
  const heading=document.getElementById('turnTitle')
  const detail=document.getElementById('turnDetail')
  let blocked=false
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
  async function lock(){
-   if(!handheld()||document.hidden||!screenLock?.lock)return
-   try{await screenLock.lock('landscape')}catch{
-     // Some browsers need fullscreen and others only support manual rotation.
-   }
+   if(!handheld()||document.hidden||!orientation?.lock)return
+   try{await orientation.lock('landscape')}catch{/* Rotate manually when unavailable. */}
  }
  async function fullscreen(){
    if(document.fullscreenElement)return document.exitFullscreen()
@@ -24,20 +22,19 @@ export function landscapeMode(onChange){
    await lock()
  }
  function update(){
-   const needsTurn=handheld()&&innerWidth<=innerHeight
-   if(needsTurn===blocked)return
-   blocked=needsTurn
-   onChange(blocked)
-   if(blocked){
-     heading.textContent=t('أدر هاتفك أفقيًا','Turn your phone sideways')
-     detail.textContent=t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.')
-     button.textContent=t('فتح بملء الشاشة','Open fullscreen')
-     button.hidden=!document.fullscreenEnabled||!!document.fullscreenElement||!screenLock?.lock
-     prompt.showModal()
-     lock()
-   }else prompt.close()
+   const turn=handheld()&&innerWidth<=innerHeight
+   if(turn===blocked)return
+   blocked=turn
+   onChange(turn)
+   if(!turn){panel.close();return}
+   heading.textContent=t('أدر هاتفك أفقيًا','Turn your phone sideways')
+   detail.textContent=t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.')
+   button.textContent=t('فتح بملء الشاشة','Open fullscreen')
+   button.hidden=!document.fullscreenEnabled||!!document.fullscreenElement||!orientation?.lock
+   panel.showModal()
+   lock()
  }
- prompt.oncancel=e=>e.preventDefault()
+ panel.oncancel=e=>e.preventDefault()
  button.onclick=async()=>{
    try{await fullscreen()}catch{
      detail.textContent=t('تعذّر ملء الشاشة. فعّل التدوير التلقائي وأدر الهاتف.','Fullscreen unavailable. Enable auto-rotate and turn your phone.')
@@ -45,11 +42,9 @@ export function landscapeMode(onChange){
    update()
    if(blocked){button.hidden=true;heading.focus()}
  }
- // Pointer capture can survive rotation while a throttle or a map is held.
- // Cancel game input before the next frame and leave the underlying dialog intact.
  for(const type of ['click','pointerdown','pointermove','keydown','wheel']){
    window.addEventListener(type,e=>{
-     if(!blocked||prompt.contains(e.target))return
+     if(!blocked||e.target instanceof Node&&panel.contains(e.target))return
      if(e.cancelable)e.preventDefault()
      e.stopImmediatePropagation()
    },{capture:true,passive:false})
@@ -58,7 +53,7 @@ export function landscapeMode(onChange){
  window.addEventListener('pageshow',()=>{update();if(!blocked)lock()})
  document.addEventListener('fullscreenchange',()=>{update();if(document.fullscreenElement)lock()})
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();lock()}})
- screenLock?.addEventListener?.('change',update)
+ orientation?.addEventListener?.('change',update)
  coarse.addEventListener?.('change',update)
  update()
  if(!blocked)lock()

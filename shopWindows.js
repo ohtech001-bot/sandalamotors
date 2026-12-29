@@ -1,306 +1,482 @@
 import * as T from 'three'
-import {trades} from './market.js'
+import {marketAtlas,palette,panelRects} from './shopArt.js'
+import {shopPlans,shopObstacle} from './shopSites.js'
 import {generator} from './habitatIndex.js'
-import {drawTrade} from './windowArt.js'
+import {pizzaHouse,renderGrey} from './pizzaHouse.js'
+import {shopGlass} from './shopGlass.js'
+import {projectingBlade,shopRamp,shopStreetDetails} from './shopStreetDetails.js'
+export {shopPlans}
 
-const W=1536,H=1408
-const signHeight=112,shopHeight=240
-// The isolated tile on the left of each sign doubles as an illuminated
-// hanging blade. All artwork is authored here for offline play.
-const motifs=[
- 'M16 56C14 40 26 29 38 29S62 40 60 56Z M27 42L31 36 M37 41L41 35 M47 42L51 36',
- 'M39 35C30 26 16 33 19 45Q24 69 39 58Q54 69 59 45C62 33 48 26 39 35L39 23Q26 24 39 32Q54 29 54 18Q41 18 39 29',
- 'M18 35L51 35Q51 55 41 56H27Q18 54 18 35 M51 39C67 35 66 51 48 50 M14 61H57 M30 28Q24 23 30 18 M40 28Q34 23 40 18',
- 'M15 35H62L57 56H20Z M25 33L34 21 M52 33L43 21 M30 42V49 M39 42V49 M48 42V49',
- 'M20 19L46 47A9 9 0 1 0 52 44L23 19Z M57 19L31 47A9 9 0 1 1 25 44L54 19Z',
- 'M20 54L38 36Q36 16 54 19L45 28L53 36L62 27Q64 45 45 43L26 62Z M24 24L30 30 M47 47L59 59',
- 'M39 23C22 5 19 34 29 34C6 33 22 59 33 45C20 62 56 65 44 45C55 59 72 33 49 34C59 34 55 5 39 23Z M32 34A7 7 0 1 0 46 34A7 7 0 1 0 32 34',
- 'M25 19H52V61H25Z M25 52H52 M35 25H42 M38 56H39'
-]
-export function shopMaterial(night){
- const canvas=document.createElement('canvas')
- canvas.width=W;canvas.height=H
- const c=canvas.getContext('2d')
- for(const [i,trade] of trades.entries())drawTrade(c,i,trade,motifs[i])
- const map=new T.CanvasTexture(canvas)
- map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
- const mat=new T.MeshStandardMaterial({map,roughness:.35})
- mat.onBeforeCompile=s=>{
-   s.uniforms.shopLights=night
-   s.fragmentShader='uniform float shopLights;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
-    '#include <emissivemap_fragment>\n'+
-    'float signBoard=step(.68182,vMapUv.y);\n'+
-    'totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.46,.37,.29),vec3(.24),signBoard)*(1.+shopLights*4.);')
+// Positions and shop interiors are illustrative. Only publish a display for
+// a named site, never use arbitrary residential walls to fill a quota.
+export function createShops(scene,geo,height,habitat,net){
+ const places=shopPlans(geo,habitat,net),group=new T.Group(),map=marketAtlas(places)
+ habitat.setShops?.(places)
+ const metal=new T.MeshStandardMaterial({metalness:.17,roughness:.62})
+ // Shade the porch in shop-local coordinates. The same instanced draw
+ // includes the canopy lights, the paving, chairs and display stands.
+ const power={value:0},wet={value:0}
+ metal.onBeforeCompile=shader=>{
+   shader.uniforms.porchPower=power
+   shader.uniforms.porchWet=wet
+   shader.vertexShader=`
+     attribute vec4 fixture;
+     attribute vec4 rampEnds;
+     varying vec3 inPorch;
+     varying vec4 lightsAt;
+   `+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     if(rampEnds.z>0.){
+       // All apron strips meet their neighbour at both corners even on
+       // a steep crossfall. The back edge remains flush with the sill.
+       vec2 graded=mix(rampEnds.xz,rampEnds.yw,position.x+.5);
+       transformed.y+=(position.z+.5)*graded.x/instanceMatrix[1][1];
+       transformed.z+=(position.z+.5)*(graded.y/instanceMatrix[2][2]-1.);
+     }
+     inPorch=(instanceMatrix*vec4(transformed,1.)).xyz;
+     lightsAt=fixture;
+   `)
+   shader.fragmentShader=`
+     varying vec3 inPorch;
+     varying vec4 lightsAt;
+     uniform float porchPower;
+     uniform float porchWet;
+     float speckle(vec2 uv){
+       vec3 p=fract(vec3(uv.xyx)*.1031);
+       p+=dot(p,p.yzx+33.33);
+       return fract((p.x+p.y)*p.z);
+     }
+     float underLamp(vec3 offset){
+       float d2=dot(offset,offset);
+       return smoothstep(.3,1.,-offset.y*inversesqrt(.002+d2))/(1.+.32*d2);
+     }
+   `+shader.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float wetStone=0.;
+     if(lightsAt.w<-1.5){
+       vec2 uv=vec2(inPorch.x+inPorch.z,inPorch.y);
+       vec2 t=uv*1.46;
+       vec2 f=fract(t);
+       f=f*f*(3.-2.*f);
+       vec2 i=floor(t);
+       float cloud=mix(mix(speckle(i),speckle(i+vec2(1,0)),f.x),
+         mix(speckle(i+vec2(0,1)),speckle(i+1.),f.x),f.y);
+       float grain=speckle(floor(uv*83.))-.5;
+       float drip=speckle(floor(uv*vec2(13.,.27)))-.5;
+       float streak=1.-smoothstep(0.,1.65,abs(uv.y-3.4));
+       float rim=smoothstep(.03,.52,inPorch.y);
+       diffuseColor.rgb*=(.74+.33*cloud+grain*.18+.1*streak*drip)*(.67+.33*rim);
+       diffuseColor.rgb*=1.-.22*porchWet;
+     }else if(lightsAt.w<-.5){
+       vec2 coords=inPorch.xz/vec2(.62,.34);
+       float aa=max(length(fwidth(coords)),.002);
+       coords.x+=.5*mod(floor(coords.y),2.);
+       vec2 frac=abs(fract(coords)-.5);
+       float edge=1.-smoothstep(.0,.009+aa*.48,.5-max(frac.x,frac.y));
+       float stone=.77+.22*speckle(floor(coords));
+       stone+=(speckle(floor(inPorch.xz*112.))-.5)*.13*(1.-smoothstep(.018,.085,aa));
+       float ao=.27+.73*smoothstep(.12,2.7,inPorch.z);
+       float exposure=smoothstep(.72,1.28,inPorch.z/lightsAt.z*.56);
+       wetStone=porchWet*exposure*(.62+.38*speckle(floor(coords)+3.7));
+       stone*=1.-.39*wetStone;
+       ao*=.67+.33*smoothstep(.19,.83,max(abs(inPorch.z-.89),abs(abs(inPorch.x)-lightsAt.x*1.58)));
+       vec2 ground=vec2(abs(inPorch.x)-lightsAt.x*1.6,inPorch.z-.8);
+       ao*=1.-.59*exp(-dot(ground,ground*vec2(1.,9.)));
+       ao*=.64+.36*smoothstep(.0,.29,abs(inPorch.z-1.49));
+       // Coarse, rubbed aggregate at each entry and a border of darker
+       // half tiles where the paved approach meets the packed earth.
+       float edgeRow=abs(inPorch.x)-lightsAt.x*2.807;
+       stone*=1.-.36*smoothstep(-aa*.28,.012+aa*.28,edgeRow);
+       diffuseColor.rgb*=stone*ao*(1.-edge*.56*(1.-smoothstep(.012,.15,aa)));
+     }else{
+       diffuseColor.rgb*=.68+.32*smoothstep(.0,.165,inPorch.y);
+       diffuseColor.rgb*=.77+.23*smoothstep(.13,1.37,inPorch.z);
+     }
+   `).replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(roughnessFactor,.111,wetStone);
+   `).replace('#include <emissivemap_fragment>',`
+     #include <emissivemap_fragment>
+     if(lightsAt.y>0.){
+       float light=underLamp(inPorch-lightsAt.xyz)+underLamp(inPorch-lightsAt.xyz*vec3(-1.,1.,1.));
+       totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.712,.44)*porchPower*(max(0.,lightsAt.w)*3.1+.87*light);
+     }
+   `)
  }
- mat.customProgramCacheKey=()=>'shop-lights'
- return mat
-}
-
-// A light skyline reflection moves with the viewer. This is deliberately
-// approximate and keeps the inset displays visible at street level without
-// extra cameras, render targets or a photo panorama.
-function glazing(material){
- if(material.userData.shopPane)return
- material.userData.shopPane=true
- material.onBeforeCompile=s=>{
-   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-    vec3 sight=normalize(vViewPosition);
-    vec3 ray=inverseTransformDirection(reflect(-sight,normal),viewMatrix);
-    float grazing=pow(1.-max(0.,dot(normal,sight)),3.);
-    float block=floor((ray.x-ray.z)*4.);
-    float roof=.07+.19*fract(sin(block*71.5)*739.62);
-    float sky=smoothstep(roof-.016,roof+.016,ray.y);
-    float streak=abs(fract(ray.x*2.3+ray.z*1.7+ray.y*.62)-.5);
-    float film=.075+.22*sky+.12*(1.-smoothstep(.01,.026,streak));
-    diffuseColor.a=clamp(film+.61*grazing,0.,.68);
-    outgoingLight*=mix(vec3(.48,.51,.55),vec3(.76,.88,1.),sky);
-    #include <opaque_fragment>`)
- }
- material.customProgramCacheKey=()=>'shop-reflection-1'
-}
-
-// Each cell adds one mesh for all signs and displays, plus a single
-// reflective glass layer up close. Frames and awnings share the trim batch.
-export function shopWindows(group,ctx,near){
- const xyz=[],uv=[],indices=[],glass=[],panes=[]
- function front(s,plinth,storey){
-   const {x,z,nx,nz,width:w,style,room,trade}=s
-   const angle=Math.atan2(nx,nz)
-   const [, , ,paint,accent]=trades[style]
-   const metal=0x272c2f,trim=0xe2ddd0
-   const px=(u,d)=>x+nz*u+nx*d,pz=(u,d)=>z-nx*u+nz*d
-   const ground=(u,d)=>ctx.height(px(u,d),pz(u,d))
-   const base=Math.max(ground(-w*.5,0),ground(0,.15),ground(w*.5,0))+.095
-   const step=storey+plinth-base
-   const box=(color,u,y,d,W,h,D,tilt=0)=>ctx.batch.put('box',color,px(u,d),base+y,pz(u,d),W,h,D,angle,tilt)
-   const round=(type,color,u,y,d,W,h,D,tilt=0)=>ctx.batch.put(type,color,px(u,d),base+y,pz(u,d),W,h,D,angle,tilt)
-   function panel(type,u,y,d,width,height,turn=0,label=0){
-     const n=xyz.length/3,du=.5*width*Math.cos(turn),dd=-.5*width*Math.sin(turn)
-     const l=px(u-du,d-dd),r=px(u+du,d+dd),a=pz(u-du,d-dd),b=pz(u+du,d+dd)
-     xyz.push(l,base+y,a,r,base+y,b,r,base+y+height,b,l,base+y+height,a)
-     const X=style%2*768,Y=Math.floor(style/2)
-     const tag=10+(label%3)*94+(label>2?460:0)
-     const [left,top,right,bottom]=type==='blade'?[9,9,105,103]:
-       type==='stock'?[tag+1,195,tag+89,233]:
-       type==='open'?[668,2,766,54]:type==='ticket'?[668,57,766,110]:
-       type==='sign'?[3,3,662,109]:[3,3,765,!near&&(trade==='produce'||trade==='flowers')?191:237]
-     const row=type==='room'||type==='stock'?448+Y*shopHeight:Y*signHeight
-     const A=(X+left)/W,B=(X+right)/W,C=1-(row+bottom)/H,D=1-(row+top)/H
-     uv.push(A,C,B,C,B,D,A,D)
-     indices.push(n,n+1,n+2,n,n+2,n+3)
+ metal.customProgramCacheKey=()=>'shop-porch-v4'
+ const sign=new T.MeshStandardMaterial({map,metalness:.08,roughness:.46,emissiveMap:map,emissive:0xffffff})
+ const pane=shopGlass(map,power)
+ const cube=new T.BoxGeometry(),sphere=new T.IcosahedronGeometry(1,0),round=new T.CylinderGeometry(1,1,1,16)
+ const helper=new T.Object3D(),tone=new T.Color(),bundles=[]
+ const slate='#22292a',aluminium='#aaa9a0',ivory='#ebe4ce'
+ places.forEach((site,i)=>{
+   const {x,z,nx,nz,width:w,trade,setback,standalone}=site
+   const [tint,,accent]=palette[trade],grocery=trade==='bakery',wash=trade==='wash'
+   const piano=trade==='piano',pizza=trade==='pizza',cafe=piano||trade==='liwan'
+   const {fascia,panel,window,blade}=panelRects(i)
+   const floor=(u,d)=>height(x+u*nz+d*nx,z-u*nx+d*nz)
+   const landing=wash?.19:1.56
+   const high=Math.max(...[-.5,0,.5].map(k=>Math.max(floor(k*w,0),floor(k*w,landing))))
+   const base=high+(wash?.17:.064)
+   site.sill=base-height(x,z)
+   const part=new T.Group()
+   part.name=site.id;part.position.set(x,base,z);part.rotation.y=Math.atan2(nx,nz)
+   bundles.push(part);group.add(part)
+   const labels=[],glass=[],boxes=[],fruit=[],discs=[],grades=new Map()
+   function box(color,u,y,d,width,h,l,tilt=0,roll=0){
+     helper.position.set(u,y,d);helper.scale.set(width,h,l)
+     helper.rotation.set(tilt,0,roll);helper.updateMatrix()
+     boxes.push([helper.matrix.clone(),color])
    }
-   const fascia=Math.min(step-2.09,w*.133)
-   const ceiling=step-fascia,depth=near?.87:.02
-   panel('room',0,-.08,-depth,w+.03,ceiling+.13)
-   panel('sign',0,ceiling,near?.17:.035,w,fascia-.01)
-   if(!near)return base-plinth
-   if(ctx.windowGlass){
-     glazing(ctx.windowGlass)
-     const n=glass.length/3
-     for(const [u,y] of [[-.5,0],[.5,0],[.5,ceiling],[-.5,ceiling]]){
-       glass.push(px(w*u,.015),base+y,pz(w*u,.015))
-     }
-     panes.push(n,n+1,n+2,n,n+2,n+3)
+   function disc(color,u,y,d,r,h,tilt=0){
+     helper.position.set(u,y,d);helper.scale.set(r,h,r)
+     helper.rotation.set(tilt,0,0);helper.updateMatrix()
+     discs.push([helper.matrix.clone(),color])
    }
-   box(paint,0,ceiling+fascia*.5,.045,w+.05,fascia+.01,.23)
-   box(trim,0,step-.018,.09,w+.1,.06,.25)
-   box(metal,0,ceiling+.019,.118,w+.12,.044,.196)
-   box(metal,0,ceiling-.006,-.38,w+.1,.08,1.09)
-   for(const k of [-1,1])box(metal,k*w*.5,ceiling*.5,-.38,.14,ceiling,1.11)
-   box(0x9e9283,0,.018,-.37,w,.11,1.14)
-   if(room>=.4){
-     const steps=Math.min(5,Math.max(1,Math.ceil((base-ground(0,1))/.17)))
-     for(let i=0;i<steps;i++){
-       const d=.2+Math.min(room,1.26)*(i+.5)/steps
-       const lip=.05-i*.16
-       const bottom=Math.min(lip-.16,ground(-1,d)-base-.13,ground(1,d)-base-.13)
-       const tread=Math.min(room,1.26)/steps+.012
-       box(0xcac1ae,0,(lip+bottom)*.5,d,2.12,lip-bottom,tread)
-       box(0xe0d6bf,0,lip-.016,d+tread*.5,2.13,.04,.043)
+   function bud(color,u,y,d,r,h,roll=0){
+     helper.position.set(u,y,d);helper.scale.set(r,h,r)
+     helper.rotation.set(.18,0,roll);helper.updateMatrix()
+     fruit.push([helper.matrix.clone(),color])
+   }
+   function quad(batch,u,y,d,width,h,region,tilt=0,side=0){
+     batch.push([u,y,d,width,h,...region,tilt,side])
+   }
+   // Keep both the stands and the shop house above the lowest measured corner.
+   const bottom=standalone?Math.min(-.545,...[-.5,0,.5].flatMap(k=>
+     [0,-2.05,-4.1].map(d=>floor(k*w,d)-base-.12))):0
+   if(standalone&&!pizza){
+     box('#ccbea2',0,1.658,-2.05,w+.3,3.574,4.1)
+     box('#786e61',0,(bottom-.1)/2,-2.05,w+.322,-.1-bottom,4.104)
+     for(let j=0;j<22;j++)box('#b6b7af',w*((j+.5)/22-.5),3.52,-1.87,w/22+.005,.095,4.93)
+     box(slate,0,3.43,-1.85,w+.55,.13,5)
+     for(const s of [-1,1])box('#afa28a',s*(w/2+.1),1.58,0,.24,3.47,.32)
+   }
+   // Door sill and display stock sit level. Individual paving strips meet
+   // the sloping verge, including streets with a strong transverse slope.
+   const paving=boxes.length
+   if(!wash){
+     box('#948a79',0,-.524,landing/2,w+.12,1.044,landing)
+     box('#c6bdab',0,-.046,landing/2,w+.13,.092,landing)
+     const ramp=shopRamp(site,net,floor,base,landing)
+     for(const {u,tile,run,ends} of ramp){
+       grades.set(boxes.length,ends)
+       box('#b9b0a1',u,-.44,landing+.5*run,tile,.88,run)
      }
    }
-   const f=.5*w-.14
-   const timber=['bakery','coffee','produce','flowers'].includes(trade)
-   const cabinet=trade==='workshop'?0x992817:trade==='mobile'?0xd6dce0:0x38251f
-   for(const k of [-1,1]){
-     for(const offset of [.55,(f+.55)*.5,f]){
-       box(metal,k*offset,ceiling*.5,.015,.072,ceiling,.087)
-       box(0x989393,k*offset,ceiling*.5,.066,.016,ceiling,.016)
-     }
-     const u=k*(f+.55)*.5
-     box(paint,u,.21,0,f-.55,.31,.14)
-     box(metal,u,.37,.03,f-.53,.05,.15)
-     const span=f-.62
-     box(cabinet,u,.52,-.51,f-.55,.98,.49)
-     box(timber?0xbf9763:0xb7b8b8,u,1.02,-.51,f-.54,.06,.53)
-     if(timber){
-       for(let j=0;j<12;j++)box(j%3?0x75513a:0x82573a,u+span*((j+.5)/12-.5),.68,-.26,span/12-.018,.59,.034)
-       box(accent,u,.957,-.223,span,.022,.02)
-     }else for(let j=0;j<4;j++)box(0x97928b,u,.5+j*.135,-.25,f-.64,.018,.03)
-     if(trade==='bakery'){
-       const count=Math.floor((f-.68)/.26)
-       box(0x7b4f2c,u,1.102,-.275,span,.103,.05)
-       for(let j=0;j<count;j++){
-         const v=k*(.72+.26*j)
-         if(j<3&&k<0){
-           round('goods',0xd1903e,v,1.263,-.49,.121,.34,.108,-.34)
-           for(const y of [1.26,1.35,1.44])box(0xecc169,v,y,-.39-(y-1.26)*.35,.133,.016,.02)
+   const endPaving=boxes.length
+   const depth=wash?.07:Math.min(grocery?2.14:pizza?1.15:1.83,setback)
+   const boardHeight=grocery?.86:.72,y=grocery?3.18:2.87
+   const top=y+.5*boardHeight
+   const bottomAt=u=>wash?floor(u,.135)+.135-base:0
+   if(pizza){
+     pizzaHouse({box,disc,bud,canvas:map.image,fascia,window,bottom,
+       label:(...args)=>quad(labels,...args),glaze:(...args)=>quad(glass,...args)})
+   }else{
+     const skin=wash?.045:.18
+     if(!wash)box(slate,0,1.24,skin*.43,w,2.66,skin*.91)
+     quad(glass,0,1.25,skin,w-.06,2.49,window)
+     for(const side of [-1,1]){
+       const lift=bottomAt(side*w*.5)
+       box(wash?'#457c91':cafe?tint:ivory,side*(w/2-.04),1.25+.5*lift,skin,.138,2.7-lift,wash?.07:.21)
+       if(!wash){
+         const center=side*w*(grocery?.245:cafe?.274:.23)
+         const span=w*(grocery?.48:cafe?.386:.436)
+         for(const y of [.039,2.19])box(slate,center,y,skin+.05,span,.07,.073)
+         for(const at of [-.49,-.25,0,.25,.49]){
+           const u=center+at*span
+           box('#233032',u,1.15,skin+.04,.045,2.24,.063)
+           if(at===0&&!cafe)for(const k of [-1,1])box(aluminium,u+.106*k,1.05,skin+.097,.021,.42,.054)
+         }
+         if(grocery){
+           quad(labels,center,2.36,.27,span,.732,panel)
+           for(let j=0;j<7;j++)box('#4b4b48',center,1.98-j*.039,.25,span,.033,.045)
+         }else if(cafe){
+           const door=side*.039*w
+           box('#29231c',door,2.248,.252,.079*w,.108,.121)
+           box('#25241f',side*.021,1.113,.245,.033,2.221,.087)
+           box('#282623',door,.073,.25,.079*w,.116,.082)
+           box(accent,side*.108,1.109,.316,.036,.587,.044)
+           for(const y of [.886,1.322])box('#6d685a',side*.108,y,.274,.033,.025,.078)
+           box(tint,center,.226,.264,span,.386,.079)
+           for(const y of [.406,2.194])box(accent,center,y,.31,span,.026,.024)
+           const end=side*w*.466
+           for(let j=0;j<4;j++)box(j%2?tint:accent,end+j*side*.059,1.26,.319,.043,2.51,.095)
+           if(piano)for(const k of [-1,1])quad(labels,center+k*.364*span,2.336,.274,span*.27,.227,
+             [panel[0]+128,panel[1],256,128])
          }else{
-           round('goods',j%2?0xb26933:0xd39954,v,1.138,-.44,.137,.096,.18)
-           if(j%2)round('goods',0xe3aa5d,v-k*.119,1.23,-.51,.14,.092,.153)
+           box(accent,center,.36,.244,span,.18,.06)
+           box(aluminium,center,1.8,.245,span,.023,.03)
          }
        }
-     }else if(trade==='coffee'&&k<0){
-       for(let j=-2;j<=2;j++){
-         const v=u+span*j*.17,h=.16+.041*(Math.abs(j)%2)
-         round('drum',j%2?0xd7c7a1:0xa16c3b,v,1.05+h*.5,-.4,.096,h,.096)
-         round('drum',0x38201b,v,1.058+h,-.4,.1,.032,.1)
-         round('drum',0xdcaf5d,v,1.086+h,-.4,.039,.03,.039)
+     }
+     box(tint,0,y,depth-.03,w+.03,boardHeight,.08)
+     quad(labels,0,y,depth+.018,w,boardHeight-.014,fascia)
+     box(slate,0,top,depth-.059,w+.053,.044,.14)
+     if(!wash){
+       const underside=y-boardHeight/2
+       box('#dfddd0',0,underside-.04,depth/2,w+.05,.068,depth+.09)
+       for(const f of [-.489,-.192,.18,.49]){
+         const u=w*f
+         box(aluminium,u,underside-.051,depth*.51,.073,.11,depth)
+         if(!cafe)box(aluminium,u,underside-.39,depth*.347,.062,.061,depth*.65,-.57)
+         if(Math.abs(f)>.4){
+           box(ivory,u,underside/2,.29,.094,underside,.093)
+           box(slate,u,underside-.136,depth*.73,.29,.064,.265)
+         }
        }
-     }else if(trade==='coffee'){
-       box(0x767177,u,1.295,-.53,.56,.48,.41)
-       box(0x20252a,u,1.23,-.31,.43,.267,.05)
-       for(const v of [-.135,.135]){
-         round('drum',0xf4ead7,u+v,1.145,-.26,.072,.109,.072)
-         box(0xd3b26d,u+v,1.42,-.31,.11,.06,.03)
+       for(const side of [-1,1]){
+         const u=w*.49*side
+         box(cafe?tint:'#cfcebd',u,y,depth/2,.058,boardHeight,depth)
+         box('#fff0c8',u*.45,underside-.12,depth*.56,1.12,.034,.17)
        }
-       for(const v of [-.46,.46]){
-         round('drum',0x211d1b,u+v,1.24,-.47,.122,.38,.122)
-         round('drum',0xab885b,u+v,1.49,-.47,.13,.16,.13)
+     }
+     if(standalone){
+       // The side elevations are visible up and down the street. Inset
+       // illuminated name boards above bands of ventilated cedar cladding.
+       const plank=generator(site.id+'slats')
+       for(const s of [-1,1]){
+         const u=s*(w*.5+.163)
+         box(slate,u,1.601,-1.984,.043,3.241,4.09)
+         for(let j=0;j<32;j++){
+           const tone=plank()
+           box(tone>.72?'#855533':tone>.34?'#79543d':'#80563d',u+s*.044,1.682,-4.008+(j+.5)*.127,
+             .064,3.054,.114)
+         }
+         box(slate,u+s*.076,.166,-1.984,.132,.342,4.12)
+         box(tint,u+s*.099,2.113,-2.05,.128,.655,3.84)
+         quad(labels,u+s*.166,2.113,-2.05,3.735,.542,fascia,0,s)
+         for(const d of [-3.36,-.74]){
+           box(slate,u+s*.178,2.635,d,.365,.043,.176)
+           box('#fff0c8',u+s*.308,2.594,d,.092,.037,.168)
+         }
        }
-     }else if(trade==='produce'){
-       // Local crop-inspired assortments, not a census of a vendor's stock.
+     }
+     if(trade==='produce'){
+       const inks=['#d7552d','#e5aa32','#8ea333','#5e894b','#cf3b28','#dcaf57']
+       const rand=generator('sandala-produce')
+       for(const s of [-1,1])for(let row=0;row<3;row++){
+         const y=.43+.254*row,d=1.29-row*.34
+         box(slate,s*3.02,y/2,d,2.37,y,.29)
+         for(let j=0;j<3;j++){
+           const u=s*(2.28+j*.75)
+           box('#735130',u,y,d,.712,.14,.39)
+           box('#b08b55',u,y+.021,d+.19,.725,.065,.06)
+           for(let k=0;k<15;k++){
+             helper.position.set(u-.256+.13*(k%5)+rand()*.022,y+.1+rand()*.05,d-.13+Math.floor(k/5)*.116)
+             helper.scale.setScalar(.08);helper.rotation.set(rand(),rand(),rand());helper.updateMatrix()
+             fruit.push([helper.matrix.clone(),inks[(j+row+(s>0?2:0))%inks.length]])
+           }
+         }
+       }
+     }else if(grocery||trade==='market'){
+       // Pallets of wrapped bottles, a chest freezer and stacked open crates.
+       if(!grocery){
+         const u=-w*.346
+         box('#263836',u,1.02,.791,1.232,2.038,.766)
+         box('#b5c3bc',u,1.937,.791,1.28,.102,.81)
+         box('#182623',u,1.092,1.178,1.152,1.61,.023)
+         for(let i=0;i<3;i++){
+           const y=.568+.522*i
+           quad(labels,u,y,1.193,1.087,.501,[panel[0]+i*128,panel[1],128,128])
+           box(aluminium,u,y-.252,1.22,1.147,.024,.068)
+         }
+         for(const side of [-1,1]){
+           box('#486965',u+side*.554,1.105,1.219,.044,1.595,.083)
+           box('#fff0c8',u+side*.527,1.105,1.245,.017,1.552,.021)
+           box(aluminium,u+side*.046,1.025,1.256,.022,.466,.049)
+         }
+         box('#1f312f',u,1.108,1.235,.032,1.598,.094)
+         for(let j=0;j<4;j++)box('#0d1917',u,.096+j*.04,1.195,1.073,.019,.045)
+       }else for(let j=0;j<3;j++)for(let k=0;k<2;k++){
+         const u=-w*.326+.69*k
+         box('#674e32',u,.067,.86,.675,.11,.93)
+         box(j===1?'#60799a':'#6b8199',u,.25+j*.305,.86,.64,.291,.76)
+         for(let a=0;a<7;a++){
+           box('#89a5bd',u-.254+a*.084,.253+j*.305,1.243,.066,.25,.046)
+           box('#324f7a',u-.254+a*.084,.265+j*.305,1.271,.069,.074,.009)
+         }
+         box('#cdcac2',u,.106+j*.305,.86,.653,.029,.797)
+       }
+       const u=w*.33
+       box('#dde2dc',u,.52,.755,1.49,.97,.798)
+       box('#5b88a2',u,.51,1.158,1.36,.673,.02)
+       box('#f6f9ef',u,1.04,.76,1.54,.09,.829)
+       for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+         box('#bdd7de',u+(j-1)*.412,.495,1.174,.283,.025,.014,0,k*Math.PI/3)
+       for(const k of [-1,1]){
+         box('#a7bdbe',u+k*.357,1.091,.752,.698,.019,.735)
+         box('#49616b',u+k*.071,1.12,.752,.039,.054,.27)
+       }
        for(let j=0;j<3;j++){
-         const v=u+span*(j-1)/3
-         box(0x8b693f,v,1.112,-.51,span/3-.033,.16,.51)
-         for(let a=-1;a<=1;a++)for(let b=0;b<2;b++){
-           const green=j===1
-           round('goods',green?0x55742c:j===0?0x82ac52:0xdad89f,v+a*span*.098,1.24+b*.07,-.395-b*.209,
-             green?.062:.108,green?.056:.103,green?.153:.107,.32)
+         const a=u+1.046
+         box('#355072',a,.127+.222*j,.86,.476,.21,.63)
+         for(let v=0;v<4;v++)box('#182d48',a-.15+.098*v,.127+.222*j,1.182,.065,.105,.01)
+       }
+     }else if(trade==='deli'){
+       box('#c8c4af',w*.33,.59,.737,1.97,1.08,.852)
+       box('#373e43',w*.33,.91,1.17,1.89,.38,.025)
+       quad(labels,w*.33,.916,1.19,1.846,.337,panel)
+       for(const k of [-1,1])box(aluminium,w*.33+k*.304,.914,1.207,.019,.369,.043)
+       for(let j=0;j<12;j++)box('#747372',w*.33,.2+j*.027,1.166,1.89,.009,.018)
+     }else if(cafe){
+       const wood=piano?'#513228':'#995f3d',frame=piano?'#b58b49':'#352923'
+       // Mullions, outdoor pendant lights and independent shop trims.
+       const gold=accent
+       const pitch=w*.193
+       for(const side of [-1,1]){
+         if(!piano){
+           for(const ix of [-.5,.5]){
+             const u=side*w*.274+ix*pitch
+             const radius=pitch*.49
+             for(let i=0;i<16;i++){
+               const a=(i+.5)*Math.PI/16
+               box(gold,u+radius*Math.cos(a),1.395+radius*Math.sin(a),.331,
+                 .057,.202*radius,.072,0,a)
+             }
+             for(const k of [-1,1])box(gold,u+radius*k,.9,.331,.049,1.017,.073)
+           }
+         }else{
+           // Brass marquee and vertical lighting strips echo the keys.
+           for(let j=0;j<9;j++){
+             const x=side*(w*.092+j*.459)
+             box(gold,x,2.393,depth-.03,.094,.071,.105)
+             bud('#fff0c8',x,2.329,depth-.03,.046,.05)
+           }
+         }
+         const edge=side*(w*.5-.117)
+         for(let i=0;i<5;i++)box(i%2?frame:wood,edge-side*.052*i,1.266,.421,.044,2.525,.085)
+         box(gold,edge-side*.105,.145,.422,.295,.285,.154)
+         box(gold,edge-side*.105,2.35,.422,.295,.065,.154)
+       }
+       for(let i=-3;i<=3;i++){
+         const x=i*w*.145,z=depth*.841
+         const y=2.142+Math.abs(i%2)*.087
+         disc(frame,x,(2.467+y)/2,z,.011,2.467-y)
+         disc(gold,x,y+.032,z,.04,.066)
+         bud('#fdd78f',x,y-.054,z,.09,.115)
+         if(!piano){
+           for(const k of [-1,1])disc(gold,x,y-.045+k*.076,z,.086,.028)
+           for(let j=0;j<6;j++)box(gold,x+.087*Math.cos(j*1.047),y-.042,z+.087*Math.sin(j*1.047),.013,.169,.013)
          }
        }
-     }else if(trade==='flowers'){
-       for(let j=-1;j<=1;j++){
-         const v=u+j*span*.33
-         round('drum',0xb46e45,v,1.145,-.44,.117,.21,.117)
-         round('goods',0x437438,v,1.32,-.44,.18,.207,.179)
-         for(let n=0;n<4;n++)round('goods',[0xe1393f,0xffd9aa,0xfcb4ba][j+1],
-           v+Math.sin(n*1.6)*.12,1.46+(n%2)*.067,-.44+.14*Math.cos(n*1.6),.091,.097,.087)
+       // Planters inside the existing furniture bands. Each stem follows
+       // a different arc with clustered elliptical leaves and flowers.
+       const foliage=generator(site.id+'terrace')
+       for(const s of [-1,1]){
+         const edge=s*w*.465,z=1.219
+         disc(piano?'#4c3831':'#98513a',edge,.226,z,.199,.442)
+         disc(piano?gold:'#bd7350',edge,.427,z,.222,.075)
+         disc('#382824',edge,.467,z,.198,.018)
+         for(let j=0;j<33;j++){
+           const a=j*2.39996,h=foliage()*.53+.27,r=(.84-h)*.45+.058
+           const dx=Math.sin(a),x=edge+dx*r,d=z+Math.cos(a)*r
+           bud(['#294331','#637331','#3f612e','#819745'][j%4],x,.378+h*.77,d,.079,.237,-dx*r*2.6)
+           if(j%4===0)bud(piano?'#daa38b':'#e9d3b7',x,.584+h*.77,d,.043,.057)
+         }
        }
-     }else if(trade==='workshop'){
-       for(let j=-1;j<=1;j++){
-         const v=u+j*span*.325,r=Math.min(span*.131,.264)
-         round('drum',0x17181a,v,1.08+r,-.52,r,.25,r,Math.PI/2)
-         round('drum',0x98999c,v,1.08+r,-.385,r*.66,.03,r*.66,Math.PI/2)
-         round('drum',0x23282a,v,1.08+r,-.36,r*.43,.044,r*.43,Math.PI/2)
+       // Keep furniture in the two outer setback bands already reserved by
+       // the collision index. The centre remains open to the footpath.
+       const u=w*.305
+       box('#39322b',0,.012,.575,w*.145,.023,.582)
+       for(let j=0;j<5;j++)box('#584c38',0,.025,.359+.1*j,w*.139,.006,.014)
+       for(const s of [-1,1]){
+         box(wood,u,.49,.87+s*.139,.666,.976,.061,-s*.229)
+         for(const k of [-1,1])box(frame,u+k*.292,.491,.87+s*.139,.062,1.007,.083,-s*.229)
        }
-     }else if(trade==='barber'){
-       box(0x663121,u,1.193,-.41,.777,.35,.237)
-       box(0x38231f,u,1.438,-.404,.395,.18,.196)
-       for(const side of [-1,1])box(0xaba090,u+side*.421,1.175,-.4,.06,.2,.193)
-     }else if(trade==='mobile'){
-       for(let j=0;j<5;j++){
-         const v=u+span*((j+.5)/5-.5)
-         box(0x171d29,v,1.19,-.43,.159,.288,.035,-.22)
-         box(j%2?0x4080a8:0x2e4972,v,1.19,-.41,.133,.241,.013,-.22)
+       quad(labels,u,.525,1.042,.507,.71,[panel[0],panel[1],128,128],-.229)
+       box(accent,u,.992,.87,.729,.051,.174)
+       // Two cafe tables, brass edge or timber trim, paired seats and cups.
+       for(const [x,d] of [[-w*.354,.845],[w*.402,.876]]){
+         disc(frame,x,.028,d,.223,.056)
+         disc(frame,x,.371,d,.046,.695)
+         disc(frame,x,.713,d,.353,.049)
+         disc(piano?'#d3c7b3':wood,x,.754,d,.342,.036)
+         for(const k of [-1,1]){
+           disc('#dcd5be',x+k*.133,.78,d,.089,.015)
+           disc('#fff3db',x+k*.133,.832,d,.051,.091)
+           disc('#523429',x+k*.133,.879,d,.043,.005)
+           disc('#fff3db',x+k*.197,.836,d,.025,.021,Math.PI/2)
+         }
+         for(const side of [-1,1]){
+           if(x>0&&side<0)continue
+           const a=x+side*.563
+           for(const f of [-1,1])for(const k of [-1,1])
+             box(frame,a+f*.159,.214,d+k*.17,.04,.424,.04)
+           box(wood,a,.441,d,.415,.057,.438)
+           box(piano?'#7b3432':'#376652',a,.477,d,.401,.067,.425)
+           box(wood,a+side*.187,.694,d,.052,.503,.433,0,-side*.12)
+         }
        }
      }else{
-       for(let j=0;j<10;j++){
-         const v=u+span*((j+.5)/10-.5)
-         box([0xf5bb56,0xe7ddbc,0x488e75,0xbc523c][j%4],v,1.209,-.43,span*.086,.312,.149)
-         box(0xebdca3,v,1.225,-.348,span*.069,.074,.015)
+       for(const a of [-.497,.497])box('#658487',w*a,1.25,.079,.145,2.5,.034)
+       for(let j=0;j<6;j++)box('#777b78',0,2.48-j*.022,.091,w-.2,.015,.042)
+     }
+     projectingBlade(site,box,(u,y,d,size,side)=>quad(labels,u,y,d,size,size,blade,0,side),depth,top)
+   }
+   const extrasAt=[boxes.length,fruit.length,discs.length]
+   if(!pizza)shopStreetDetails(site,{box,disc,bud},depth,top)
+   for(const [data,material] of [[labels,sign],[glass,pane]]){
+     const pos=[],uv=[],idx=[],size=[]
+     for(const [u,y,d,width,h,a,t,W,H,tilt,side] of data){
+       const n=pos.length/3
+       for(const [l,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+         const lift=material===pane?bottomAt(u+l*width*.5):0
+         if(side)pos.push(u,y+v*h*.5,d-side*l*width*.5)
+         else pos.push(u+l*width*.5,y+v*h*.5*Math.cos(tilt)+(v<0?lift:0),d+v*h*.5*Math.sin(tilt))
+         size.push(width,h-lift,wash?0:1)
+         uv.push((a+(l>0?W-3:3))/2048,1-(t+(v<0?H-3:3))/2048)
        }
+       idx.push(n,n+1,n+2,n,n+2,n+3)
      }
-     if(trade!=='barber')panel('ticket',u+k*span*.25,.789,-.19,.331,.16)
-     box(accent,u,1.96,-.41,f-.58,.038,.09)
-     box(trim,u,1.89,.013,f-.55,.032,.024)
-     box(0xb2a594,k*.085,1.07,.087,.036,.6,.065)
+     const geom=new T.BufferGeometry()
+     geom.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+     if(material===pane)geom.setAttribute('baySize',new T.Float32BufferAttribute(size,3))
+     geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
+     const mesh=new T.Mesh(geom,material);mesh.receiveShadow=true;part.add(mesh)
    }
-   box(metal,0,1.91,.008,1.1,.067,.089)
-   box(metal,0,.08,.019,1.13,.041,.046)
-   box(metal,0,1,.019,.032,1.84,.044)
-   for(const k of [-1,1]){
-     for(const v of [.21,1.65])box(0x9d9a8d,k*.513,v,.08,.05,.143,.045)
-     box(0xada293,k*.275,.802,.048,.512,.022,.015)
+   for(const [items,geom,medium] of [[boxes,cube,extrasAt[0]],[fruit,sphere,extrasAt[1]],[discs,round,extrasAt[2]]]){
+     if(!items.length)continue
+     const batch=geom.clone(),fixture=[]
+     items.forEach(([,ink],j)=>{
+       const apron=geom===cube&&j>=paving&&j<endPaving
+       fixture.push(w*.49*.45,wash?0:y-boardHeight/2-.12,depth*.56,
+         apron?-1:ink===renderGrey?-2:ink==='#fff0c8'||ink==='#fdd78f'?1:0)
+     })
+     batch.setAttribute('fixture',new T.InstancedBufferAttribute(new Float32Array(fixture),4))
+     const ramps=new Float32Array(items.length*4)
+     if(geom===cube)for(const [ix,ends] of grades)ramps.set(ends,4*ix)
+     batch.setAttribute('rampEnds',new T.InstancedBufferAttribute(ramps,4))
+     const inst=new T.InstancedMesh(batch,metal,items.length)
+     inst.userData.max=items.length;inst.userData.medium=medium
+     items.forEach(([m,c],j)=>{inst.setMatrixAt(j,m);inst.setColorAt(j,tone.set(c))})
+     // A shop may first enter range at medium detail, with all roof
+     // cylinders still hidden. Establish bounds before changing the count.
+     inst.computeBoundingSphere()
+     inst.receiveShadow=true;inst.castShadow=geom===cube;part.add(inst)
    }
-   panel('open',-.295,1.29,.073,.414,.203)
-   box(metal,-.295,1.39,.056,.44,.225,.026)
-   box(metal,-.295,1.601,.057,.009,.252,.011)
-   // The timber stall is seated separately from the building to follow
-   // the actual slope of its forecourt. No props extend into traffic.
-   if(s.stall){
-     const d=s.stall,span=w*.75
-     const y=Math.max(ground(-span/2,d),ground(span/2,d))-base+.035
-     for(const k of [-1,1])for(const v of [-1,1]){
-       const u=k*(span*.5-.19)
-       const floor=ground(u,d+.8*v)-base-.18
-       box(0x47362e,u,(2.61+y+floor)/2,d+.8*v,.09,2.61+y-floor,.09)
-     }
-     box(0x49352a,0,y+.43,d,span,.91,1.64)
-     for(const k of [-1,1])box(0x403129,k*span*.34,y-.22,d,.21,.69,1.34)
-     for(let j=0;j<5;j++)box(0xac764c,0,y+.12+j*.158,d+.83,span+.018,.133,.055)
-     for(let j=0;j<15;j++){
-       const u=span*((j+.5)/15-.5)
-       box(j%2?0xf8e1ab:paint,u,y+2.61,d,span/15+.003,.064,2.39,.129)
-       box(j%2?0xf8e1ab:paint,u,y+2.36,d+1.18,span/15+.003,.18,.07)
-     }
-     panel('sign',0,y+2.49,d+1.05,span*.84,.662)
-     box(paint,0,y+2.82,d+.998,span*.845,.68,.095)
-     const rng=generator(s.id)
-     const colors=trade==='produce'?[0x90b44e,0xbd3027,0xec8c17,0x34712d,0xe2dcad,0x517737]:
-       [0xb92332,0xffbdd5,0xe59d36,0xb85baf,0xf1dfaf,0xce316b]
-     for(let j=0;j<6;j++){
-       const u=span*((j+.5)/6-.5)
-       box(0x765039,u,y+.91,d+.28,span/6-.05,.25,1.12)
-       box(0xb8895b,u,y+1.013,d+.83,span/6-.086,.07,.076)
-       for(let n=0;n<15;n++){
-         const a=u+(n%5-2)*span/32,b=d+.58-Math.floor(n/5)*.28
-         if(trade==='flowers')round('goods',0x538339,a,y+1.18,b,.159,.29,.157)
-         const long=trade==='produce'&&j===3
-         round('goods',colors[j],a,y+(trade==='flowers'?1.46:1.1)+rng()*.08,b,
-           long?.063:.119,long?.055:.127,long?.19:.129,long?.25:0)
-       }
-       panel('stock',u,y+.875,d+.887,.39,.169,0,j)
-     }
-   }
-   const length=Math.min(timber?1.35:.84,Math.max(.24,room-.1))
-   const stripes=trade==='produce'?13:trade==='bakery'?21:trade==='flowers'?17:1
-   for(let i=0;i<stripes;i++){
-     const u=w*((i+.5)/stripes-.5),color=i%2?0xf2d6ad:paint
-     box(color,u,ceiling-.037,length*.5,w/stripes+.002,.06,length*1.025,.16)
-     box(color,u,ceiling-.107-.08*length,length,w/stripes+.002,.132,.06)
-   }
-   box(accent,0,ceiling-.164-.08*length,length+.034,w+.012,.019,.009)
-   if(stripes===1){
-     for(const k of [-1,1])box(accent,k*w*.459,ceiling-.1-.08*length,length+.037,.052,.123,.009)
-   }
-   if(length>.65)for(const k of [-1,1]){
-     box(metal,k*(f-.12),ceiling-.34,length*.46,.045,.055,length*1.05,-.32)
-   }
-   // Two copies of the blade keep the pictogram upright from both directions.
-   const blade=f-.1
-   box(metal,blade,step+.08,.51,.06,.065,1.15)
-   box(paint,blade,step-.35,.69,.086,.8,.8)
-   for(const k of [-1,1])panel('blade',blade+.045*k,step-.74,.69,.79,.78,k*Math.PI/2)
-   return base-plinth
+ })
+ group.name='Village storefronts';scene.add(group)
+ function update(p,options){
+   const range=options.graphics===0?132:235
+   bundles.forEach((b,i)=>{
+     const d2=(p.x-places[i].x)**2+(p.z-places[i].z)**2
+     b.visible=d2<range*range
+     if(!b.visible)return
+     const near=d2<(options.graphics===0?45:78)**2
+     for(const mesh of b.children)if(mesh.isInstancedMesh)mesh.count=near?mesh.userData.max:mesh.userData.medium
+   })
+   const night=1-T.MathUtils.smoothstep(options.sun?.y??Math.sin(((options.hour??12)-6)*Math.PI/12),-.1,.24)
+   power.value=night
+   wet.value=options.weather==='rain'?1:0
+   sign.emissiveIntensity=.21+night*.63
+   pane.roughness=options.weather==='rain'?.115:.22
  }
- function finish(){
-   if(!indices.length)return
-   const g=new T.BufferGeometry()
-   g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   g.setIndex(indices);g.computeVertexNormals()
-   const m=new T.Mesh(g,ctx.windows())
-   m.name='Village shopfronts';m.receiveShadow=near
-   group.add(m)
-   if(panes.length){
-     const p=new T.BufferGeometry()
-     p.setAttribute('position',new T.Float32BufferAttribute(glass,3))
-     p.setIndex(panes);p.computeVertexNormals()
-     const layer=new T.Mesh(p,ctx.windowGlass)
-     layer.name='Shop display glass'
-     group.add(layer)
+ return {places,update,blocked:(x,z,r)=>shopObstacle(places,x,z,r),dispose(){
+   group.removeFromParent()
+   for(const b of bundles)for(const m of b.children){
+     if(m.isInstancedMesh)m.dispose()
+     m.geometry.dispose()
    }
- }
- return {front,finish}
+   for(const resource of [cube,sphere,round,metal,pane,sign,map])resource.dispose()
+ }}
 }

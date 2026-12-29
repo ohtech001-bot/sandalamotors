@@ -1,7 +1,12 @@
 // The village and showroom still emit Arabic labels. Keep the source text on
 // the node, separate from game data, actions, selected values and saved IDs.
 const labels={
-  'تغيير مقياس الخريطة المصغرة':'Cycle mini-map zoom',
+  'انزلاق':'Drift',
+  'اضغط المسافة مع التوجيه فوق 18 كم/س للانزلاق. اضغط Ctrl فوق 22 كم/س لرفع العجلة، وأفلته لإنزالها. في المغامرة الكلاسيكية أفلته قبل مرور 4 ثوانٍ لتجنّب السقوط.':
+    'Hold Space while steering above 18 km/h to drift. Hold Ctrl above 22 km/h to lift the front wheel. Release it within four seconds in Classic to avoid falling.',
+  'الطلبات':'Orders','طلبات التوصيل':'Delivery orders',
+  'افتح الطلبات بزر Q أو زر الطرد. قارن الأجر والوقت والمسار. خفف السرعة عند الاستلام والتسليم، ووصل مبكرًا لزيادة المكافأة.':
+   'Press Q or tap the parcel to compare fares, deadlines and routes. Slow down at each stop and deliver early to earn more.',
   'اتجه يسارًا':'Steer left','اتجه يمينًا':'Steer right','ارفع العجلة':'Wheelie','نايتروس':'Nitro',
   'فرملة ورجوع':'Brake and reverse','فرامل':'Brake','تسارع':'Gas','الوقت والطقس':'Time and weather',
   'العودة للطريق':'Back to road','يسار':'Left','يمين':'Right','تقدّم':'Forward','تراجع':'Back',
@@ -77,8 +82,6 @@ const labels={
     'Use the arrows or WASD to ride, brake and reverse. On mobile, use the touch controls.',
   'غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.':
     'Press C to change camera. In the showroom, drag sideways to rotate the bike or vertically to adjust the view. Pinch or scroll to zoom. Tap the bike name to switch models and try colors before buying. When walking, use the arrows and press E to inspect the nearest bike.',
-  'ارفع العجلة بالمسافة بعد تجاوز 22 كم/س. اضغطها أثناء الفرملة لرفع العجلة الخلفية. أفلِتها قبل مرور 4 ثوانٍ لتجنب السقوط.':
-    'Hold Space above 22 km/h to perform a wheelie. Use it while braking for a stoppie. Release within four seconds to avoid a crash.',
   'كل 100 متر تكسب عملة، ويتضاعف الربح أثناء الحركات. اضغط Shift للنايتروس واتركه ليشحن.':
     'Earn one coin every 100 m and double that during stunts. Hold Shift for nitro and release to recharge.',
   'افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.':

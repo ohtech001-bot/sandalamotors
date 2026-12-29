@@ -60,7 +60,7 @@ const lutShader=`
    c+=atmosphere(d,normalize(vec3(-sun.x,max(.25,-sun.y),-sun.z)),mie)*vec3(.62,.78,1.)*.11*(1.-day);
    c+=vec3(.021,.0125,.0062)*exp(-d.y*9.)*(1.-day);
    float l=dot(c,vec3(.25,.6,.15));
-   vec3 grey=mix(vec3(l),vec3(.031,.036,.046)+day*vec3(.47,.5,.54)*(.62+.38*d.y),.72);
+   vec3 grey=mix(vec3(l),vec3(.016,.025,.052)+day*vec3(.45,.5,.56)*(.62+.38*d.y),.72);
    c=mix(c,grey,overcast);
    c*=mix(1.,.36,smoothstep(0.,-.22,y));
    gl_FragColor=vec4(c,1.);
@@ -86,7 +86,8 @@ const domeFragment=`
  varying vec3 ray;
  uniform sampler2D lut,clouds,profile;
  uniform vec3 sun,sunColor;
- uniform float day,cover,overcast,time,ridges;
+ uniform float day,cover,overcast,mist,time,ridges;
+ uniform sampler2D forks;uniform vec2 strikeAxis;uniform vec3 strikeMask;
  ${skyLookup}
  float hash(vec2 p){return fract(sin(dot(p,vec2(41.7,289.1)))*43758.5453);}
  float density(vec2 p,float h){
@@ -135,6 +136,20 @@ const domeFragment=`
      color=color*through+lit;veil=through;
    }
    color+=disc*veil*(1.-overcast*.94)*up;
+   // A closed deck still has structure: darker bellies and brighter gaps.
+   if(overcast>.01&&d.y>0.){
+     vec2 q=d.xz/(d.y+.11)*.055+time*vec2(.0021,.0009);
+     float belly=textureLod(clouds,q,0.).r*.68+textureLod(clouds,q*2.7+.31,0.).g*.32;
+     color*=mix(1.,.5+1.05*smoothstep(.26,.74,belly),overcast*(1.-mist)*smoothstep(0.,.2,d.y));
+   }
+   // The storm of the base game keeps its forks and its timing.
+   float power=dot(strikeMask,vec3(1.)),front=dot(d.xz,strikeAxis);
+   if(power>.001&&front>.65){
+     vec2 q=vec2(.5+dot(d.xz,vec2(strikeAxis.y,-strikeAxis.x))/(front*.59),max(0.,d.y)/(front*.395));
+     float fork=dot(texture2D(forks,clamp(q,0.,1.)).rgb,strikeMask)*smoothstep(0.,.07,min(min(q.x,q.y),min(1.-q.x,1.-q.y)));
+     vec2 r=q-vec2(.5,.77);
+     color+=vec3(.54,.69,1.)*(fork*4.2+power*exp(-dot(r,r)*8.)*.34);
+   }
    vec3 ridge=texture2D(profile,vec2(atan(d.z,d.x)*.15915494+.5,.5)).rgb*.249;
    vec3 covers=smoothstep(vec3(-.0009),vec3(.0009),ridge-d.y)*ridges;
    vec3 mist=skyAt(lut,normalize(vec3(d.x,.03,d.z)));
@@ -186,7 +201,8 @@ export function createSky(renderer,scene){
  const envPass=pass(envShader,{lut:{value:lut.texture},sun:{value:sun},sunColor:{value:sunColor},day:{value:1},overcast:{value:0},cover:{value:.3}})
  const noisePass=pass(noiseShader)
  const uniforms={lut:{value:lut.texture},clouds:{value:grain.texture},profile:{value:null},sun:{value:sun},sunColor:{value:sunColor},
-   day:{value:1},cover:{value:.3},overcast:{value:0},time:{value:0},ridges:{value:0}}
+   day:{value:1},cover:{value:.3},overcast:{value:0},mist:{value:0},time:{value:0},ridges:{value:0},
+   forks:{value:null},strikeAxis:{value:new T.Vector2()},strikeMask:{value:new T.Vector3()}}
  const material=new T.ShaderMaterial({vertexShader:domeVertex,fragmentShader:domeFragment,uniforms,side:T.BackSide,depthWrite:false,
    toneMapped:false,fog:false,defines:{STEPS:18}})
  const dome=new T.Mesh(new T.BoxGeometry(),material)
@@ -199,24 +215,28 @@ export function createSky(renderer,scene){
    previous=[]
    scene.traverse(o=>{
      if(o===dome||!o.material?.uniforms?.profile)return
-     uniforms.profile.value=o.material.uniforms.profile.value;uniforms.ridges.value=1
+     const old=o.material.uniforms
+     uniforms.profile.value=old.profile.value;uniforms.ridges.value=1
+     for(const k of ['forks','strikeAxis','strikeMask'])if(old[k])uniforms[k]=material.uniforms[k]=old[k]
      previous.push(o)
    })
  }
- function update({direction,weather,hour,time=0,tier=2}){
+ function update({direction,weather,hour,time=0,tier=2,observed=null}){
    if(!previous)adopt()
-   const wet=weather==='rain',fog=weather==='fog'
-   const goal=wet?.93:fog?.86:weather==='cloudy'?.36:0
-   const cover=wet?.95:fog?.9:weather==='cloudy'?.66:.39
+   const wet=weather==='rain'||weather==='storm',fog=weather==='fog'
+   // A live reading carries the measured cloud cover in per cent.
+   const measured=observed?min(1,max(0,observed.cover/100)):-1
+   const goal=wet?.93:fog?.86:weather==='cloudy'?(measured<0?.36:.12+.62*smoothstep(measured,.35,1)):0
+   const cover=wet?.95:fog?.9:weather==='cloudy'?(measured<0?.66:.5+.42*measured):measured<0?.39:.24+.24*measured
    sun.copy(direction)
    const day=smoothstep(direction.y,-.13,.16)
    Object.assign(state,{day,overcast:goal,mie:fog?7:wet?3.4:weather==='cloudy'?2.1:1.25,cover})
    sunlight(max(direction.y,.004),state.mie,sunColor)
    sunColor.multiplyScalar(3.7*smoothstep(direction.y,-.055,.03)*(1-goal*.88))
-   uniforms.day.value=day;uniforms.cover.value=cover;uniforms.overcast.value=goal;uniforms.time.value=time
+   uniforms.day.value=day;uniforms.cover.value=cover;uniforms.overcast.value=goal;uniforms.mist.value=fog?1:0;uniforms.time.value=time
    const steps=tier>=3?26:tier>=2?18:9
    if(material.defines.STEPS!==steps){material.defines.STEPS=steps;material.needsUpdate=true}
-   const key=weather+Math.round(hour*30)
+   const key=weather+Math.round(hour*30)+':'+Math.round(goal*25)+':'+Math.round(cover*25)
    if(ready&&key===lastKey)return state
    lastKey=key
    const old=renderer.getRenderTarget()
@@ -224,8 +244,8 @@ export function createSky(renderer,scene){
    const u=lutPass.uniforms
    u.mie.value=state.mie;u.overcast.value=goal;u.day.value=day
    draw(renderer,lutPass,lut)
-   if(!ready||Math.abs(direction.y-lastY)>.021||lastLight!==weather){
-     lastY=direction.y;lastLight=weather
+   if(!ready||Math.abs(direction.y-lastY)>.021||lastLight!==weather+Math.round(goal*12)){
+     lastY=direction.y;lastLight=weather+Math.round(goal*12)
      envPass.uniforms.day.value=day;envPass.uniforms.overcast.value=goal;envPass.uniforms.cover.value=cover
      draw(renderer,envPass,env)
      pmrem??=new T.PMREMGenerator(renderer)
@@ -238,6 +258,7 @@ export function createSky(renderer,scene){
  }
  return {lut:lut.texture,noise:grain.texture,sun,sunColor,dome,update,state,
    get light(){return light?.texture},
+   get strike(){const m=uniforms.strikeMask.value;return m.x+m.y+m.z},
    show(on){dome.visible=on;for(const o of previous||[])o.visible=!on},
    invalidate(){ready=false;lastKey=''},
    dispose(){

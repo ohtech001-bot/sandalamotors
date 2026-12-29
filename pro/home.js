@@ -4,7 +4,6 @@ import {readProgress,writeProgress,request} from './progress.js'
 import {createMusic} from './sound.js'
 import {graphics} from '../graphics.js'
 import {createPipeline} from './pipeline.js'
-import {warmFinishes} from './materials.js'
 import reelURL from '../assets/home/reel.webm?url'
 
 // Everything on this layer sits beside the original menu. The key art stays in
@@ -48,7 +47,7 @@ export function createHome(save){
  const idle=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,300)
  function warmUp(){
    if(body.classList.contains('riding'))return
-   try{const r=graphics();warmFinishes(r);if(save.graphics)createPipeline(r).prepare(save.graphics)}catch(e){console.warn(e)}
+   try{const r=graphics();if(save.graphics)createPipeline(r).prepare(save.graphics)}catch(e){console.warn(e)}
  }
  async function film(){
    if(reel||still.matches||save.reduceMotion||save.graphics===0||navigator.connection?.saveData)return

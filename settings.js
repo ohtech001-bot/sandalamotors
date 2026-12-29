@@ -5,7 +5,7 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
  const select=(id,label,list,current)=>`<label>${label}<select id="${id}">${list.map((v,i)=>`<option ${current===i?'selected':''}>${v}</option>`).join('')}</select></label>`
  const range=(id,label,value,min=0,max=100)=>`<label>${label}<input type="range" id="${id}" min="${min}" max="${max}" value="${Math.round(value)}"></label>`
  const toggle=(id,label)=>`<label>${label}<input type="checkbox" id="${id}" ${save[id]?'checked':''}></label>`
- const content=()=>(active?button('map',t('الخريطة والوجهات','Map and destinations')):'')+`<div class="prefs">
+ const content=()=>`<div class="prefs">
  ${select('lang','العربية / English',['العربية','English'],+(save.lang==='en'))}
  ${select('quality',t('الرسوم','Graphics'),t(['اقتصادية','متوسطة','عالية','فائقة'],['Low','Medium','High','Ultra']),save.graphics)}
  ${toggle('adaptive',t('دقّة تلقائية','Adaptive resolution'))}
@@ -21,9 +21,10 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
  ${range('effectsVolume',t('المؤثرات','Effects'),save.effectsVolume*100)}
  ${range('view',t('زاوية الرؤية','Field of view'),save.fov,50,85)}
  ${range('shake',t('اهتزاز الكاميرا','Camera shake'),save.shake*100)}
+ ${toggle('motionBlur',t('تمويه الحركة · عالية وفائقة','Motion blur · High and Ultra'))}
  ${toggle('reduceMotion',t('تقليل الحركة','Reduced motion'))}
  </div>`+button('credits',t('الخريطة وحقوق النماذج','Sources and credits'))+button('help',t('طريقة اللعب','Controls'))+
- (active?button('home',t('القائمة الرئيسية','Main menu')):'')+button('close',active?t('متابعة القيادة','Resume'):t('تم','Done'),'primary')
+ (active?button('map',t('خريطة القرية','Village map'))+button('home',t('القائمة الرئيسية','Main menu')):'')+button('close',active?t('متابعة القيادة','Resume'):t('تم','Done'),'primary')
  function show(){
    panel('settings',t('الإعدادات','Settings'),content())
    const form=document.querySelector('.prefs')

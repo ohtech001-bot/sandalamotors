@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {roadWake} from './roadWake.js'
 
-// Two draws for all riders combined. Each tyre leaves a continuous strip
+// Two draws plus one during a crash. Each tyre leaves a continuous strip
 // between consecutive contact points. Emission is spaced by distance instead
 // of frame count. Never bridge a jump or a return to the last checkpoint.
 export function tyreEffects(group,plane,track,count,low,rain){
@@ -12,59 +13,22 @@ export function tyreEffects(group,plane,track,count,low,rain){
   }),low?156:500)
   tracks.count=0;tracks.frustumCulled=false
   tracks.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  const limit=low?60:176
-  const particles=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry())
-  particles.instanceCount=0
-  const origins=new T.InstancedBufferAttribute(new Float32Array(limit*4),4)
-  const launch=new T.InstancedBufferAttribute(new Float32Array(limit*4),4)
-  particles.setAttribute('source',origins.setUsage(T.DynamicDrawUsage))
-  particles.setAttribute('impulse',launch.setUsage(T.DynamicDrawUsage))
-  const mist=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{clock:{value:0},
-      tint:{value:new T.Color(wet?0xb9ccec:snow?0xe5eeff:sand?0xeab674:dirt?0xc29569:0xcbd6e7)}},
-    vertexShader:`
-      attribute vec4 source,impulse;
-      uniform float clock;
-      varying vec2 tex;
-      varying float fade;
-      void main(){
-        float age=clock-source.w;
-        float t=clamp(age/impulse.w,0.,1.);
-        vec3 p=source.xyz+impulse.xyz*age;
-        p.y-=age*age*1.13;
-        vec4 mv=viewMatrix*vec4(p,1.);
-        float size=.24+1.56*impulse.w*t;
-        mv.xy+=position.xy*vec2(size*1.37,size);
-        gl_Position=projectionMatrix*mv;
-        fade=(1.-t)*smoothstep(.25,1.43,-mv.z)*step(0.,age);
-        tex=uv;
-      }`,
-    fragmentShader:`
-      uniform vec3 tint;
-      varying float fade;
-      varying vec2 tex;
-      void main(){
-        vec2 p=tex-.5;
-        float density=1.-smoothstep(.0,.49,length(p));
-        gl_FragColor=vec4(tint,.25*fade*density);
-        #include <colorspace_fragment>
-      }`
-  })
-  const cloud=new T.Mesh(particles,mist)
-  cloud.frustumCulled=false
-  group.add(tracks,cloud)
+  group.add(tracks)
+  const wake=roadWake(group,count,low?84:236)
+  const conditions={graphics:low?0:2,surface:wet?'wet':track.surface,reduceMotion:false}
   const anchor=Array.from({length:count},()=>({point:new T.Vector3(),active:false}))
   const stamp=new T.Object3D()
-  let cursor=0,index=0,last=-1
+  let index=0,last=-1
   function begin(time){
     if(time<last||time-last>.25){
       for(const slot of anchor)slot.active=false
-      cursor=0;index=0;tracks.count=0;particles.instanceCount=0
+      index=0;tracks.count=0;wake.reset()
     }
-    mist.uniforms.clock.value=time
     last=time
   }
   function emit(i,r,reduced){
+    conditions.reduceMotion=reduced
+    wake.update(r,r.y,last,conditions,false,i)
     const a=anchor[i]
     if(r.v<3||r.airHeight>.01||r.tilt<-.12||!dirt&&!wet&&!snow&&!r.brake&&!(r.slip>.15)){
       a.active=false
@@ -85,19 +49,6 @@ export function tyreEffects(group,plane,track,count,low,rain){
     tracks.setMatrixAt(index++%tracks.instanceMatrix.count,stamp.matrix)
     tracks.instanceMatrix.needsUpdate=true
     tracks.count=Math.min(index,tracks.instanceMatrix.count)
-    const power=Math.min(1,r.v/30),density=low||i||reduced?1:Math.min(6,Math.ceil(span/.35))
-    for(let j=0;j<density;j++){
-      const k=cursor++%limit,u=(j+.2+.8*Math.random())/density
-      const jitter=(Math.random()-.5)*.185
-      origins.setXYZW(k,v.x+dx*u+jitter*Math.cos(r.a),v.y+dy*u+.095,v.z+dz*u-jitter*Math.sin(r.a),last)
-      const side=(Math.random()-.5)*(wet?4.5:2.72),back=power*(.65+Math.random()*2)
-      const vx=back*Math.sin(r.a)+side*Math.cos(r.a)+.28
-      const vz=back*Math.cos(r.a)-side*Math.sin(r.a)
-      const life=(wet?.39:dirt?.78:.51)*(.74+.48*Math.random())
-      launch.setXYZW(k,vx,.78+Math.random()*power*(wet?2.1:1.96),vz,life)
-    }
-    origins.needsUpdate=launch.needsUpdate=true
-    particles.instanceCount=Math.min(cursor,limit)
     v.set(r.x,r.y,r.z)
   }
   return {begin,emit}

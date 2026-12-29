@@ -1,146 +1,157 @@
 import * as T from 'three'
-import {gap} from './wayfinding.js'
+import transit from './assets/geodata/stops.json' with {type:'json'}
+import commerce from './assets/geodata/commerce.json' with {type:'json'}
+import {onMap,gap} from './wayfinding.js'
 
-// Original, illustrative furniture. Pin coordinates stay in the source layer.
-// Draw one instanced batch per repeated shape, plus one bilingual fascia.
-function board(site){
- const c=document.createElement('canvas')
- c.width=768;c.height=192
- const ctx=c.getContext('2d'),bus=site.kind==='bus'
- ctx.fillStyle=bus?'#0c3b62':'#113e33';ctx.fillRect(0,0,c.width,c.height)
- ctx.fillStyle=bus?'#ffba38':'#f3c57a'
- ctx.fillRect(0,184,768,8)
- ctx.fillRect(0,0,163,184)
- ctx.fillStyle=bus?'#102e48':'#1f533c'
- if(bus){
-   ctx.beginPath();ctx.roundRect(31,33,101,110,15);ctx.fill()
-   ctx.fillRect(42,139,17,13);ctx.fillRect(105,139,17,13)
-   ctx.fillStyle='#ffba38'
-   ctx.fillRect(40,61,83,43);ctx.fillRect(54,43,55,7)
-   for(const x of [52,111]){ctx.beginPath();ctx.arc(x,122,8,0,6.29);ctx.fill()}
- }else{
-   ctx.translate(82,89)
-   for(let i=0;i<7;i++){ctx.rotate(2*Math.PI/7);ctx.beginPath();ctx.ellipse(0,40,12,24,0,0,6.3);ctx.fill()}
-   ctx.beginPath();ctx.arc(0,0,13,0,6.3);ctx.fill();ctx.resetTransform()
+// Preserve the source pin. Only move the decorative mesh and the rider's
+// access point, staying on the same side and off the running surface.
+export function neighborhoodStops(geo,habitat,net,route){
+ const places=[]
+ for(const pin of [...commerce.places,...transit.stops]){
+   const stop=net.project(pin.x,pin.z,net.segments,net.largest)
+   if(!stop||!route.safe(stop.x,stop.z)||!net.route(route.start.x,route.start.z,stop))continue
+   const {edge}=stop,dx=edge.dx/edge.length,dz=edge.dz/edge.length
+   const side=(pin.x-stop.x)*dz-(pin.z-stop.z)*dx<0?-1:1
+   const nx=-side*dz,nz=side*dx,nursery=pin.kind==='nursery'
+   let decor
+   for(const width of nursery?[6.2,4.6,3]:[3.15,1.35]){
+     for(const offset of [0,1,-1,2,-2,3,-3,4,-4,6,-6,8,-8]){
+       const d=edge.r+(nursery?3.55:1.52)
+       const x=stop.x-nx*d+offset*dx,z=stop.z-nz*d+offset*dz
+       const available=[-.5,-.25,0,.25,.5].every(t=>{
+         const a=x+dx*width*t,b=z+dz*width*t
+         const road=net.project(a,b)
+         return onMap(geo,a,b,4)&&road.distance>road.edge.r+.93&&!habitat.blocked(a,b,.84)&&
+           !habitat.sanctuary(a,b,5)&&places.every(s=>gap(s.decor,{x:a,z:b})>s.decor.width/2+.55)
+       })
+       if(!available)continue
+       decor={x,z,nx,nz,width}
+       break
+     }
+     if(decor)break
+   }
+   if(!decor)continue
+   if(side>0&&!edge.road.oneway)stop.a+=Math.PI
+   places.push({...pin,stop,decor,local:true})
  }
- ctx.textAlign='center';ctx.direction='rtl'
- ctx.fillStyle='#fffaf0';ctx.font='900 73px Cairo,Arial';ctx.fillText(site.ar,463,83,556)
- ctx.font='bold 49px Arial';ctx.fillStyle='#cae2e0';ctx.fillText(site.he,463,155,556)
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return map
+ return places
 }
 
-function build(site,shapes,body){
- const g=new T.Group(),dummy=new T.Object3D(),lists=[[],[],[]]
- const put=(type,color,x,y,z,w,h,d,rx=0,ry=0,rz=0)=>lists[type].push([color,x,y,z,w,h,d,rx,ry,rz])
- const box=(...args)=>put(0,...args)
- const steel=0x263943,light=0xadb6b7,wood=0x996641
- const w=site.decor.width,bus=site.kind==='bus',small=w<2
- let signY,signZ,signWidth=2.02
- if(bus){
-   if(small){
-     signY=2.2;signZ=.05;signWidth=1.18
-     box(steel,0,1.12,0,.11,2.42,.11)
-   }else{
-     const blue=0x146391
-     box(0x969594,0,-.12,0,w,.32,1.47)
-     for(const i of [-1,1]){
-       box(steel,i*1.4,1.23,-.49,.12,2.57,.13)
-       box(light,i*1.4,.12,-.49,.23,.23,.24)
-       box(steel,i*1.4,2.37,.01,.12,.09,1.33)
-       box(steel,i*1.4,2.1,-.15,.08,.86,.08,.96)
-       for(const q of [-.1,.21])box(steel,i*.94,.29,q,.07,.58,.07)
+export function streetStops(scene,geo,height,habitat,net,route){
+ const places=neighborhoodStops(geo,habitat,net,route)
+ function blocked(x,z,r=.32){
+   return places.some(({decor:d})=>{
+     const a=x-d.x,b=z-d.z
+     return Math.abs(a*d.nx+b*d.nz)<.64+r&&Math.abs(a*d.nz-b*d.nx)<d.width/2+r
+   })
+ }
+ const dispose=()=>{for(const obj of objects){
+   obj.removeFromParent();obj.geometry.dispose();obj.material.map?.dispose();obj.material.dispose();obj.dispose?.()
+ }}
+ const objects=[]
+ if(!scene||!places.length)return {places,blocked,dispose}
+ const atlas=document.createElement('canvas')
+ atlas.width=768;atlas.height=128*places.length
+ const ctx=atlas.getContext('2d'),signs=[],uv=[]
+ const boxes=[],pots=[],leaves=[],temp=new T.Object3D(),base=new T.Object3D()
+ const steel=0x233844,wood=0xae7043,slate=0x21513f,pine=0x254d39
+ places.forEach(({decor,kind,ar,he,id},i)=>{
+   const {x,z,nx,nz,width:w}=decor,half=w/2
+   base.position.set(x,height(x,z)+.075,z)
+   base.rotation.y=Math.atan2(nx,nz);base.updateMatrix()
+   function add(batch,c,a,b,d,W,H,D,tilt=0,spin=0){
+     temp.position.set(a,b,d);temp.scale.set(W,H,D);temp.rotation.set(0,spin,tilt,'YXZ')
+     temp.updateMatrix()
+     batch.push([base.matrix.clone().multiply(temp.matrix),new T.Color(c)])
+   }
+   const box=(...args)=>add(boxes,...args)
+   const nursery=kind==='nursery',accent=nursery?pine:slate,frame=nursery?wood:0xc1c7bd
+   box(0x92928a,0,.02,0,w,.15,1.32)
+   for(const s of [-1,1]){
+     box(frame,s*(half-.09),1.34,-.46,.107,2.66,.115)
+     box(frame,s*(half-.09),2.58,.08,.1,.1,1.46)
+     box(frame,s*(half-.16),.31,0,.086,.58,.53)
+   }
+   if(nursery){
+     for(let j=0;j<13;j++)box(wood,0,2.71,-.63+j*.108,w,.105,.067)
+     for(const side of [-1,1]){
+       box(wood,side*(half-.11),1.34,.63,.094,2.61,.09)
+       box(wood,side*(half-.37),2.32,.63,.061,.76,.084,side*-.79)
+       box(0x403729,side*(half-.11),.21,.63,.131,.33,.123)
      }
-     for(let j=0;j<4;j++)box(wood,0,.57,-.16+j*.14,2.16,.064,.119)
-     for(let j=0;j<3;j++)box(wood,0,.77+j*.138,-.29-j*.014,2.16,.106,.054,-.1)
-     for(let j=0;j<21;j++)box(j%3?0x38515d:blue,-1.28+j*.128,1.21,-.54,.085,1.95,.052,0,.34)
-     box(steel,0,.27,-.54,2.79,.08,.066)
-     box(blue,0,2.53,0,w,.13,1.49,-.042)
-     for(let i=0;i<11;i++)box(0x5e859d,-1.46+i*.293,2.594,0,.04,.045,1.46,-.042)
-     box(steel,0,2.27,.775,2.12,.565,.082)
-     box(0xffe3ab,0,2.419,.18,1.97,.032,.086)
-     signZ=.822;signY=2.27
-   }
- }else{
-   const green=0x204b38,roof=0xb79569
-   signY=2.67;signZ=1.345;signWidth=Math.min(3.32,w-.22)
-   box(0xb1a288,0,-.15,0,w,.37,3.27)
-   for(const i of [-1,1])for(const k of [-1,1]){
-     box(green,i*(w*.5-.17),1.47,k*1.23,.114,3.23,.114)
-     box(0xc1b4a3,i*(w*.5-.17),.14,k*1.23,.25,.29,.25)
-   }
-   for(let j=0;j<21;j++)box(roof,w*(j/21-.476),3.142,0,w/25,.1,3.52)
-   for(const i of [-1,1])box(green,0,3.02,1.26*i,w+.12,.17,.13)
-   box(green,0,2.64,1.28,signWidth+.09,signWidth/4+.13,.12)
-   for(let i=0;i<3;i++){
-     const y=.28+i*.49,z=.86-i*.85
-     box(wood,0,y,z,w-.38,.084,.77)
-     for(const k of [-1,1])box(steel,k*(w*.5-.49),y/2,z,.12,y,.49)
-     const n=Math.floor(w/.52)-1
-     for(let j=0;j<n;j++){
-       const x=(j-(n-1)/2)*.52,h=.29+((i*19+j*11)%13)*.023
-       put(1,j%2?0xa85431:0xc27a4f,x,y+.2,z,.354,.32,.354)
-       put(1,0xe09864,x,y+.32,z,.391,.072,.391)
-       for(let k=0;k<9;k++){
-         const a=k*2.4+j*.6,s=Math.sin(a),c=Math.cos(a)
-         const r=k>4?.07:.13
-         put(2,[0x355b29,0x577633,0x608832,0x447131][k%4],x+r*s,y+.35+h*(.23+k*.037),z+r*c,.134,h*.78,.085,k>4?.49:1.03,a,0)
-         if(k>=3||i===2&&j%3!==0)continue
-         const X=x+s*.122,Z=z+c*.122,Y=y+.4+h*(.66+.097*k)
-         put(1,0x427539,X,Y-h*.36,Z,.018,h*.72,.018)
-         const bloom=[0xf9cc3e,0xde4668,0xffead1,0xca6897][(i+j)%4]
-         for(let m=0;m<5;m++)put(2,bloom,X+.045*Math.cos(m*1.257),Y,Z+.045*Math.sin(m*1.257),.088,.105,.067,.57,m*1.257,.5)
-         put(2,0xf2b442,X,Y+.039,Z,.067,.064,.067)
+     for(const a of [-.35,0,.35])box(0x72442f,w*a,.69,-.42,.08,1.29,.08)
+     const count=Math.floor(w/.49)
+     for(let j=0;j<3;j++){
+       const y=.32+j*.51,d=.38-.34*j
+       box(wood,0,y,d,w-.14,.084,.38)
+       for(let k=0;k<count;k++){
+         const a=(k-(count-1)/2)*.46,seed=k*7+j*17
+         const pot=[0x924a32,0xc57851,0x414541,0xb29873][(Math.floor(k/3)+j)%4]
+         const r=.116+(seed%5)*.014,h=r*1.38
+         add(pots,pot,a,y+.04+h/2,d,r,h,r)
+         add(pots,pot,a,y+.04+h,d,r+.012,.036,r+.012)
+         add(pots,0x372b20,a,y+.059+h,d,r-.01,.015,r-.01)
+         const flower=[0xeab657,0xb7336a,0xb78cd4,0xf3e5cf][(Math.floor(k/2)+j)%4]
+         for(let l=0;l<8;l++){
+           const angle=seed+2.4*l,s=Math.sin(angle),c=Math.cos(angle)
+           const size=(.094+.064*(.5+.5*s))*(seed%3===0?1.37:.92)
+           add(leaves,[0x265123,0x699346,0x496e34,0x597853][(seed+l)%4],
+             a+c*.073,y+h+.14,d-s*.073,.04,size,.063,-.4-.13*l,angle)
+           if(k%3&&l<4)add(leaves,flower,a+c*.07,y+h+.24+.033*s,d-s*.07,.048,.042,.056,-.4,angle)
+         }
        }
      }
-   }
- }
- for(const [i,items] of lists.entries()){
-   if(!items.length)continue
-   const mesh=new T.InstancedMesh(shapes[i],body,items.length)
-   items.forEach(([color,x,y,z,w,h,d,rx,ry,rz],k)=>{
-     dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(rx,ry,rz)
-     dummy.updateMatrix();mesh.setMatrixAt(k,dummy.matrix);mesh.setColorAt(k,new T.Color(color))
-   })
-   mesh.castShadow=mesh.receiveShadow=true;g.add(mesh)
- }
- const map=board(site)
- const material=new T.MeshStandardMaterial({map,roughness:.56,emissive:0xffffff,emissiveMap:map})
- const panel=new T.Mesh(shapes[3],material)
- panel.scale.set(signWidth,signWidth/4,1);panel.position.set(0,signY,signZ)
- g.add(panel)
- const {x,z,nx,nz}=site.decor
- g.position.set(x,0,z);g.rotation.y=Math.atan2(nx,nz);g.name=site.id
- return {g,material,dispose(){
-   g.removeFromParent();map.dispose();material.dispose()
-   for(const obj of g.children)if(obj.isInstancedMesh)obj.dispose()
- }}
-}
-
-export function streetStops(scene,local,height,lift){
- const shapes=[new T.BoxGeometry(),new T.CylinderGeometry(.5,.36,1,10),new T.IcosahedronGeometry(.5,0),new T.PlaneGeometry()]
- const body=new T.MeshLambertMaterial()
- const active=new Map(),items=local.filter(s=>s.decor)
- function update(p,hour){
-   for(const site of items){
-     const {x,z}=site.decor,d=gap(p,site.decor)
-     let item=active.get(site)
-     if(!item&&d<135){
-       item=build(site,shapes,body);active.set(site,item);scene.add(item.g)
+   }else{
+     // The stop seen from the uphill lane at 12:32 has a pale guard,
+     // closely spaced vertical bars, a green lip and a timetable case.
+     if(id==='n5210707639'){
+       for(let j=-half;j<=half;j+=.146)box(0xeeeeea,j,.7,.59,.036,1.15,.046)
+       for(const h of [.16,1.27])box(0xf6f4ef,0,h,.59,w,.058,.05)
+       box(steel,0,1.53,-.36,.79,1.32,.12)
+       box(0xf2efdf,0,1.53,-.286,.72,1.25,.038)
+       for(let j=0;j<9;j++)box(0x919082,0,1.88-j*.084,-.261,.52,.016,.02)
      }
-     if(!item)continue
-     if(d>175){item.dispose();active.delete(site);continue}
-     item.g.position.y=height(x,z)+lift(x,z)
-     item.material.emissiveIntensity=hour<6.8||hour>17.7?.73:.12
+     box(accent,0,2.67,.03,w+.14,.124,1.55)
+     box(0x91ae8c,0,2.7,.81,w+.14,.032,.039)
+     for(let j=-half+.18;j<half-.15;j+=.14)box(frame,j,.64,-.51,.032,1.12,.042)
+     for(const h of [.12,1.2])box(frame,0,h,-.51,w,.047,.056)
+     box(0xe4e1ce,0,1.65,-.48,w*.36,1.36,.11)
+     box(0xf4b430,half-.15,2.98,.31,.27,.52,.12)
+     box(steel,half-.15,2.86,.34,.066,.57,.065)
+     box(0xfff1bf,0,2.55,.064,w*.5,.035,.18)
+     for(let j=-half+.13;j<half;j+=.21)box(0x87a692,j,2.745,.04,.041,.034,1.48)
+     for(let j=0;j<4;j++){
+       box(wood,0,.59,-.13+j*.135,w-.24,.07,.115)
+       box(wood,0,.78+j*.132,-.273,w-.24,.102,.048)
+     }
    }
- }
- const blocked=(x,z)=>items.some(({decor:d,kind})=>{
-   const u=x-d.x,v=z-d.z
-   return Math.abs(u*d.nz-v*d.nx)<d.width/2+.21&&Math.abs(u*d.nx+v*d.nz)<(kind==='bus'?.91:1.91)
+   const W=Math.min(w-.12,nursery?3.65:2.95),H=nursery?.68:.48,Y=2.23
+   box(accent,0,Y,.37,W,H,.076)
+   ctx.fillStyle=nursery?'#16432e':'#1c4b3e'
+   ctx.fillRect(0,128*i,768,128)
+   ctx.fillStyle='#f6bb37';ctx.fillRect(0,128*i+120,768,7)
+   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.direction='rtl'
+   ctx.font='bold 54px Cairo, Arial';ctx.fillText(ar,384,128*i+57,705)
+   ctx.font='bold 33px Arial';ctx.fillText(he,384,128*i+105,705)
+   for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+     const pos=new T.Vector3((u-.5)*W,Y+(v-.5)*H,.414).applyMatrix4(base.matrix)
+     signs.push(pos.x,pos.y,pos.z);uv.push(u,1-(i+.984-.968*v)/places.length)
+   }
  })
- function dispose(){
-   for(const item of active.values())item.dispose()
-   active.clear();body.dispose();shapes.forEach(s=>s.dispose())
+ function batch(items,geometry,metalness,roughness){
+   if(!items.length){geometry.dispose();return}
+   const model=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({metalness,roughness}),items.length)
+   items.forEach(([matrix,color],i)=>{model.setMatrixAt(i,matrix);model.setColorAt(i,color)})
+   scene.add(model);objects.push(model)
  }
- return {update,blocked,dispose}
+ batch(boxes,new T.BoxGeometry(),.23,.55)
+ batch(pots,new T.CylinderGeometry(1,.72,1,10),.06,.71)
+ batch(leaves,new T.IcosahedronGeometry(1),0,.82)
+ const labels=new T.BufferGeometry()
+ labels.setAttribute('position',new T.Float32BufferAttribute(signs,3))
+ labels.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace
+ const sign=new T.Mesh(labels,new T.MeshBasicMaterial({map}))
+ scene.add(sign);objects.push(sign)
+ return {places,blocked,dispose}
 }

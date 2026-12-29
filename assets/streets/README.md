@@ -1,9 +1,13 @@
-# Street surfaces
+# Sandala ground materials
 
-The game bundles the following 1K JPEG diffuse maps from [Poly Haven](https://polyhaven.com/license) under CC0. Each is loaded locally. Lighting, wetness, wear, paving colour and road paint are applied by the renderer.
+The following 1K JPEG maps are distributed under [Poly Haven’s CC0 license](https://polyhaven.com/license).
 
-- [Asphalt 01](https://polyhaven.com/a/asphalt_01), Charlotte Baglioni and Dario Barresi
-- [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01), Rob Tuytel
-- [Pavement 04](https://polyhaven.com/a/pavement_04), Rob Tuytel
+| Source | Creator | Local files | Source tile width |
+| --- | --- | --- | --- |
+| [Asphalt 02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel | `asphalt_02_Diffuse.jpg`, `asphalt_02_nor_gl.jpg` | 3 m |
+| [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) | Rob Tuytel | `brown_mud_03_Diffuse.jpg` | 1.3 m |
+| [Patterned Paving 02](https://polyhaven.com/a/patterned_paving_02) | Dimitrios Savva | `patterned_paving_02_Diffuse.jpg` | 1.8 m |
 
-The textures are illustrative materials. Road coordinates and tagged traffic directions are derived separately from OpenStreetMap, as described in the geographic source notes.
+The game applies these materials in world coordinates and blends them with procedural wear, rain and the road mask. The textures illustrate surface appearance. They do not document specific paving, damage or road conditions in Sandala.
+
+Vite imports all four maps from this directory. The portable build includes them inline. The renderer shares them across terrain patches and uses 512-pixel copies on Low and on touch devices at Medium. The colour maps are sRGB. The OpenGL normal map contains linear tangent-space data.

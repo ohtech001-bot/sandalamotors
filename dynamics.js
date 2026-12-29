@@ -59,7 +59,36 @@ function gearbox(p,v,top,electric,throttle,dt) {
   return electric?1.08-.15*rev:(1-.55*(rev-.69)**2)*(1-.72*cut)
 }
 
-function suspension(p,spec,dt,road,airborne,sim,hill) {
+// A vertical ray has an exact intersection with a single-valued height field.
+// Work in metres, from the suspension hardpoint to the tyre contact. The
+// two sprung ends have independent vertical velocities. A constant slope
+// should stop loading the springs once the chassis follows the gradient.
+const rest=.48,droop=.052,bumpStop=.082
+function probe(ray,height,x,z,dt,spring,damping,lifted){
+  const ground=height(x,z)
+  if(!ray)ray={y:ground+rest,ground,v:0,stroke:0}
+  ray.x=x;ray.z=z
+  const rise=ground-ray.ground
+  ray.ground=ground
+  if(lifted){
+    ray.y=ground+rest;ray.v=0;ray.contact=false
+    ray.stroke=0
+    return ray
+  }
+  const top=ray.y+ray.v*dt
+  const distance=top-ground
+  ray.contact=distance<=rest+droop
+  ray.stroke=clamp(rest-distance,-droop,bumpStop)
+  // On full extension there is no tensile force pulling the bike down.
+  // Long flights are integrated by followGround. The stops here only bound
+  // local axle deflections around the moving reference ground plane.
+  ray.y=ground+rest-ray.stroke
+  ray.v=ray.contact
+    ?clamp((ray.v+damping*rise+dt*spring*ray.stroke)/(1+damping*dt),-8,8)
+    :min(ray.v,0)-G*dt
+  return ray
+}
+function suspension(p,spec,dt,road,airborne,sim,hill,height) {
   const tune=spec.suspension??1
   const landing=p.wasAirborne&&!airborne
   p.wasAirborne=airborne
@@ -79,17 +108,25 @@ function suspension(p,spec,dt,road,airborne,sim,hill) {
   const lateral=sim?p.yawRate*p.v/G:0
   const squat=sim?min(1,sqrt(1+lateral*lateral)-1)*.023/tune:0
   const rough=road.bumps*min(1,abs(p.v)/7)/tune
-  const rearPos=p.roadDistance??p.distance
+  const rearPos=p.roadDistance??p.distance??0
   const front=airborne||p.tilt>.15?-.039:rough*bumps(rearPos+wheelbase)-load+squat*share
   const rear=airborne||p.tilt<-.12?-.039:rough*bumps(rearPos)+load*.78+squat*(1-share)
   const impulse=landing?clamp(abs(p.landingSpeed??3)*.47,0,3.6):0
   const spring=560*tune, damping=32*sqrt(tune)
-  const f=p.frontTravel||0,r=p.rearTravel||0
+  const f=(p.frontTravel||0)-(p.frontRay?.stroke||0)
+  const r=(p.rearTravel||0)-(p.rearRay?.stroke||0)
+  if(height){
+    const x=p.x-sin(p.a)*wheelbase,z=p.z-cos(p.a)*wheelbase
+    p.frontRay=probe(p.frontRay,height,x,z,dt,spring,damping,airborne||p.tilt>.15)
+    p.rearRay=probe(p.rearRay,height,p.x,p.z,dt,spring,damping,airborne||p.tilt<-.12)
+    if(!p.frontRay.contact)p.frontLoad=0
+    else if(!p.rearRay.contact)p.frontLoad=1
+  }else p.frontRay=p.rearRay=null
   const bias=clamp(-(p.landingPitch||0)*1.4,-.32,.32)
   p.frontRate=((p.frontRate||0)+impulse*(1+bias)+dt*spring*(front-f))/(1+dt*damping)
   p.rearRate=((p.rearRate||0)+impulse*(1-bias)+dt*spring*(rear-r))/(1+dt*damping)
-  p.frontTravel=clamp(f+p.frontRate*dt,-.052,.082)
-  p.rearTravel=clamp(r+p.rearRate*dt,-.052,.082)
+  p.frontTravel=clamp(f+p.frontRate*dt+(p.frontRay?.stroke||0),-droop,bumpStop)
+  p.rearTravel=clamp(r+p.rearRate*dt+(p.rearRay?.stroke||0),-droop,bumpStop)
 }
 
 // The steering command requests a curvature. A brief opposite steering
@@ -139,11 +176,12 @@ function bumps(s){
 // lifted wheel coast under its own inertia until it meets the surface.
 function spin(p,v,dt,air,grade){
   const grounded=v*Math.hypot(1,grade)
-  const freeFront=air||p.tilt>.15,freeRear=air||p.tilt<-.12
+  const freeFront=air||p.tilt>.15||p.frontRay?.contact===false
+  const freeRear=air||p.tilt<-.12||p.rearRay?.contact===false
   const drag=exp(-dt*(.16+p.brakeForce*6))
   const front=freeFront?(p.frontRateMps??v)*drag:grounded
   const rear=freeRear?(p.rearRateMps??v)*drag+p.throttle*dt*5:
-    grounded*(1+p.slip*(p.throttle*.28-p.brakeForce*.2))
+    grounded*(1+p.slip*(p.throttle*.28-p.brakeForce*.2))*(1-.72*p.rearLock)
   p.frontSpin=(p.frontSpin??p.distance??0)+front*dt
   p.rearSpin=(p.rearSpin??p.distance??0)+rear*dt
   p.frontRateMps=front;p.rearRateMps=rear
@@ -184,7 +222,8 @@ export function followGround(p,oldHeight,newHeight,grade,dt){
 // transients must never turn into a phantom throttle input or landing.
 export function resetMotion(p){
   Object.assign(p,{throttle:0,brakeForce:0,brake:false,gas:false,shift:0,boost:false,
-    slide:0,slip:0,steer:0,yawRate:0,rollRate:0,forkYaw:0,frontLoad:.5,
+    frontRay:null,rearRay:null,
+    slide:0,slip:0,rearLock:0,driftAngle:0,steer:0,yawRate:0,rollRate:0,forkYaw:0,frontLoad:.5,
     reverseTime:0,stuntTime:0,acceleration:0,airborne:false,
     airTime:0,airHeight:0,vertical:0,wasAirborne:false,impact:0,landingSpeed:0,
     landingPitch:0,pitch:0,lean:0,riderLean:0,tilt:0,frontTravel:0,rearTravel:0,
@@ -216,21 +255,30 @@ export function stepRide(p,input,spec,dt,opts={}) {
   p.surface=opts.surface||'asphalt'
   p.dirt=p.surface==='dirt'||p.surface==='sand'||p.surface==='gravel'
   p.fuel??=100
-  p.boost=!!input.boost&&!p.brake&&p.v>2&&!air&&p.fuel>(p.boost?0:5)
-  p.fuel=clamp(p.fuel+dt*(p.boost?-26:8),0,100)
+  // Rear brake only. Blend in above 18 km/h, progressively releasing it
+  // near walking speed. Never initiate a slide in reverse or in flight.
+  const sliding=!!input.drift&&p.v>5&&!air
+  const lock=sliding?min(1,(p.v-5)/3):0
+  p.rearLock=air?0:smooth(p.rearLock||0,lock,sliding?12:9,dt)
+  if(p.rearLock<.001)p.rearLock=0
+  p.boost=!!input.boost&&!p.brake&&!sliding&&p.v>2&&!air&&p.fuel>(p.boost?0:5)
+  // Release to refill. Holding an empty bottle must not create repeated
+  // short bursts of power as the charge crosses the activation threshold.
+  p.fuel=clamp(p.fuel+dt*(p.boost?-26:input.boost?0:8),0,100)
   const torque=gearbox(p,p.v,top,!!spec.electric,p.gas?throttle:0,dt)
   const turn=clamp(input.turn||0,-1,1)
   const sensitivity=clamp(input.sensitivity||1,.5,1.5)
   const rate=(sim?8:12)*mass*(abs(turn)<abs(p.steer||0)?1.28:sensitivity)
   const oldSteer=p.steer||0
   p.steer=smooth(oldSteer,turn,rate,dt)
-  const wheelie=!!input.trick&&p.v>6&&!air
+  const wheelie=!!input.trick&&!sliding&&p.v>6&&!air
   p.stuntTime=wheelie?(p.stuntTime||0)+dt:0
   const pitch=wheelie?(p.brake?-.38:.62+min(.32,p.stuntTime*.085)):0
   p.tilt=smooth(p.tilt||0,pitch,air?1.1:7,dt)
   const grade=clamp(opts.grade||0,-1,1)
   const hill=G*grade/sqrt(1+grade*grade)
-  const throttleSpeed=top*(road.pace+(p.dirt?((spec.looseGrip??1)-1)*.35:0))+(p.boost?18:0)
+  const cruisingSpeed=top*(road.pace+(p.dirt?((spec.looseGrip??1)-1)*.35:0))
+  const throttleSpeed=cruisingSpeed+(p.boost?min(18,.24*cruisingSpeed):0)
   const normalSpeed=speed/throttleSpeed
   const corner=abs(p.steer)*min(1,speed/13)
   const stopping=spec.brake*mass*brake*(1-.095*corner)
@@ -245,11 +293,12 @@ export function stepRide(p,input,spec,dt,opts={}) {
   const frontBite=clamp(frontShare*2,.45,1)
   const tractiveCap=(sim?11.8:17.8)*grip*reserve*rearBite
   const brakingCap=(sim?10.8:17)*grip*reserve*(1+.015*(spec.brake-17))*frontBite
-  const drive=p.brake?0:(acceleration*torque*throttle+(p.boost?13:0))*max(0,1-normalSpeed**2.18)
+  const injection=p.boost?min(13,acceleration):0
+  const drive=p.brake?0:(acceleration*torque*throttle+injection)*max(0,1-normalSpeed**2.18)*(1-.68*p.rearLock)
   const rolling=road.roll*1.85+.00148*speed*speed
   const excess=max(0,stopping/brakingCap-1,drive/tractiveCap-1)
   const overload=max(0,corner*(brake+.35*throttle+.55*(1-grip))-.28)
-  const skid=air?0:clamp((excess*.32/(sim?1+.46*excess:1)+overload*.77)*min(1,speed/8),0,1)
+  const skid=air?0:clamp(max(.94*p.rearLock,(excess*.32/(sim?1+.46*excess:1)+overload*.77)*min(1,speed/8)),0,1)
   p.slip=smooth(p.slip||0,skid,skid>.2?9:5,dt)
   if(!air){
     const reverseAllowed=opts.allowReverse!==false&&input.reverse!==false
@@ -266,7 +315,7 @@ export function stepRide(p,input,spec,dt,opts={}) {
       p.v=min(0,before+dt*min(spec.brake,brakingCap))
     }else{
       const resistance=rolling*(1-(p.boost?1:throttle))
-      const cornerDrag=speed*corner*corner*(sim?.062:.038)+p.slip*.81
+      const cornerDrag=speed*corner*corner*(sim?.062:.038)+p.slip*.81+p.rearLock*min(6,tractiveCap*.58)
       const limiter=min(18,max(0,speed-throttleSpeed)*2)
       const coast=max(0,speed-dt*(resistance+cornerDrag+limiter))*sign(before)
       p.v=max(-6.5,coast+dt*(min(drive,tractiveCap)-(speed>.15||p.gas?hill:0)))
@@ -279,7 +328,12 @@ export function stepRide(p,input,spec,dt,opts={}) {
   const v=(before+p.v)*.5
   const steerGrip=(1-p.slip*(sim?.24:.15))*(1-.33*min(1,abs(p.tilt)*1.65))
   const demand=air?0:p.steer*sign(v)*maxYaw(v,spec,opts)*steerGrip
-  const prevSlip=p.slide||0
+  // Rear lock swings the chassis out of line with its velocity. Separate
+  // that rotation from ordinary tyre deflection so entering the drift
+  // cannot instantly reverse the player's lateral motion.
+  const priorDrift=p.slide?p.driftAngle||0:0
+  const prevSlip=(p.slide||0)-priorDrift
+  p.slide=prevSlip
   let yaw=demand
   const lean=clamp(atan(v*demand/G),sim?-.86:-.7,sim?.86:.7)
   if(sim){
@@ -292,12 +346,17 @@ export function stepRide(p,input,spec,dt,opts={}) {
     p.lean=smooth(p.lean||0,lean,air?2:8,dt)
   }
   p.riderLean=smooth(p.riderLean||0,lean*(.16+.14*min(speed/28,1)),7.5,dt)
-  const heading=p.a+yaw*dt*.5-(sim?(p.slide+prevSlip)*.5:p.slide)
-  p.a+=yaw*dt
+  const heading=p.a-priorDrift+yaw*dt*.5-(sim?(p.slide+prevSlip)*.5:p.slide)
+  const breakaway=p.steer*p.rearLock*clamp(.37/grip,.26,.54)
+  p.driftAngle=air?priorDrift:smooth(priorDrift,breakaway,sim?6:8,dt)
+  if(abs(p.driftAngle)<.0001)p.driftAngle=0
+  p.slide+=p.driftAngle
+  if(!air)p.forkYaw=clamp(p.forkYaw-.7*p.driftAngle,-.54,.54)
+  p.a+=yaw*dt+p.driftAngle-priorDrift
   p.x-=sin(heading)*v*dt
   p.z-=cos(heading)*v*dt
+  suspension(p,spec,dt,road,air,sim,hill,opts.height)
   spin(p,v,dt,air,grade)
   p.distance=(p.distance||0)+abs(v)*dt
-  suspension(p,spec,dt,road,air,sim,hill)
   return p
 }

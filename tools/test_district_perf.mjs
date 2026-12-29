@@ -5,10 +5,13 @@ import {chromium} from 'playwright'
 
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--enable-precise-memory-info']})
 const url=new URL('../Sandala.html',import.meta.url).href
+const rain=process.argv.includes('--rain')
 
-function instrument(){
- localStorage.sandala=JSON.stringify({cash:900,owned:[0,138],id:138,graphics:1,
-   quality:1,adaptive:false,simulation:true,autoGas:false,assist:true})
+const tier=process.argv.includes('--high')?2:1
+function instrument(graphics){
+ localStorage.sandala=JSON.stringify({cash:900,owned:[0,138],id:138,graphics,
+   quality:1,adaptive:false,simulation:true,autoGas:false,assist:true,
+   district:{liveSettings:true,weather:'clear',season:'spring',clock:'9',adhan:false}})
  const probe=window.districtProbe={stamp:0,active:false,frames:[],canvas:null,speed:null}
  const raf=requestAnimationFrame.bind(window)
  window.requestAnimationFrame=callback=>raf(t=>{probe.stamp=t;callback(t)})
@@ -77,10 +80,16 @@ async function profile(mobile){
    page.setDefaultTimeout(45000)
    page.on('pageerror',e=>errors.push(e.message))
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
-   await page.addInitScript(instrument)
+   await page.addInitScript(instrument,tier)
    await page.goto(url)
    await page.locator('body:not(.loading) [data-a=explore]').click()
    await page.locator('.exploring #road:not(:empty)').waitFor({state:'attached'})
+   if(rain){
+     await page.locator('[data-a=map]:visible').first().click()
+     await page.locator('[data-opt=weather]').selectOption('rain')
+     await page.locator('.atlas-list button').first().click()
+     await page.locator('[data-nav=jump]').click()
+   }
    const cdp=mobile?await page.context().newCDPSession(page):null
    async function throttle(down){
      if(!mobile)return down?page.keyboard.down('w'):page.keyboard.up('w')
@@ -101,6 +110,15 @@ async function profile(mobile){
      assert.ok(report.frames>2&&report.callsPerFrame>0&&report.trianglesPerFrame>1000)
      assert.ok(report.movingPct>=90&&report.meanKph>=8)
    }
+   if(process.argv.includes('--streets')){
+     await page.locator('[data-a=map]:visible').first().click()
+     await page.locator('[data-nav=streets]').click()
+     await page.locator('[data-nav=streetride]').click()
+     await page.waitForFunction(()=>document.querySelector('#task').textContent.includes('1/6'))
+     await ride('marj-street',2150)
+     assert.deepEqual(errors,[])
+     return
+   }
    await ride('village',2150)
    await page.locator('[data-a=map]:visible').first().click()
    await page.locator('.atlas-list button').nth(4).click()
@@ -116,7 +134,7 @@ async function profile(mobile){
 }
 
 try{
- console.log('Portable Chrome '+browser.version()+' • medium • adaptive off • spring 09:00 • Thunder X1')
+ console.log('Portable Chrome '+browser.version()+' • '+(tier===2?'high':'medium')+' • 1x • adaptive off • spring 09:00 • Thunder X1 • '+(rain?'rain':'clear'))
  await profile(true)
  await profile(false)
 }finally{await browser.close()}

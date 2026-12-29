@@ -1,24 +1,28 @@
 import engineURL from './music-5s-bb1afbd80acd.wav?url'
-import {createStreetSound} from './streetSound.js'
+import {districtAudio} from './districtAudio.js'
+
+// Resonance of each menu switch in Hz. Keep the attack audible on a phone
+// even when the low end of the heavier ignition switches drops out.
+const switchHz={
+ focus:690,explore:285,play:316,events:377,garage:235,dealer:420,shop:480,
+ settings:535,help:615,full:455,audio:570
+}
 
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
 export function createAudio(){
- let ctx,master,engine,bus,wind,hiss,road,siren,slide,sample,rev,low,high,room,noise
- let motor,intake,exhaust,grit,rain,street,ear,engineLevel=1,effectLevel=1,muted=false
+ let ctx,master,engine,bus,wind,hiss,road,siren,sirenPan,slide,sample,rev,low,high,room,noise
+ let motor,intake,exhaust,grit,rain,engineLevel=1,effectLevel=1,muted=false
  let lastShift=0,lastFall=false,lastBoost=false,beepAt=0,volume=.65,cutUntil=0
  const unit=x=>Math.min(1,Math.max(0,Number(x)||0))
  function gain(v=0,to=bus){
    const node=ctx.createGain();node.gain.value=v;node.connect(to);return node
  }
- const targets=new WeakMap()
  function set(param,value,ramp=.06){
-   if(targets.get(param)===value)return
-   targets.set(param,value)
    param.setTargetAtTime(value,ctx.currentTime,ramp)
  }
  function loop(buffer){
-   const source=ctx.createBufferSource(),level=gain(0,street.dry)
+   const source=ctx.createBufferSource(),level=gain(0,engine)
    source.buffer=buffer;source.loop=true;source.connect(level);source.start()
    return {source,level:level.gain}
  }
@@ -28,7 +32,7 @@ export function createAudio(){
    const filter=ctx.createBiquadFilter()
    filter.type='bandpass';filter.frequency.value=freq;filter.Q.value=q
    const levelNode=gain(0,to)
-   source.connect(filter).connect(levelNode);source.start(0,Math.random()*noise.duration)
+   source.connect(filter).connect(levelNode);source.start()
    return {source,filter,level:levelNode.gain}
  }
  function wave(type,hz,to=bus){
@@ -36,7 +40,7 @@ export function createAudio(){
    node.type=type;node.frequency.value=hz;node.connect(level);node.start()
    return {source:node,level:level.gain}
  }
- function oneShot(type,hz,endHz,len,level,delay=0,to=bus){
+ function oneShot(type,hz,endHz,len,level,delay=0,to=bus,attack=.008){
    if(!ctx)return
    const t=ctx.currentTime+delay,out=gain(0,to),source=type==='noise'?ctx.createBufferSource():ctx.createOscillator()
    let node=source
@@ -50,12 +54,27 @@ export function createAudio(){
      }
    }else source.type=type
    if(hz){node.frequency.setValueAtTime(hz,t);node.frequency.exponentialRampToValueAtTime(endHz,t+len)}
-   out.gain.setValueAtTime(.0001,t);out.gain.linearRampToValueAtTime(level,t+.008)
+   out.gain.setValueAtTime(.0001,t);out.gain.linearRampToValueAtTime(level,t+attack)
    out.gain.exponentialRampToValueAtTime(.0001,t+len)
-   node.connect(out)
-   if(type==='noise')source.start(t,Math.random()*(noise.duration-len-.02))
-   else source.start(t)
-   source.stop(t+len+.02)
+   node.connect(out);source.start(t);source.stop(t+len+.02)
+ }
+ function cue(action){
+   if(!ctx||muted||!volume||!effectLevel)return
+   if(!Object.hasOwn(switchHz,action)){
+     oneShot('sine',520,390,.062,.072)
+     return
+   }
+   // A short detent, the body of the switch, then the spring snapping back.
+   // Synthesize immediately on the FX bus, without waiting for engine decode.
+   const hz=switchHz[action],focus=action==='focus'
+   const launch=action==='explore'||action==='play'||action==='events'
+   // Leave a few render quanta for a newly opened context or an unmuting bus.
+   const delay=action==='audio'?.035:.012
+   oneShot('noise',2250+hz*2,720,.041,focus?.078:.23,delay,bus,.0015)
+   oneShot('triangle',hz*1.34,hz*.56,focus?.045:.105,focus?.078:.21,delay,bus,.003)
+   if(focus)return
+   oneShot('sine',hz*2.9,hz*2.37,.075,.084,delay+(launch?.043:.021),bus,.002)
+   if(launch)oneShot('noise',320,1950,.245,.225,delay+.01,bus,.025)
  }
  function event(name){
    // Short physical transients and timing signals, with independent envelopes.
@@ -91,47 +110,62 @@ export function createAudio(){
    }
    return loop(part)
  }
+ function resume(){
+   if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{})
+ }
  function unlock(){
-   if(ctx){if(ctx.state==='suspended')ctx.resume();return}
+   if(ctx){resume();return}
    const Context=window.AudioContext||window.webkitAudioContext
    if(!Context)return
    ctx=new Context()
+   resume()
    const comp=ctx.createDynamicsCompressor()
    comp.threshold.value=-14;comp.ratio.value=6;comp.connect(ctx.destination)
-   ear=ctx.createBiquadFilter()
-   ear.type='lowpass';ear.Q.value=-3;ear.frequency.value=19000
-   ear.connect(comp)
-   master=gain(muted?0:volume,ear)
+   master=gain(muted?0:volume,comp)
    engine=gain(engineLevel,master)
    bus=gain(effectLevel,master)
    noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
    const data=noise.getChannelData(0)
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
    wind=filtered(360,.6);hiss=filtered(4300,.6);road=filtered(175,.42);room=filtered(240,.8)
-   siren=wave('triangle',810);slide=wave('sine',940)
+   sirenPan=ctx.createStereoPanner?.()
+   sirenPan?.connect(bus)
+   siren=wave('triangle',810,sirenPan);slide=wave('sine',940)
    grit=filtered(1680,1.25);rain=filtered(2350,.41)
-   street=createStreetSound({ctx,engine,bus,gain,set,filtered,wave,oneShot})
    // A short pressure pulse per crank cycle supplies the low orders beneath
    // the recording. Open the exhaust filter with load rather than just gain.
    exhaust=ctx.createBiquadFilter()
    exhaust.type='lowpass';exhaust.Q.value=.61;exhaust.frequency.value=360
-   exhaust.connect(street.dry)
+   exhaust.connect(engine)
    const orders=Float32Array.of(0,1,.72,.5,.21,.26,.13,.08,.05,.034,.027)
    rev=wave('sine',21,exhaust)
    rev.source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(orders.length),orders))
-   motor=wave('sine',48,street.dry)
-   intake=filtered(660,.89,street.dry)
+   motor=wave('sine',48,engine)
+   intake=filtered(660,.89,engine)
    fetch(engineURL).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).then(track=>{
      sample=track;low=clip(.08,1.38);high=clip(3.08,4.21)
    }).catch(err=>console.warn('Audio decode',err))
  }
  let lastStep=-1,doorOpen=false
- function update(p,mode,racers=p.race?.racers){
+ let environment,pending
+ function district(rider,echo,options,helmet){
+   if(ctx)pending={rider,echo,options,helmet}
+ }
+ function update(p,mode){
    if(!ctx)return
    const time=ctx.currentTime
+   // Only the current exploration frame may keep its soundscape open.
+   // The same audio context is reused for menus, the showroom and races.
+   const local=mode==='ride'&&pending?.rider===p&&pending
+   pending=null
+   if(local&&!muted&&volume>0&&effectLevel>0){
+     environment??=districtAudio(ctx,bus,noise)
+     environment.update(p,local.echo,local.options,local.helmet)
+   }else environment?.pause()
    const entry=mode&&p.entry
    const phase=entry?(entry.reverse?6-entry.elapsed:entry.elapsed):0
-   const step=phase>2.43?Math.floor((phase-2.43)*2.8):-1
+   const onFoot=local&&local.options.walking
+   const step=onFoot?Math.floor(p.walkDistance/.73):phase>2.43?Math.floor((phase-2.43)*2.8):-1
    if(step>=0&&step!==lastStep){
      oneShot('sine',136,52,.138,.146)
      oneShot('noise',0,0,.077,.037)
@@ -141,11 +175,12 @@ export function createAudio(){
      oneShot('sine',164,93,.28,.034)
    }
    lastStep=step;doorOpen=phase>4.55
-   const ride=mode==='ride'||mode==='race',fall=ride&&p.fall>0,running=ride&&!fall
+   const ride=mode==='ride'||mode==='race',fall=ride&&p.fall>0,running=ride&&!fall&&!onFoot
    const v=running?Math.abs(p.v):0,t=Math.min(1,v/55),rpm=running?(p.rpm??1200):1200,r=unit(rpm/12000)
    const electric=p.electric??p.spec?.electric
    const combustion=running&&!electric
-   const water=p.weather==='rain'||p.weather==='wet'||p.weather==='storm'
+   const weather=local?local.options.weather:p.weather
+   const water=weather==='rain'||weather==='wet'||weather==='storm'
    const wet=water||p.surface==='wet',sand=p.surface==='sand'
    const loose=sand||p.surface==='dirt'||p.dirt
    const ground=running&&!(p.airHeight>.015)
@@ -161,8 +196,6 @@ export function createAudio(){
    const cut=upshift||time<cutUntil||p.shift>0
    const power=combustion?(cut?.33:1):0
    const ramp=cut?.012:.041
-   set(ear.frequency,running&&p.camera===3?2550:19000,.075)
-   street.update(p,running,racers,v,load,ground,loose,water)
    if(low){
      // Measured spacing between harmonic bands in these two extracts is
      // about 27 and 69 Hz. Match them to the same shaft speed while blending.
@@ -185,18 +218,19 @@ export function createAudio(){
    set(motor.level,!running?0:rotation*(electric?.017+.042*load+.024*brake:.002+.005*t),.045)
    set(wind.filter.frequency,210+470*t)
    set(wind.level,.22*t*t+(running&&p.weather==='snow'?.056+.018*Math.sin(time*1.3):0))
-   set(rain.level,running&&water?.049+.022*t:0,running?.22:.025)
+   set(rain.level,(running||onFoot)&&water?.049+.022*t:0,.22)
    set(hiss.level,running&&p.boost?.085:0)
    set(road.filter.frequency,(sand?105:loose?172:wet?540:228)+130*t)
    set(road.level,ground?(sand?.34:loose?.25:wet?.11:.068)*unit(v/14):0)
    set(grit.filter.frequency,sand?630:loose?1100:wet?2980:2350-930*slip)
-   set(grit.level,ground?(.21*slip+.057*brake+(sand?.067:wet?.034:loose?.059:0))*unit(v/12):0)
+   set(grit.level,ground?(.21*slip+.057*brake+(sand?.067:wet?.034:0))*unit(v/12):0)
    set(slide.source.frequency,1040-370*slip+(38+85*slip)*Math.sin(time*21))
    set(slide.level,ground&&!loose&&v>6?.048*slip+.019*brake:0)
    const stands=running&&(p.race||mode==='race')
    set(room.filter.frequency,stands?825:240)
    set(room.level,mode==='hospital'?.039:mode==='showroom'?.025:stands?.081+.018*Math.sin(time*3):0)
    const patrol=running?unit(p.siren):0
+   if(sirenPan)set(sirenPan.pan,p.sirenPan||0)
    set(siren.source.frequency,patrol?770+245*Math.sin(time*9):870+256*Math.sin(time*6))
    set(siren.level,fall?Math.min(.115,p.fall*.05):.048*patrol*patrol)
    if(fall&&!lastFall){oneShot('noise',0,0,.69,.22);oneShot('sine',130,26,.57,.46)}
@@ -209,8 +243,11 @@ export function createAudio(){
    if(mode==='hospital'&&time>beepAt){oneShot('sine',950,950,.11,.1);beepAt=time+.92}
    lastFall=fall;lastBoost=p.boost;lastShift=combustion?p.gear:0
  }
- return {unlock,update,event,
-   volume(v){volume=unit(v);if(master&&!muted)set(master.gain,volume)},
+ let onLevel
+ return {unlock,update,event,district,
+   get context(){return ctx},
+   observeVolume(fn){onLevel=fn;fn({volume,muted});return ()=>{onLevel=null}},
+   volume(v){volume=unit(v);if(master&&!muted)set(master.gain,volume);onLevel?.({volume,muted})},
    mix(eng,fx){
      engineLevel=unit(eng);effectLevel=unit(fx)
      if(engine)set(engine.gain,engineLevel)
@@ -247,7 +284,7 @@ export function createAudio(){
        src.start(t,Math.random()*2,len)
      }
    },
-   cue(){oneShot('sine',520,390,.062,.072)},
+   cue,
    throttle(pitch,electric=false){
      if(!ctx)return
      if(electric){
@@ -277,6 +314,11 @@ export function createAudio(){
      vol.gain.setTargetAtTime(0,ctx.currentTime+3.25/pitch,.11)
      return ()=>set(vol.gain,0,.03)
    },
-   mute(paused){muted=!!paused;if(master)set(master.gain,muted?0:volume,.03)}
+   mute(paused){
+     muted=!!paused
+     onLevel?.({volume,muted})
+     if(muted){pending=null;environment?.pause()}
+     if(master)set(master.gain,muted?0:volume,.03)
+   }
  }
 }

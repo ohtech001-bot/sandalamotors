@@ -27,7 +27,7 @@ try{
  await size(390,844)
  await screenshot('race-portrait')
  await page.locator('#rotatePhone:modal').waitFor()
- await size(640,360)
+ await size(740,360)
  await action('profile');await screenshot('race-profile')
  await action('menu');await action('mode-quick')
  await action('track-4')

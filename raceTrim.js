@@ -94,6 +94,7 @@ function paintFilm(parent,geometry,uv,draw,sideOnly=true){
       if(p.getX(a)*p.getX(b)<=0||p.getX(a)*p.getX(c)<=0)continue
       if(Math.min(t.getX(a),t.getX(b),t.getX(c))>1||Math.max(t.getX(a),t.getX(b),t.getX(c))<0)continue
       if(Math.min(t.getY(a),t.getY(b),t.getY(c))>1||Math.max(t.getY(a),t.getY(b),t.getY(c))<0)continue
+      if(Math.abs(p.getX(a))+Math.abs(p.getX(b))+Math.abs(p.getX(c))<.214)continue
       indices.push(a,b,c)
     }
     geo.setIndex(indices)
@@ -133,9 +134,26 @@ export function graphics(mesh,bike,big,dirt,key,id){
     return
   }
   const style=id%3
+  // Project a scalloped perforated grip and enamel badge directly onto
+  // each side of the tank. The texture stays independent of custom paint.
+  if(!dirt&&!big){
+    paintFilm(mesh,mesh.geometry,(x,y,z)=>[
+      .5-Math.sign(x)*(z+.886)/.49,(y-.742)/.322
+    ],ctx=>{
+      ctx.save()
+      const pad=new Path2D('M110 156 Q150 112 254 135 L755 184 Q1005 208 924 405 L823 486 L154 432 Z')
+      ctx.fillStyle='#0c111c';ctx.fill(pad);ctx.clip(pad)
+      for(let row=0;row<21;row++)for(let j=0;j<38;j++){
+        ctx.fillStyle=row%2?'#1d2330':'#252a33'
+        ctx.beginPath();ctx.ellipse(100+j*24+(row%2)*12,138+row*20,9,8,.08,0,Math.PI*2);ctx.fill()
+      }
+      ctx.restore()
+      slashBadge(ctx,bike.brand.toUpperCase(),bike.accent||'#d8e5f4')
+    })
+  }
   // Each model has an enamel side transfer, separate from its paint tint.
   paintFilm(mesh,mesh.geometry,(x,y,z)=>{
-    const center=dirt?-.865:big?-1.265:-1.043
+    const center=dirt?-.865:big?-1.265:-.973
     const u=.5-Math.sign(x)*(z-center)/(dirt?.63:big?.55:.83)
     const v=.5+(y-(dirt?.852:big?.638:.628)+(z-center)*(dirt?.33:big?.34:.285))/(dirt?.4:big?.35:.41)
     return [u,v]
@@ -159,7 +177,10 @@ export function graphics(mesh,bike,big,dirt,key,id){
         ctx.beginPath()
         for(const [x,y] of [[88,91],[670,185],[572,220],[946,276],[322,446],[442,334],[94,313],[249,246]])ctx.lineTo(x,y)
         ctx.closePath();ctx.fill()
-        slash(mid-212,202,476,99,77,ink)
+        slash(mid-210,160,459,135,77,ink)
+        for(let i=0;i<4;i++)slash(183+i*36,305,19,64,46,white)
+        slash(97,89,499,8,5,white)
+        slash(mid+245,160,10,138,80,white)
       }else if(bike.build==='phantom'){
         slash(mid-340,192,708,134,117,ink)
         for(let i=0;i<5;i++)slash(mid-310+i*67,314,53,85-i*11,82-i*11,bike.accent)
@@ -170,8 +191,8 @@ export function graphics(mesh,bike,big,dirt,key,id){
         slash(161,314,682,16,12,bike.accent)
         for(let i=0;i<3;i++)slash(220+i*50,107,26,108,77,white)
       }
-      lettering(ctx,model.toUpperCase(),mid-17,286,height,width*1.45,white)
-      lettering(ctx,bike.brand.toUpperCase(),mid+5,199,28,202,silver,false)
+      lettering(ctx,model.toUpperCase(),mid-17,282,height,width*1.45,white)
+      lettering(ctx,bike.brand.toUpperCase(),mid+5,199,28,202,white,false)
       return
     }
     const primary=style===1?silver:white
@@ -185,6 +206,15 @@ export function graphics(mesh,bike,big,dirt,key,id){
     lettering(ctx,model.toUpperCase(),mid-17,288,height,width,white)
     lettering(ctx,bike.brand.toUpperCase(),mid-85,208,28,173,white,false)
   })
+}
+
+function slashBadge(ctx,brand,accent){
+  ctx.beginPath()
+  ctx.moveTo(258,65);ctx.lineTo(788,65);ctx.lineTo(699,163);ctx.lineTo(169,163)
+  ctx.fillStyle='#0f1623';ctx.fill()
+  lettering(ctx,brand,486,136,61,405,'#ffffff')
+  ctx.fillStyle=accent
+  for(let i=0;i<3;i++)ctx.fillRect(240+i*146,158,136,9)
 }
 
 export function headlamp(geometry,mat){
@@ -218,12 +248,12 @@ export function headlamp(geometry,mat){
 function tire(front,mesh,radius,big){
   // The original R3 tire has just a few radial sections and no tread.
   // Sweep a rounded section around the axle with continuous UVs.
-  const width=front?(big?.066:.057):big?.098:.081
+  const width=front?(big?.066:.057):big?.098:.078
   const lip=big?.216:front?.223:.224
   const cross=[[.56,lip-.008],[.85,lip],[.975,lip+.012],[1,lip+.025],[.94,radius-.025],
     [.78,radius-.015],[.55,radius-.006],[.32,radius-.002],[0,radius]]
   const profile=[...cross,...cross.slice(0,-1).reverse().map(([x,r])=>[-x,r])]
-  const points=[],uv=[],indices=[],n=profile.length,segments=72
+  const points=[],uv=[],indices=[],n=profile.length,segments=64
   for(let j=0;j<=segments;j++){
     const a=j*2*Math.PI/segments
     for(let i=0;i<n;i++){
@@ -252,18 +282,23 @@ function tire(front,mesh,radius,big){
   mesh.position.set(0,0,0)
   const mat=mesh.material
   mat.vertexColors=false
-  mat.roughness=.66
+  mat.roughness=.71
   mat.color.set(0xffffff)
   mat.map=texture(mat,256,512,ctx=>{
     const grad=ctx.createLinearGradient(0,0,256,0)
-    for(const [pos,c] of [[0,'#0b0b0d'],[.14,'#16181b'],[.29,'#33353a'],[.42,'#262932'],[.5,'#414247'],[.58,'#262932'],[.71,'#33353a'],[.86,'#16181b'],[1,'#0b0b0d']])grad.addColorStop(pos,c)
+    for(const [pos,c] of [[0,'#0b0d10'],[.14,'#1c1d20'],[.29,'#2a2b2e'],[.42,'#333638'],[.5,'#484948'],[.58,'#333638'],[.71,'#2a2b2e'],[.86,'#1c1d20'],[1,'#0b0d10']])grad.addColorStop(pos,c)
     ctx.fillStyle=grad
     ctx.fillRect(0,0,256,512)
     // Directional water channels with polished lips and scuffed shoulders.
     for(let i=0;i<256;i++){
-      ctx.fillStyle=i%3?'#c2bfad0a':'#02051620'
+      ctx.fillStyle=i%3?'#c2bfad0a':'#0205163b'
       ctx.fillRect(i,0,1,512)
     }
+    for(let i=0;i<2650;i++){
+      ctx.fillStyle=i%2?'#c3cacb19':'#05060530'
+      ctx.fillRect(52+(i*17.713)%151,(i*i*1.7)%512,1,2+i%7)
+    }
+    if(front){ctx.fillStyle='#090b0e';ctx.fillRect(126,0,4,512)}
     for(let n=-1;n<5;n++)for(const side of [-1,1]){
       const pos=n*128+(side===1?64:0)
       const channel=(x,y,d,h)=>{
@@ -273,32 +308,42 @@ function tire(front,mesh,radius,big){
           ctx.quadraticCurveTo(128+side*(x+d*.22),pos+y+h*.51+lip*3,128+side*(x+d),pos+y+h+lip*2)
           ctx.lineTo(128+side*(x+d+.6),pos+y+h-13)
           ctx.quadraticCurveTo(128+side*(x+d*.29),pos+y+h*.46,128+side*x,pos+y)
-          ctx.fillStyle=lip?'#656667':'#050608'
+          ctx.fillStyle=lip?'#797e80':'#05060a'
           ctx.fill()
         }
       }
-      channel(big?20:7,0,big?54:70,88)
-      channel(42,2,36,53)
-      if(!big)channel(22,90,51,63)
+      channel(big?8:5,0,big?64:70,105)
+      channel(38,2,42,58)
+      channel(21,83,50,60)
     }
     for(const side of [-1,1]){
-      for(const x of [94,97,114]){
-        ctx.fillStyle=x===97?'#060708':'#35373b'
-        ctx.fillRect(128+x*side,0,1.5,512)
-      }
       ctx.save();ctx.translate(128+side*105,256);ctx.rotate(-side*Math.PI/2)
-      ctx.fillStyle='#44474d';ctx.textAlign='center';ctx.font='900 14px Arial'
-      ctx.fillText(big?'SM • TRACK 01':'SM • ROAD SPORT',0,5,164)
-      ctx.font='bold 11px Arial'
-      ctx.fillText((front?big?'120/70':'110/70':big?'190/55':'150/60')+' ZR17',151,4,94)
-      ctx.fillText('ROTATION   ➤',-149,4,94)
+      ctx.fillStyle='#777879';ctx.textAlign='center';ctx.font='italic 900 17px Arial'
+      ctx.fillText(big?'SM  RACING':'TORQUE  SPORT',-76,7,146)
+      ctx.font='bold 12px Arial'
+      ctx.fillText(front?'120/70 ZR17':big?'190/55 ZR17':'150/60 R17',108,5,111)
+      ctx.fillStyle='#e7a548'
+      for(let j=0;j<3;j++)ctx.fillRect(-195+j*10,-6,6,12)
       ctx.restore()
     }
   })
   mat.map.wrapT=T.RepeatWrapping
   mat.map.repeat.y=5
-  mat.bumpMap=mat.map
-  mat.bumpScale=.043
+  // Precompute tangent-space bevels from the compound and cut channels.
+  const data=mat.map.image.getContext('2d').getImageData(0,0,256,512).data
+  const normal=new Uint8Array(data.length)
+  for(let i=0;i<data.length;i+=4){
+    const dx=(data[i-4]||0)-(data[i+4]||0)
+    const dy=data[(i+1024)%data.length]-data[(i-1024+data.length)%data.length]
+    const k=127/Math.hypot(dx,dy,80)
+    normal[i]=128+dx*k;normal[i+1]=128+dy*k;normal[i+2]=128+80*k;normal[i+3]=255
+  }
+  const relief=new T.DataTexture(normal,256,512)
+  relief.flipY=true;relief.generateMipmaps=true
+  relief.magFilter=T.LinearFilter;relief.minFilter=T.LinearMipmapLinearFilter
+  relief.wrapT=T.RepeatWrapping;relief.repeat.y=5;relief.needsUpdate=true
+  mat.normalMap=relief;mat.normalScale.set(.58,.73)
+  mat.addEventListener('dispose',()=>relief.dispose())
 }
 
 export function runningGear(wheels,big,dirt,color,id){
@@ -307,17 +352,41 @@ export function runningGear(wheels,big,dirt,color,id){
     if(!dirt){
       const rubber=w.children.find(m=>m.material.roughness>.8)
       if(rubber)tire(front,rubber,w.position.y,big)
+    }else{
+      // The reduced motocross meshes have only a few tall centre lugs.
+      // Offset the shoulder blocks to keep a dirt channel between rows.
+      const pieces=[]
+      for(let k=0;k<38;k++){
+        const angle=k*Math.PI/19
+        for(const side of [-1,1]){
+          const x=side*(front?.029:.043),r=front?.324:.313
+          const lug=new T.BoxGeometry(front?.022:.031,.028,.032)
+          lug.rotateY(side*.38).translate(x,r,0).rotateX(angle+(side<0?.077:0))
+          pieces.push(lug)
+        }
+      }
+      const tread=new T.Mesh(mergeGeometries(pieces),new T.MeshStandardMaterial({color:0x202224,roughness:.81}))
+      w.add(tread)
     }
     const radius=dirt?(front?.253:.222):big?.217:.221
     const offset=dirt?(front?.022:.032):big?(front?.068:.092):front?.046:.056
     const band=new T.MeshStandardMaterial({color,metalness:.48,roughness:.28,side:T.DoubleSide})
     band.userData.paint=true
-    const width=id%3===2?.006:.0045
-    for(const side of [-1,1]){
-      const rim=new T.Mesh(new T.RingGeometry(radius-width,radius,84,1),band)
-      rim.position.x=side*offset
-      rim.rotation.y=side*Math.PI/2
-      w.add(rim)
+    const width=id%3===2?.007:.0054
+    const rims=[-1,1].map(side=>new T.RingGeometry(radius-width,radius,80).rotateY(side*Math.PI/2).translate(side*offset,0,0))
+    w.add(new T.Mesh(mergeGeometries(rims),band))
+    if(!big&&!dirt)rotor(w,front?.148:.098,[front?.077:.095])
+    if(!front&&!dirt){
+      const parts=[],x=big?-.106:-.098,r=big?.106:.098
+      const ring=new T.RingGeometry(r*.67,r,48).rotateY(-Math.PI/2).translate(x,0,0)
+      parts.push([ring,0x726351])
+      for(let i=0;i<6;i++){
+        const a=i*Math.PI/3
+        const spoke=new T.BoxGeometry(.012,.074,.019).translate(x,.041,0).rotateX(a)
+        const pin=new T.CylinderGeometry(.006,.006,.014,6).rotateZ(Math.PI/2).translate(x,.075,0).rotateX(a)
+        parts.push([spoke,0x33383f],[pin,0xcecbbe])
+      }
+      combined(w,parts,.63,.33)
     }
     if(big&&front)rotor(w,.158,[.0778,-.0778])
     if(big&&!front)rotor(w,.111,[-.079])
@@ -378,8 +447,10 @@ function combined(group,parts,metalness=.57,roughness=.34){
     geo.setAttribute('color',new T.BufferAttribute(colors,3))
   }
   const geo=mergeGeometries(parts.map(([g])=>g))
-  group.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,metalness,roughness,side:T.DoubleSide})))
+  const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,metalness,roughness,side:T.DoubleSide}))
+  group.add(mesh)
   for(const [g] of parts)g.dispose()
+  return mesh
 }
 
 // Tapered can, heat-coloured outlet and two cinch bands. Model the hollow
@@ -393,82 +464,49 @@ export function silencer(group,big,dirt){
   const radius=dirt?.047:.061
   const length=dirt?.22:.276
   function sleeve(start,end,r1,r2,colour,closed=false){
-    const geo=new T.CylinderGeometry(radius*r2,radius*r1,end-start,20,1,!closed)
+    const geo=new T.CylinderGeometry(radius*r2,radius*r1,end-start,24,1,!closed)
+    // Only the barrel uses the woven artwork. Keep ferrules on white UV.
+    const uv=geo.attributes.uv
+    if(start!==-length)for(let i=0;i<uv.count;i++)uv.setXY(i,.001,.001)
     const center=tip.clone().addScaledVector(axis,(start+end)/2)
     geo.applyQuaternion(rot).translate(center.x,center.y,center.z)
     parts.push([geo,colour])
   }
   sleeve(-length-.037,-length,.68,1,0x7f8795)
-  sleeve(-length,-.045,1,1,dirt?0x8a8e9c:0x333944)
+  sleeve(-length,-.045,1,1.016,0xffffff)
   for(const t of [-length+.015,-.063]){
     sleeve(t,t+.011,1.027,1.027,0xc1c6ce)
     sleeve(t+.011,t+.016,1.029,1.029,0x11151f)
   }
-  sleeve(-.045,-.021,1,.81,0x6c747f)
-  sleeve(-.021,-.014,.81,.618,0xc6b395)
-  sleeve(-.014,-.005,.618,.618,0x5f6497)
-  sleeve(-.005,0,.618,.544,0x989ba6)
-  sleeve(0,-.005,.544,.49,0x434655)
-  sleeve(-.005,-.026,.49,.46,0x101217)
-  sleeve(-.026,-.025,.46,.46,0x060709,true)
-  combined(group,parts,.67,.31)
+  sleeve(-.045,-.024,1.017,.912,0x252832)
+  sleeve(-.024,-.021,.912,.88,0x898f96)
+  sleeve(-.021,-.019,.88,.745,0x191c23)
+  sleeve(-.019,-.015,.745,.715,0xcaa46c)
+  sleeve(-.015,-.009,.715,.714,0x785479)
+  sleeve(-.009,-.002,.714,.69,0x344aab)
+  sleeve(-.002,0,.69,.685,0x7dc9d4)
+  sleeve(0,-.001,.685,.623,0xcbcdd0)
+  sleeve(-.001,-.013,.623,.595,0x323540)
+  sleeve(-.013,-.035,.595,.565,0x101217)
+  sleeve(-.035,-.034,.565,.565,0x040609,true)
+  const body=combined(group,parts,.62,.28)
+  body.material.map=texture(body.material,512,256,ctx=>{
+    ctx.fillStyle=dirt?'#afb4bf':'#1e2431';ctx.fillRect(0,0,512,256)
+    ctx.fillStyle=dirt?'#c1c5ca':'#3e4757'
+    for(let j=0;j<64;j++)for(let k=0;k<128;k++)if((j+k)%4<2)ctx.fillRect(k*4,j*4,4,4)
+    ctx.fillStyle='#ffffff';ctx.fillRect(0,244,12,12)
+    ctx.translate(114,121);ctx.rotate(Math.PI/2)
+    ctx.fillStyle='#10151c';ctx.beginPath();ctx.roundRect(-73,-28,146,56,7);ctx.fill()
+    ctx.strokeStyle='#b6bdc5';ctx.lineWidth=3;ctx.stroke()
+    ctx.transform(1,0,-.25,1,0,0)
+    ctx.fillStyle='#ff5633';ctx.font='bold 43px Arial';ctx.fillText('S',-59,15)
+    ctx.fillStyle='#f7f9ff';ctx.fillText('M',-32,15)
+    ctx.font='bold 16px Arial';ctx.fillText('EVO',12,0)
+    ctx.fillStyle='#ffbb38';ctx.fillRect(14,6,43,8)
+  })
   return tip
 }
 
-// A segmented, brake-responsive lens replacing the short rectangular
-// strip. The colour is carried in the geometry, keeping a single LED draw.
-export function tailLens(big,dirt,riding=true){
-  const parts=[],scale=dirt?.48:big?.65:1
-  const band=(x1,y1,x2,y2,h,z,color,thickness=.005)=>{
-    const dx=x2-x1,dy=y2-y1
-    const g=new T.BoxGeometry(Math.hypot(dx,dy)*scale,h,thickness)
-    g.rotateZ(Math.atan2(dy,dx)).translate((x1+x2)*scale*.5,(y1+y2)*scale*.5,z)
-    const colors=new Float32Array(3*g.attributes.position.count)
-    const c=new T.Color(color)
-    for(let i=0;i<colors.length;i+=3)c.toArray(colors,i)
-    g.setAttribute('color',new T.BufferAttribute(colors,3))
-    parts.push(g)
-  }
-  // The stock tail slopes upward. Recess the lower LED row and wrap the
-  // side strips in a deep housing tied to the underside of the seat.
-  band(-.065,0,.065,0,dirt?.018:.029,-.015,0x280b0a,.029)
-  for(const side of [-1,1]){
-    band(.058*side,0,.086*side,.017,.019,-.015,0x37100f,.029)
-    band(0,0,.061*side,.001,.014,.001,0xff1708)
-    band(.06*side,.001,.081*side,.017,.012,.001,0xfd2711)
-    if(!dirt){
-      for(let j=0;j<5;j++){
-        const x=.004+j*.011
-        band(x*side,.001,(x+.007)*side,.001,.004,.005,0xffb98d)
-      }
-      band(.002*side,-.015,.047*side,-.012,.005,-.001,0xff321b)
-      band(.061*side,.002,.079*side,.016,.004,.005,0xff8964)
-    }
-  }
-  const g=mergeGeometries(parts)
-  for(const part of parts)part.dispose()
-  const tail=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,toneMapped:false}))
-  tail.position.set(0,dirt?.976:big?.964:.918,dirt?.165:big?.183:.224)
-  if(!dirt)tail.rotation.x=.44
-  if(riding){
-    // A tightly masked optical halo follows the existing brake intensity.
-    // No post-processing pass or additional point lights.
-    const mat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,toneMapped:false,
-      blending:T.AdditiveBlending})
-    mat.map=texture(mat,128,128,ctx=>{
-      const glow=ctx.createRadialGradient(64,64,0,64,64,64)
-      for(const [offset,color] of [[0,'#ff5029'],[.2,'#ff2008bb'],[.58,'#ff160042'],[1,'#ff160000']])glow.addColorStop(offset,color)
-      ctx.fillStyle=glow
-      ctx.fillRect(0,0,128,128)
-    })
-    const bloom=new T.Mesh(new T.PlaneGeometry(.46*scale,.24*scale),mat)
-    bloom.position.z=.022
-    bloom.rotation.x=-tail.rotation.x
-    bloom.onBeforeRender=()=>{mat.opacity=tail.material.color.r>1?.88:.19}
-    tail.add(bloom)
-  }
-  return tail
-}
 
 // A bolted clutch housing, chain rollers and fins restore missing mechanical
 // detail on the off-road model. Fixed parts move with the frame, not the wheel.

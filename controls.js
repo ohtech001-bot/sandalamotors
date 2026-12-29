@@ -15,6 +15,15 @@ function button(pad,index){
   return b?clamp(b.value??Number(b.pressed),0,1):0
 }
 
+// Only called by active ride handlers. Menus and form inputs retain their
+// shortcuts. Some browsers reserve Ctrl+W even during gameplay.
+export function guardRideKey(e){
+  if(e.code.startsWith('Arrow')||e.code==='Space'||
+    e.ctrlKey&&['KeyW','KeyA','KeyS','KeyD','KeyR','KeyC','KeyE','KeyM','KeyF','KeyQ'].includes(e.code)){
+    e.preventDefault()
+  }
+}
+
 export function createControls(save){
   const win=globalThis.window
   let angle,neutral,screenAngle,lastSample=0,active=false,disposed=false
@@ -92,9 +101,11 @@ export function createControls(save){
     drive.turn=Math.sign(turn)*Math.abs(turn)**(1/sensitivity)
     const gas=Math.max(+!!(keys.KeyW||keys.ArrowUp),button(pad,0),deadzone(button(pad,7),.05))
     drive.brake=Math.max(+!!(keys.KeyS||keys.ArrowDown),button(pad,1),deadzone(button(pad,6),.05))
+    drive.manualGas=gas
     drive.gas=drive.brake?0:save.autoGas?1:gas
     drive.reverse=!save.autoGas
-    drive.trick=!!keys.Space||button(pad,3)>.5
+    drive.drift=!!keys.Space
+    drive.trick=!!(keys.ControlLeft||keys.ControlRight)||button(pad,3)>.5
     drive.boost=!!(keys.ShiftLeft||keys.ShiftRight)||button(pad,2)>.5
     drive.camera=button(pad,4)>.5
     drive.reset=button(pad,5)>.5

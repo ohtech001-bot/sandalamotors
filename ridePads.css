@@ -8,7 +8,7 @@
    --side-l:max(2.7vw,calc(env(safe-area-inset-left) + 7px));
    --side-r:max(2.7vw,calc(env(safe-area-inset-right) + 7px));
    --foot:max(4.6dvh,calc(env(safe-area-inset-bottom) + 9px));
-   --key:clamp(56px,min(17dvh,12.5vw),85px);
+   --key:clamp(56px,min(17dvh,11.3vw),85px);
    --gap:clamp(6px,1vw,11px);
    --stack:var(--key);
    --above:calc(var(--foot) + var(--stack) + 12px)
@@ -80,6 +80,10 @@
  :is(#touch,#series.live .race-keys) button.aux svg{width:44%;height:44%}
  .pad.aux span{font-size:clamp(11px,calc(var(--key)*.16),14px);margin-bottom:5%}
  .pad.aux::after{display:none}
+ :is(#touch,#series.live .race-keys) button.drift{
+   --ink:#ffe298;--rim:#ffd079dd;--light:#584126f5;--dark:#201a13f7
+ }
+ .pad.drift span{font-size:clamp(10px,calc(var(--key)*.15),13px)}
  :is(#touch,#series.live .race-keys) button.nitro{
    --ink:#73f5ff;--rim:#5ceaffdd;--light:#09566af5;--dark:#061d34f7;
    --accent:#0cc7ef
@@ -141,13 +145,14 @@
    --aux:clamp(47px,14vw,61px);--stack:calc(var(--key) + var(--gap) + var(--aux));
    --foot:max(3dvh,calc(env(safe-area-inset-bottom) + 10px))
  }
- .exploring #hud{--stack:var(--key)}
+ .exploring.on-foot #hud{--stack:var(--key)}
  :is(#touch,#series.live .race-keys) button.aux{
    position:absolute;bottom:calc(100% + var(--gap));margin:0;
    width:var(--aux);height:var(--aux)
  }
  .pad.lift{right:1%}
  .pad.nitro{left:1%}
+ .pad.drift{right:1%}
  .race-hud .race-radar{width:min(29vw,110px)}
  #hud .instruments,.race-hud .instruments{width:min(40vw,195px)}
  #hud #action,#hud #task{max-width:47%;padding:7px 10px}
@@ -163,11 +168,17 @@
 @media(max-width:540px) and (orientation:landscape){
  #hud,.race-hud{--key:clamp(47px,13vw,56px);--gap:4px;--stack:var(--key)}
  :is(#touch,#series.live .race-keys) button.aux{
-   position:static;width:44px;height:44px
+   position:relative;inset:auto;width:44px;height:44px
  }
 }
-@media(max-width:350px) and (orientation:landscape){
+@media(max-width:435px) and (orientation:landscape){
  :is(#touch,#series.live .race-keys) button.pad:not(.aux){width:44px}
+}
+@media(max-width:360px) and (orientation:landscape){
+ #hud,.race-hud{--stack:calc(var(--key) + 48px)}
+ :is(#touch,#series.live .race-keys) button.drift{
+   position:absolute;bottom:calc(100% + 4px);left:0
+ }
 }
 @media(prefers-reduced-motion:reduce){
  .pad::before,#walk [data-k]::before{transition:none}

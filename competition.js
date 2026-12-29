@@ -49,8 +49,7 @@ function driveLine(track,p,opts,lane){
 }
 // Brake before the corner. Grip, bike limits, grade and the racer's own risk
 // preference determine the pace. Neither the clock nor player position moves a bot.
-function paceLimit(track,p,opts,risk){
- let limit=p.spec.top
+function paceLimit(track,p,opts,risk,limit=p.spec.top){
  const grip=contactGrip(p.spec,opts)
  const braking=min(p.spec.brake,grip*(opts.simulation?10.8:17))*.73
  for(let d=1;d<max(45,p.v*p.v/(2*braking)+20);d+=7){
@@ -174,7 +173,9 @@ export function surfaceFor(track,weather){
 export function startRun(track,config,save){
  const chase=config.mode==='chase'
  const solo=!['quick','career'].includes(config.mode)
- const ids=config.players??(chase?[config.id,11,26]:solo?[config.id]:[config.id,...profiles.map(b=>b.id)])
+ // Pair the MT-09 with an MT-07 on easy pursuits. The R1 joins higher
+ // difficulties, where its extra straight-line speed is intentional.
+ const ids=config.players??(chase?[config.id,config.difficulty===0?24:11,26]:solo?[config.id]:[config.id,...profiles.map(b=>b.id)])
  const racers=ids.map((id,i)=>spawn(track,id,i,bikeSpec(bikes[id],id,i?{}:save)))
  for(const rider of racers){
    rider.surface=surfaceFor(track,config.weather)
@@ -248,11 +249,19 @@ function pursuit(run,dt){
 function onCourse(run,p,dt,input,simulation){
  const {track}=run
  const base=track.at(p.s,p.offset),ahead=track.at(p.s+1,p.offset)
- const opts={surface:run.surface,grade:ahead.y-base.y,airborne:p.airborne,simulation,allowReverse:false,rain:run.config.weather==='rain'}
+ // Ramps are defined in distance along the course, unlike the underlying
+ // landscape. Only courses with jumps need a projection for the wheel rays.
+ const height=track.jumps?.length?(x,z)=>{
+   const hit=track.project(x,z,p.s)
+   return track.at(hit.s,hit.offset).y
+ }:track.terrain||(()=>base.y)
+ const opts={height,surface:run.surface,grade:ahead.y-base.y,airborne:p.airborne,simulation,allowReverse:false,rain:run.config.weather==='rain'}
  const friends=run.config.mode==='friends'
  if(p.grid&&!friends)input=run.config.mode==='chase'?patrol(run,p,opts):computer(run,p,profiles[p.grid-1],opts)
  else if(run.config.assist&&p.v>=0){
-   const limit=paceLimit(track,p,opts,simulation&&contactGrip(p.spec,opts)<.76?1:1.09)
+   // Corner assistance brakes for bends only. The engine and nitrous decide
+   // straight-line speed, including the coast-down after releasing boost.
+   const limit=paceLimit(track,p,opts,simulation&&contactGrip(p.spec,opts)<.76?1:1.09,Infinity)
    const steering=driveLine(track,p,opts,friends?(p.grid%2?-.95:.95):0)
    const manual=abs(input.turn)
    input={...input,turn:clamp(steering*(1-manual*.72)+input.turn*.94,-1,1)}

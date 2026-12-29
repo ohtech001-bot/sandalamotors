@@ -1,65 +1,103 @@
 import * as T from 'three'
 import {geo,crop} from './geo.js'
-import {cultivated,fieldPlan} from './cultivation.js'
-import {generator} from './habitatIndex.js'
-import aggregateURL from './assets/streets/asphalt_01_diff_1k.jpg'
-import weatheringURL from './assets/streets/aerial_asphalt_01_diff_1k.jpg'
+import asphaltURL from './assets/streets/asphalt_02_Diffuse.jpg'
+import slopeURL from './assets/streets/asphalt_02_nor_gl.jpg'
+import mudURL from './assets/streets/brown_mud_03_Diffuse.jpg'
+import paverURL from './assets/streets/patterned_paving_02_Diffuse.jpg'
 
 // Sentinel measurements control broad seasonal colours. OSM controls where
 // cultivated rows appear. Individual furrows and choices of colour are artistic.
 function fieldAtlas(){
  const [x0,z0,x1,z1]=geo.bounds
  const w=x1-x0,d=z1-z0,n=1024
- const [x,z,a,b]=geo.playable
- // Use the full atlas resolution over the surveyed area. The blank
- // gutter keeps clamp-to-edge from extending farms into the horizon.
- const scaleX=(n-8)/(a-x),scaleZ=(n-8)/(b-z)
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=n
  const c=canvas.getContext('2d')
- c.fillStyle='black';c.fillRect(0,0,n,n)
- c.setTransform(scaleX,0,0,scaleZ,4-x*scaleX,4-z*scaleZ)
- c.lineJoin='round'
+ c.setTransform(n/w,0,0,n/d,-x0*n/w,-z0*n/d)
+ c.fillStyle='black';c.fillRect(x0,z0,w,d)
  for(const area of geo.landuse){
    const {kind,points}=area
    if(!points.length)continue
-   const farm=cultivated.has(kind)
-   const park=['forest','wood','park','scrub','meadow','grass','pitch','playground','grassland'].includes(kind)
+   const farm=['farmland','orchard','farmyard','vineyard','greenhouse_horticulture'].includes(kind)
+   const green=['forest','wood','park','scrub','meadow','grass','pitch','playground','grassland'].includes(kind)
    const built=['parking','school','commercial','residential','industrial'].includes(kind)
-   if(!farm&&!park&&!built)continue
+   if(!farm&&!green&&!built)continue
+   let angle=0,max=0
    c.beginPath()
    for(const ring of [points,...(area.holes||[])]){
      for(let i=0;i<ring.length;i++){
-       const [x,z]=ring[i]
+       const [x,z]=ring[i],[a,b]=ring[(i+1)%ring.length]
        if(!i)c.moveTo(x,z)
        else c.lineTo(x,z)
+       const len=(a-x)**2+(b-z)**2
+       if(len>max){max=len;angle=Math.atan2(b-z,a-x)}
      }
      c.closePath()
    }
-   const {red,green}=farm?fieldPlan(area,geo.playable):{red:0,green:0}
-   const type=farm?224+Math.round(generator(area.id)()*31):park?146:70
-   c.fillStyle='rgb('+red+','+green+','+type+')'
+   // R/G encode the direction normal to the longest boundary, B encodes land use.
+   const rx=Math.round(127.5-127*Math.sin(angle)),rz=Math.round(127.5+127*Math.cos(angle))
+   const type=farm?255:green?146:70
+   c.fillStyle='rgb('+rx+','+rz+','+type+')'
    c.fill('evenodd')
    if(farm){
-     c.strokeStyle='rgb('+red+','+green+',189)';c.lineWidth=3.4;c.stroke()
+     c.strokeStyle='rgb(0,0,35)';c.lineWidth=2.2;c.stroke()
    }
  }
  const atlas=new T.CanvasTexture(canvas)
  atlas.flipY=false
- const jitter=generator('soil'),m=401,data=new Uint8Array(m*m*4)
+ const m=400,data=new Uint8Array(m*m*4)
  for(let j=0,k=0;j<m;j++)for(let i=0;i<m;i++,k+=4){
-    const sample=crop(x0+w*i/(m-1),z0+d*j/(m-1))
+    const sample=crop(x0+w*(i+.5)/m,z0+d*(j+.5)/m)
     const a=sample?.spring??29,b=sample?.late??18,r=sample?.brightness??14
     data[k]=Math.max(0,a*2.55)
     data[k+1]=Math.max(0,b*2.55)
     data[k+2]=Math.max(0,Math.min(255,r*8))
-    data[k+3]=jitter()*255
+    data[k+3]=255
  }
  const ndvi=new T.DataTexture(data,m,m)
  ndvi.minFilter=ndvi.magFilter=T.LinearFilter
  ndvi.needsUpdate=true
- return {atlas,ndvi,bounds:new T.Vector4(x0-w/(2*m-2),z0-d/(2*m-2),(m-1)/(m*w),(m-1)/(m*d)),
-   parcels:new T.Vector4(x-4/scaleX,z-4/scaleZ,scaleX/n,scaleZ/n)}
+ return {atlas,ndvi,bounds:new T.Vector4(x0,z0,1/w,1/d)}
+}
+
+// One world-aligned mask across the village. R is soft enclosure near
+// existing house footprints, G the extent of paved door yards and B the
+// parallel concrete strips along narrow streets. No external image tiles.
+function streetGround(){
+ const n=1536,canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
+ ctx.setTransform(2,0,0,2,768,628)
+ ctx.lineJoin=ctx.lineCap='round'
+ ctx.globalCompositeOperation='lighten'
+ const houses=new Path2D(),yards=Array.from({length:5},()=>new Path2D())
+ for(const w of geo.roads){
+   if(!w.section||w.section==='yard')continue
+   ctx.beginPath()
+   for(const [x,z] of w.points)ctx.lineTo(x,z)
+   ctx.lineWidth=w.width+(w.section==='lane'?2.4:4.3)
+   ctx.strokeStyle=w.section==='lane'?'#0000fe':'#00375b';ctx.stroke()
+ }
+ for(const b of geo.buildings){
+   const [x,z]=b.points[0]
+   if(x< -421||x>421||z< -349||z>490)continue
+   const cov=Math.floor(Math.abs(137*x+61*z))%5
+   const path=yards[cov]
+   path.moveTo(x,z)
+   for(const xy of b.points)path.lineTo(xy[0],xy[1])
+   path.closePath()
+ }
+ for(const [cov,path] of yards.entries()){
+   ctx.lineWidth=3.4+cov*1.86;ctx.strokeStyle='rgb(0,'+(110+cov*33)+',0)';ctx.stroke(path)
+   houses.addPath(path)
+ }
+ for(const [width,tone] of [[9,16],[5,47],[2.5,100],[1.1,174]]){
+   ctx.lineWidth=width;ctx.strokeStyle='rgb('+tone+',0,0)';ctx.stroke(houses)
+ }
+ ctx.fillStyle='#cd0000';ctx.fill(houses)
+ const map=new T.CanvasTexture(canvas)
+ map.flipY=false
+ return map
 }
 
 // Generate a seamless aggregate texture once. Pigment, large aggregate and
@@ -77,9 +115,10 @@ function aggregate(){
    }
  }
  for(let i=0;i<stone.length;i++){
-   const a=i*4,l=(i+1)%stone.length,t=(i+n)%stone.length
-   data[a]=128+(stone[l]-stone[i])*.72
-   data[a+1]=128+(stone[t]-stone[i])*.72
+   const a=i*4,row=i&~511,l=row+((i+511)&511),r=row+((i+1)&511)
+   const t=(i+n)%stone.length,b=(i+stone.length-n)%stone.length
+   data[a]=Math.max(0,Math.min(255,128+(stone[l]-stone[r])*.67))
+   data[a+1]=Math.max(0,Math.min(255,128+(stone[b]-stone[t])*.67))
    data[a+2]=stone[i]
    data[a+3]=rand()*255
  }
@@ -90,136 +129,168 @@ function aggregate(){
  return tex
 }
 
-// One cached image covers the compact built-up core. Red is unobstructed
-// sky at ground level, green is courtyard stone, blue is shop spill light.
-function courtyardMap(shops){
- const canvas=document.createElement('canvas')
- canvas.width=canvas.height=1024
- const c=canvas.getContext('2d',{alpha:false})
- c.fillStyle='#ff0000';c.fillRect(0,0,1024,1024)
- c.setTransform(1,0,0,1,424,480)
- c.lineJoin='round'
- const walls=new Path2D()
- for(const {points} of geo.buildings){
-   if(!points.length)continue
-   walls.moveTo(points[0][0],points[0][1])
-   for(let i=1;i<points.length;i++)walls.lineTo(points[i][0],points[i][1])
-   walls.closePath()
+// A single set of maps serves the entire district. Leave the procedural
+// surface active while loading or when an individual image is unavailable.
+function streetTiles(){
+ const loader=new T.TextureLoader(),ready=new T.Vector4(0,0,0,0)
+ let disposed=false,quality=1
+ const mobile=matchMedia('(pointer: coarse)').matches
+ const tiles=[asphaltURL,slopeURL,mudURL,paverURL].map((url,i)=>{
+   const tile=loader.load(url,texture=>{
+     if(disposed)return
+     // Scale only the GPU copy. Both members of the asphalt pair follow
+     // the same limit so a crack and its lighting stay registered.
+     if(quality===0||mobile&&quality===1){
+       const small=document.createElement('canvas')
+       small.width=small.height=512
+       const ctx=small.getContext('2d',{alpha:false})
+       ctx.imageSmoothingQuality='high'
+       ctx.drawImage(texture.image,0,0,512,512)
+       texture.image=small
+       texture.anisotropy=2
+     }
+     ready.setComponent(i,1)
+   })
+   tile.name=['Asphalt','Asphalt GL normal','Trail loam','Stone paving'][i]
+   tile.wrapS=tile.wrapT=T.RepeatWrapping
+   tile.anisotropy=4
+   if(i!==1)tile.colorSpace=T.SRGBColorSpace
+   return tile
+ })
+ const uniforms={
+   bitumen:{value:tiles[0]},bitumenSlope:{value:tiles[1]},
+   fieldMud:{value:tiles[2]},paving:{value:tiles[3]},tileReady:{value:ready}
  }
- for(const [width,tone] of [[12,'#ff3300'],[9,'#ff6600'],[6,'#e7ac00'],[3.4,'#bec400'],[1.6,'#7fd500']]){
-   c.strokeStyle=String(tone);c.lineWidth=Number(width);c.stroke(walls)
- }
- c.fillStyle='#49da00';c.fill(walls)
- c.globalCompositeOperation='lighter'
- for(const shop of shops){
-   const x=shop.x+shop.nx,z=shop.z+shop.nz
-   const gradient=c.createRadialGradient(x,z,0,x,z,8)
-   gradient.addColorStop(0,'#0000ff');gradient.addColorStop(1,'#000000')
-   c.fillStyle=gradient;c.fillRect(x-8,z-8,16,16)
- }
- const tex=new T.CanvasTexture(canvas)
- tex.flipY=false
- return tex
+ return {uniforms,quality(level){quality=level},dispose(){
+   disposed=true
+   for(const map of tiles)map.dispose()
+ }}
 }
 
 const layers=`
   vec2 xy=metricPosition;
   vec2 chart=(xy-terrainBounds.xy)*terrainBounds.zw;
-  vec3 zone=texture2D(fields,(xy-parcelBounds.xy)*parcelBounds.zw).rgb;
-  vec4 obs=texture2D(vegetation,chart);
+  vec3 zone=texture2D(fields,chart).rgb;
+  vec3 obs=texture2D(vegetation,chart).rgb;
   vec3 road=texture2D(map,vMapUv).rgb;
-  vec2 localUV=(xy+vec2(424.,480.))/1024.;
-  float localMix=1.-smoothstep(.47,.5,max(abs(localUV.x-.5),abs(localUV.y-.5)));
-  vec3 court=mix(vec3(1.,0.,0.),texture2D(courts,localUV).rgb,localMix);
+  vec2 plotUV=(xy+vec2(384.,314.))/768.;
+  float village=1.-smoothstep(.46,.5,max(abs(plotUV.x-.5),abs(plotUV.y-.5)));
+  vec3 frontage=texture2D(doorYards,plotUV).rgb*village;
   vec4 flecks=texture2D(aggregate,xy*.237);
   vec4 coarse=texture2D(aggregate,xy*.023);
   float grain=texture2D(aggregate,xy*.76).a;
   float grit=1.+(flecks.b-.389)*.94+(coarse.b-.389)*.67+(grain-.5)*.35;
-  float crops=smoothstep(.75,.88,zone.b);
-  float margin=1.-smoothstep(.014,.09,abs(zone.b-.741));
-  float plots=smoothstep(.41,.55,zone.b)*(1.-smoothstep(.59,.69,zone.b));
-  float fieldTone=smoothstep(.87,1.,zone.b)-.5;
-  float moisture=mix(obs.g,obs.r,season.x);
-  float vigor=smoothstep(.09,.8,moisture+crops*((obs.a-.5)*.125+fieldTone*.14));
+  float vigor=smoothstep(.09,.8,mix(obs.g,obs.r,season.x));
+  float crops=smoothstep(.77,.97,zone.b);
+  float plots=smoothstep(.41,.55,zone.b)*(1.-crops);
   float built=smoothstep(.15,.27,zone.b)*(1.-smoothstep(.3,.4,zone.b));
+  float track=dot(xy,zone.rg*2.-1.);
   float detail=1.-smoothstep(28.,150.,length(vViewPosition));
-  // Furrows and paired tractor wheelings share a world-space direction
-  // with the instanced crop. Fade each frequency before it can alias.
-  vec2 axis=zone.rg*2.-1.;
-  axis*=inversesqrt(max(.01,dot(axis,axis)));
-  float track=dot(xy,axis)+.18*(obs.a-.5)+.095*(coarse.a-.5);
-  float pixel=fwidth(track);
-  float ridge=track*7.853982;
-  float rows=crops*detail*(1.-smoothstep(.12,.57,pixel));
-  float wheels=abs(abs(fract(track/16.+.5)-.5)*16.-.8);
-  float tram=crops*(1.-smoothstep(.084,.28+min(.38,pixel),wheels))*(1.-smoothstep(.24,1.1,pixel));
+  float furrow=sin(track*7.45+coarse.b*.4)*.095+sin(track*15.)*.03;
   float sunBleach=season.z;
   vec3 soil=mix(vec3(.194,.094,.049),vec3(.488,.327,.177),smoothstep(.27,.68,obs.b));
-  vec3 wheat=mix(vec3(.194,.251,.052),vec3(.53,.343,.096),sunBleach);
-  vec3 meadow=mix(vec3(.046,.145,.028),vec3(.127,.217,.047),season.y);
+  vec3 wheat=mix(vec3(.259,.271,.066),vec3(.49,.33,.089),sunBleach);
+  vec3 meadow=mix(vec3(.049,.135,.028),vec3(.17,.26,.053),season.y);
   vec3 cover=mix(soil,wheat,smoothstep(.03,.53,vigor+season.w+plots*.26));
   cover=mix(cover,meadow,smoothstep(.32,.91,vigor+.52*plots));
-  vec3 yard=mix(vec3(.29,.216,.134),vec3(.091,.141,.046),smoothstep(.13,.54,vigor));
-  cover=mix(cover,yard,built*.96);
-  float straw=crops*smoothstep(.19,.66,obs.r-obs.g)*sunBleach;
-  cover=mix(cover,wheat,straw*(.37+fieldTone*.6));
-  cover=mix(cover,mix(soil*.68,meadow*.85,smoothstep(.18,.5,moisture)),margin*.76);
-  cover=mix(cover,soil*.62,tram*.7);
-  cover*=1.+rows*(.109*cos(ridge)+.045*cos(2.*ridge))+(coarse.a-.5)*.22;
-  cover*=1.+crops*(.31*fieldTone+.21*(obs.a-.5)+detail*(.25*(coarse.a-.5)+.38*(flecks.a-.5)));
+  cover=mix(cover,vec3(.373,.292,.204)*(1.-.38*vigor),built*.93);
+  cover*=1.+crops*furrow*detail+(coarse.a-.5)*.22;
+  cover*=1.-.31*(1.-smoothstep(.013,.058,abs(zone.b-.137)));
   float asphalt=smoothstep(.06,.56,road.r);
   float gravel=smoothstep(.12,.56,min(road.g,road.b));
   float earth=smoothstep(.09,.53,road.g);
   float curb=smoothstep(.06,.6,road.b)*(1.-gravel);
-  float relief=sin(ridge)*rows*(1.-max(max(asphalt,earth),curb))*(.19-.1*vigor);
-  vec2 slab=abs(fract(xy*vec2(1.9,2.7))-.5);
-  float crack=(1.-smoothstep(.468,.495,max(slab.x,slab.y)));
-  vec3 stone=vec3(.385,.314,.239)*(1.-.25*detail*(1.-crack));
-  cover=mix(cover,stone*vec3(.87,.86,.87),smoothstep(.14,.6,court.g));
+  // World-space UVs never reset at the edges of a streamed patch. Supply
+  // pixel derivatives explicitly when sampling in divergent branches.
+  vec2 dx=dFdx(xy),dz=dFdy(xy);
+  float closeSurface=1.-smoothstep(26.,91.,length(vViewPosition));
+  vec3 stone=vec3(.316,.227,.166);
+  if(closeSurface*tileReady.w>0.&&curb+built>.001&&asphalt<1.){
+    vec3 facing=textureGrad(paving,xy/1.8,dx/1.8,dz/1.8).rgb;
+    vec3 tiles=facing*vec3(1.48,1.43,1.39);
+    stone=mix(stone,tiles,closeSurface*.67);
+    float doorstep=frontage.g*(.83+.17*flecks.a);
+    cover=mix(cover,tiles,built*closeSurface*(.16+.62*doorstep));
+  }
   cover=mix(cover,stone,curb);
   vec3 loam=mix(vec3(.447,.261,.137),vec3(.36,.319,.253),gravel);
+  if(closeSurface*tileReady.z>0.&&earth>.001){
+    vec3 mud=textureGrad(fieldMud,xy/1.3,dx/1.3,dz/1.3).rgb;
+    vec3 clods=clamp(mud*vec3(10.2,13.25,19.5),.26,1.93);
+    loam*=mix(vec3(1.),clods,(.66-.19*gravel)*closeSurface);
+  }
   cover=mix(cover,loam*(.24+.79*road.g)*(1.+(flecks.b-.389)*1.13),earth);
-  float wet=rainfall*(.75+.25*smoothstep(.18,.65,coarse.a));
-  // Linear-light macro wear across the full street plus independent stone
-  // detail. All sampling uses metres in the same frame, including tile edges.
-  vec2 deckUV=mat2(.96,-.28,.28,.96)*xy;
-  vec3 weathered=texture2D(weathering,deckUV/25.).rgb;
-  vec3 chip=texture2D(bitumen,xy/3.1).rgb;
-  float chips=dot(chip,vec3(.2126,.7152,.0722));
-  float sealed=clamp(dot(weathered,vec3(.27,.6,.13))*7.9,.29,1.7);
-  float wear=mix(.52+.48*sealed,sealed,detail);
-  float rut=clamp((.965-road.r)*2.5,0.,.9);
-  float shoulder=smoothstep(.155,.265,1.-road.r);
-  vec3 tar=vec3(.078,.085,.098)*wear*(1.-rut*.65);
-  tar*=mix(1.,clamp(.24+chips*9.8,.44,1.67),detail);
-  tar+=vec3(.076,.051,.025)*shoulder*(1.-rainfall*.45);
-  wet*=.58+.42*smoothstep(.57,1.28,1.34-wear+coarse.b+rut);
+  float shoulder=frontage.b*smoothstep(.3,.8,built);
+  vec3 cement=mix(vec3(.202,.183,.158),vec3(.359,.329,.281),coarse.a);
+  cover=mix(cover,cement,shoulder*(.72+.2*flecks.a));
+  // Vary the wetness in metre-scale patches. A long, low-frequency read
+  // of the existing noise breaks up the repeating rows of puddles.
+  // In the paved area the mask also stores dust (green) and compacted
+  // tracks / gutter basins (blue). Gravel and yard decoding stays intact.
+  float street=asphalt*village*closeSurface;
+  float silt=street*smoothstep(.02,.47,road.g)*(1.-smoothstep(.48,.65,road.g));
+  float rut=street*smoothstep(.06,.48,road.b);
+  float pool=0.;
+  if(rainfall>0.){
+    float basinNoise=texture2D(aggregate,xy*.00056+vec2(.843,.793)).a;
+    float basin=.14+.72*basinNoise+.132*sin(xy.x*2.11+sin(xy.y*1.63))+.084*cos(xy.y*1.06+sin(xy.x*1.15));
+    pool=smoothstep(.27,.73,basin+.29*(coarse.a-.5)+.18*(flecks.b-.4)+.37*rut-.11*silt);
+  }
+  float wet=rainfall*(.64+.36*pool);
+  vec3 tar=vec3(.086,.088,.099)*(1.+(grain-.5)*.53);
+  vec2 asphaltSlope=vec2(0.);
+  float pavement=asphalt*closeSurface;
+  if(pavement>.001&&tileReady.x>0.){
+    // A second, rotated chip scale disrupts the repeated diagonal crack
+    // in the asphalt scan. Domain warping and the low-frequency binder
+    // variation are shared between adjacent streamed terrain patches.
+    mat2 axes=mat2(.8,.6,.6,-.8);
+    vec2 st=axes*xy/3.82;
+    vec2 du=axes*dx/3.82,dv=axes*dz/3.82;
+    st+=.14*sin(xy.yx*.43)+.079*cos(xy*.73);
+    vec3 mixStone=textureGrad(bitumen,st,du,dv).rgb;
+    mat2 stoneAxes=mat2(.28,-.96,-.96,-.28);
+    vec2 base=stoneAxes*xy;
+    vec2 spread=stoneAxes*dx,across=stoneAxes*dz;
+    vec3 chips=textureGrad(bitumen,base/2.21,spread/2.21,across/2.21).rgb;
+    float scale=textureGrad(aggregate,base*.00038,spread*.00038,across*.00038).a;
+    float stains=textureGrad(aggregate,xy*.0024,dx*.0024,dz*.0024).a;
+    float area=smoothstep(.23,.77,scale);
+    mixStone=mix(mixStone,chips,.12+.73*area);
+    mixStone*=.82+.25*scale+.13*stains+.26*(coarse.a-.5);
+    tar=mix(tar,mixStone*vec3(.75,.786,.88),.89*closeSurface);
+    if(tileReady.y>0.){
+      vec2 tangent=textureGrad(bitumenSlope,st,du,dv).xy*2.-1.;
+      asphaltSlope=(axes*tangent)*pavement*.62;
+    }
+  }
+  // Weathered, pale aggregate over a cooler binder.
+  float dust=smoothstep(.32,.79,coarse.a*.58+flecks.b*.21+road.r*.28);
+  tar*=clamp(1.23*road.r+.039,.58,1.26);
+  tar=tar*vec3(1.23,1.19,1.09)+vec3(.028,.024,.018)*dust+vec3(.022,.021,.018)*village;
+  tar+=silt*vec3(.132,.106,.078)*(.76+.45*dust)*(1.-.67*wet);
+  tar*=1.-rut*(.06+.14*wet);
+  float apron=asphalt*smoothstep(.57,.86,road.g);
+  tar=mix(tar,vec3(.368,.313,.232)*(.72+.51*coarse.a),apron);
   cover=mix(cover,tar,asphalt);
-  diffuseColor.rgb=cover*grit*(1.-wet*.32)*court.r;
-  totalEmissiveRadiance+=vec3(.21,.104,.034)*court.b*court.b*shopLights*(.84+wet*.86);
+  cover*=1.-.69*frontage.r;
+  diffuseColor.rgb=cover*mix(grit,1.,pavement*.46*tileReady.x)*(1.-wet*.32);
 `
 
-export function groundMaterials(shops=[]){
- const {atlas,ndvi,bounds,parcels}=fieldAtlas(),stone=aggregate(),courts=courtyardMap(shops)
- const textures=[aggregateURL,weatheringURL].map(url=>{
-   const tex=new T.TextureLoader().load(url)
-   tex.colorSpace=T.SRGBColorSpace
-   tex.wrapS=tex.wrapT=T.RepeatWrapping
-   tex.anisotropy=4
-   return tex
- })
+export function groundMaterials(mirror){
+ const {atlas,ndvi,bounds}=fieldAtlas(),stone=aggregate(),yards=streetGround()
+ const streets=streetTiles()
  const parameters={
-   courts:{value:courts},shopLights:{value:0},
-   bitumen:{value:textures[0]},weathering:{value:textures[1]},
-   fields:{value:atlas},vegetation:{value:ndvi},terrainBounds:{value:bounds},parcelBounds:{value:parcels},
+   ...streets.uniforms,
+   fields:{value:atlas},vegetation:{value:ndvi},terrainBounds:{value:bounds},doorYards:{value:yards},
    aggregate:{value:stone},season:{value:new T.Vector4()},rainfall:{value:0}
  }
  const palettes={
    winter:[.97,0,.06,.19],spring:[.81,.47,.12,.12],
    summer:[.02,1,1,0],autumn:[.32,.74,.85,.018]
  }
- function update({season,weather},lamps){
-    parameters.shopLights.value=lamps
+ function update({season,weather,graphics=1}){
+    streets.quality(graphics)
     parameters.season.value.fromArray(palettes[season]||palettes.spring)
     parameters.rainfall.value=weather==='rain'?1:0
  }
@@ -231,18 +302,21 @@ export function groundMaterials(shops=[]){
         '#include <begin_vertex>\n metricPosition=position.xz;')
      shader.fragmentShader=`
        varying vec2 metricPosition;
-       uniform vec4 terrainBounds,parcelBounds,season;
-       uniform float rainfall,shopLights;
-       uniform sampler2D fields,vegetation,aggregate,bitumen,weathering,courts;
+       uniform vec4 terrainBounds,season;
+       uniform float rainfall;
+       uniform sampler2D fields,vegetation,aggregate,doorYards;
+       uniform sampler2D bitumen,bitumenSlope,fieldMud,paving;
+       uniform vec4 tileReady;
      `+shader.fragmentShader.replace('#include <map_fragment>',layers)
        .replace('#include <roughnessmap_fragment>',`
-          float roughnessFactor=clamp(roughness-.077*asphalt-.1*wet-.53*asphalt*wet+(wear-1.)*.135*asphalt+(flecks.b-.389)*.155,.1,1.);`)
+          float roughnessFactor=clamp(roughness-.095*asphalt-.09*wet-.524*asphalt*wet+(flecks.b-.389)*.135+.073*silt-.124*rut,.105,.98);`)
        .replace('#include <normal_fragment_maps>',`
-          vec3 perturbation=vec3(flecks.r-.5,0.,flecks.g-.5);
-          perturbation=perturbation*(.64-.3*asphalt)*detail+vec3(axis.x,0.,axis.y)*relief;
-          normal=normalize(normal+mat3(viewMatrix)*perturbation);`)
+          vec2 slope=(flecks.rg-.5)*(.77-.24*asphalt-.32*pavement*tileReady.y)+asphaltSlope;
+          vec3 perturbation=vec3(slope.x,0.,slope.y);
+          normal=normalize(normal+mat3(viewMatrix)*perturbation*(1.-.76*pool*rainfall)*detail);`)
+     mirror.shade(shader,'asphalt*rainfall*(.18+.82*pool)')
    }
    return mat
  }
- return {surface,update,dispose(){atlas.dispose();ndvi.dispose();stone.dispose();courts.dispose();for(const tex of textures)tex.dispose()}}
+ return {surface,update,dispose(){streets.dispose();atlas.dispose();ndvi.dispose();stone.dispose();yards.dispose()}}
 }

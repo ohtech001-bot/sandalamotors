@@ -69,11 +69,11 @@ def acquire(offline=False,refresh=False):
     if not root.findall('way') or root.find("relation[@id='%s']"%cfg['villageRelation']) is None:
         raise ValueError('Village coverage missing')
     digest=sha256(data).hexdigest()
-    info={'query':query(),'bbox':bbox(),'sha256':digest,'base':root.find('meta').get('osm_base')}
-    if meta.exists() and not refresh and json.loads(meta.read_text())!=info:
-        raise ValueError('Overpass request or data changed. Review the local cache before refreshing.')
+    if meta.exists() and not refresh and json.loads(meta.read_text())['sha256']!=digest:
+        raise ValueError('Overpass local cache mismatch')
     if not path.exists() or refresh:stage(path,data)
-    if not offline and (not meta.exists() or refresh):stage(meta,json.dumps(info).encode())
+    info={'query':query(),'bbox':bbox(),'sha256':digest,'base':root.find('meta').get('osm_base')}
+    stage(meta,json.dumps(info).encode())
     print('Cached',info['base'],info['bbox'],digest)
 if __name__=='__main__':
     cli=ArgumentParser(description=__doc__)

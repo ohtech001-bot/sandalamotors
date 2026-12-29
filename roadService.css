@@ -1,0 +1,59 @@
+html[lang=en] body.riding header{justify-content:flex-start;direction:ltr}
+#road-service:not([hidden]){
+ position:absolute;top:55%;left:max(4%,env(safe-area-inset-left));transform:translateY(-50%);z-index:3;
+ display:flex;align-items:center;gap:20px;max-width:94vw;width:max-content;
+ background:linear-gradient(100deg,#16222ef7,#071422f7);color:#fff;
+ padding:12px 18px;border:1px solid #ffac5d70;border-inline-start:4px solid #ff963b;
+ border-radius:12px;box-shadow:0 8px 24px #02091655
+}
+#road-service [role=status]{display:grid;gap:4px;font-size:13px;line-height:1.45;color:#d2dce5}
+#road-service strong{font:900 17px/1.35 Cairo,sans-serif;color:#fff}
+#road-service button{
+ min-height:46px;padding:4px 16px;font:900 15px/1.5 Cairo,sans-serif;gap:10px;
+ color:#241706;background:#ffaf54;border:1px solid #ffc985;border-radius:8px
+}
+#road-service kbd{color:#1b2541;border:1px solid #78461680;border-radius:4px;padding:1px 5px;font:bold 12px Arial}
+#road-service button:focus-visible,dialog[data-panel=workshop] button:focus-visible{outline:3px solid white;outline-offset:2px}
+#road-service button:active{background:#ffce8a}
+dialog[data-panel=workshop]{width:min(570px,94vw);border-color:#465366;background:#091829;overflow:auto}
+dialog[data-panel=workshop] .top{background:inherit}
+.wheel-job{display:grid;align-items:center;grid-template-columns:1fr 1fr;gap:20px;padding-block:10px;line-height:1.6}
+.wheel-job .hub{
+ position:relative;width:min(236px,40vw,60dvh);aspect-ratio:1;justify-self:center;
+ border-radius:50%;border:5px solid #151b24;
+ background:radial-gradient(circle,#0c1116 0 12%,#939a9e 12.5%,#414b53 15%,transparent 16% 43%,#101c26 44%,#a8b6bb 46%,#3d4854 49%,#070e15 51%,#161d25 62%,#22292e 63%,#050c12 68%),
+ repeating-conic-gradient(from 25deg,#131e28 0deg 39deg,#596675 40deg 43deg,#283746 46deg 67deg,#596675 70deg 72deg);
+ box-shadow:0 12px 20px #040607b3,inset 0 0 8px #000
+}
+.wheel-job .hub button{
+ position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;min-height:44px;
+ border-radius:50%;margin:0;padding:0;font:900 19px/1 Arial;
+ color:#251b0e;background:#ffb257;border:2px solid #ffd098;box-shadow:0 0 15px #ff822947
+}
+.wheel-job .hub button:disabled{opacity:1;background:#1f303e;color:#b3c5d7;border-color:#637686;box-shadow:none}
+.wheel-job .hub button.tight{background:#0d4546;color:#8bfff4;border-color:#65b7ad}
+.job-terms{min-width:0;font-variant-numeric:tabular-nums}
+.job-terms b{color:#ffbc6a}
+.job-terms [role=status]{margin:.65em 0;font-weight:900;font-size:18px}
+.job-terms p{margin:0;color:#adcedf;font-size:14px}
+.job-terms button{min-height:44px}
+@media(pointer:coarse),(max-width:940px){
+ #road-service kbd{display:none}
+ #road-service:not([hidden]){gap:10px;padding:6px 9px;top:50%;left:max(2.7vw,env(safe-area-inset-left))}
+ #road-service strong{font-size:14px}
+ #road-service [role=status]{font-size:11px;gap:0}
+ #road-service button{padding:3px 10px;min-height:44px;font-size:13px}
+}
+@media(max-height:440px){
+ dialog[data-panel=workshop]{padding:8px 16px}
+ dialog[data-panel=workshop] .top{top:-8px;font-size:13px;padding:0}
+ .wheel-job{padding-block:6px;gap:12px}
+ .job-terms [role=status]{font-size:15px}
+ .job-terms{font-size:14px}
+ #road-service:not([hidden]){top:45%}
+ #hud:has(#road-service:not([hidden])) #speed{display:none}
+ #hud:has(#road-service:not([hidden])) #ride-status{top:43%;left:78%;gap:2px;flex-direction:column;text-align:center}
+ body.riding:has(#hud #road-service:not([hidden]))>output{
+   top:61%;left:auto;right:2%;width:40vw;transform:none;line-height:1.3;font-size:11px;padding:4px
+ }
+}

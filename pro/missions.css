@@ -1,9 +1,16 @@
 #missions{position:static;display:contents}
 #jobs{
- position:absolute;top:calc(4% + 56px);left:calc(max(4%,env(safe-area-inset-left)) + 164px);display:flex;align-items:center;gap:7px;
+ position:absolute;top:calc(4% + 102px);left:max(4%,env(safe-area-inset-left));display:flex;align-items:center;gap:7px;
  min-height:32px;height:32px;padding:0 10px;border-radius:7px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(120deg,#ff7a1fe6,#e0560de6);border:1px solid #ffb071;
 }
 #jobs svg{width:17px;height:17px}
+.on-foot #jobs{display:none}
+/* The turn hint and the pursuit badge make room for the mission card. */
+@media(min-width:901px) and (pointer:fine){
+ body.exploring:has(#objective:not([hidden])) #maneuver:not([hidden]){top:calc(4% + 86px)}
+ body.exploring:has(#objective:not([hidden])) #ride-status{top:calc(4% + 140px)}
+ body.exploring:has(#objective:not([hidden]))>output{top:calc(4% + 178px)}
+}
 #jobs kbd{font:700 11px/1 Arial;padding:3px 5px;border-radius:4px;background:#0003}
 #jobs:is(:hover,:focus-visible){filter:brightness(1.12);outline:none;border-color:#fff}
 #objective{
@@ -44,6 +51,8 @@ dialog[data-panel=missions] .job small{display:-webkit-box;-webkit-line-clamp:2;
 .job .pay{display:flex;flex-direction:column;align-items:end;justify-content:space-between;font-size:24px;line-height:1}
 .job .pay strong{font:italic 900 18px/1 'Barlow Condensed',Arial;color:#ffc34d;white-space:nowrap;margin-top:auto}
 dialog[data-panel=missions] .now{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 14px;margin-bottom:10px;border-radius:12px;background:#3a2413;border:1px solid #ff862c80}
+dialog[data-panel=missions] .now b{white-space:nowrap}
+dialog[data-panel=missions] .now button{width:auto;flex:none;padding-inline:26px}
 dialog[data-panel=missions] canvas{width:100%;height:auto;max-height:58dvh;object-fit:contain;border-radius:12px;background:#0b1621}
 dialog[data-panel=missions] section>p{color:#c3cfda;line-height:1.7}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
@@ -58,11 +67,13 @@ dialog[data-panel=missions] section>p{color:#c3cfda;line-height:1.7}
 .verdict dt{font-size:13px;color:#a9b8c7}.verdict dd{margin:2px 0 0;font-size:21px;font-weight:800}
 .verdict .pair{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
 @media(pointer:coarse){
- #jobs{top:calc(max(3.2dvh,env(safe-area-inset-top)) + 50px);left:calc(max(2.7vw,env(safe-area-inset-left)) + 150px);min-height:44px;height:44px;width:44px;padding:0;justify-content:center}
+ #jobs{top:calc(max(3.2dvh,env(safe-area-inset-top)) + 100px);left:max(2.7vw,env(safe-area-inset-left));min-height:44px;height:44px;width:44px;padding:0;justify-content:center}
  #jobs span,#jobs kbd{display:none}
  #jobs svg{width:21px;height:21px}
  #objective{min-width:0;max-width:36vw;padding:5px 12px 8px;top:max(2.4dvh,env(safe-area-inset-top))}
  #objective b{font-size:11px}#objective span{font-size:13px}
+ body.exploring:has(#objective:not([hidden])) #maneuver:not([hidden]){top:calc(max(2.4dvh,env(safe-area-inset-top)) + 64px)}
+ body.exploring:has(#objective:not([hidden])) #ride-status{top:calc(max(2.4dvh,env(safe-area-inset-top)) + 102px)}
  #talk{bottom:auto;top:32%;left:50%;translate:-50% 0;width:min(400px,50vw);padding:7px 12px}#talk .face{width:46px}#talk p{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){#talk,.verdict .medal,#missions.flash::after{animation:none}#missions.flash::after{display:none}}

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {poseRider,riderSkeleton} from './armIK.js'
 export const presets=[.65,1,1.25,1.65]
 export function detectPreset(){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -35,6 +36,8 @@ let renderer
 export function graphics(){
  if(renderer)return renderer
  renderer=new T.WebGLRenderer({antialias:true,stencil:true})
+ renderer.toneMapping=T.ACESFilmicToneMapping
+ renderer.toneMappingExposure=1.04
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement
@@ -84,7 +87,15 @@ function morph(mesh,channels){
 // the wheel hubs so the steering head, seat and upper fairing stay rigid.
 function fitLinks(mesh,rig,imported){
  const pos=mesh.geometry.attributes.position
- let fork,arm
+ let fork,arm,sine,turn
+ const {gripZ,bar,reach}=rig.fit
+ function grip(i,t){
+   sine??=new Float32Array(pos.count*3)
+   turn??=new Float32Array(pos.count*3)
+   const k=i*3,x=pos.getX(i)*t,z=(pos.getZ(i)-gripZ)*t
+   sine[k]=z;sine[k+2]=-x
+   turn[k]=x;turn[k+2]=z
+ }
  function weight(i,front,t){
    if(t<=0)return
    const channel=front?(fork??=new Float32Array(pos.count*3)):(arm??=new Float32Array(pos.count*3))
@@ -94,7 +105,11 @@ function fitLinks(mesh,rig,imported){
  if(imported){
    for(let i=0;i<pos.count;i++){
      const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i)
-     if(x>.18)continue
+     if(x>.18){
+       const distance=Math.hypot(x-reach,y-bar,z-gripZ)
+       if(distance<.145)grip(i,saturate((.145-distance)/.061))
+       continue
+     }
      const f=y-rig.front,d=z+rig.base
      if(Math.abs(d)<.317&&f<.412){
        const leg=Math.abs(d-f*rig.rake)<.068&&x>.035
@@ -114,43 +129,24 @@ function fitLinks(mesh,rig,imported){
      if(kind==='fork')weight(i,true,saturate((hi-y)/(hi-lo)))
      if(kind==='arm')weight(i,false,saturate(1+z/rig.arm))
      if(kind==='shock')weight(i,false,saturate((hi-y)/(hi-lo))*saturate(1+z/rig.arm))
+     if(kind==='grip')grip(i,1)
    }
  }
- if(!fork&&!arm)return
- const channels=[fork,arm].filter(Boolean)
+ if(!fork&&!arm&&!sine)return
+ const channels=[fork,arm,sine,turn].filter(Boolean)
  morph(mesh,channels)
- rig.links.push({weights:mesh.morphTargetInfluences,front:!!fork,rear:!!arm})
+ rig.links.push({weights:mesh.morphTargetInfluences,front:!!fork,rear:!!arm,grip:sine?channels.length-2:-1})
 }
 
-function fitPilot(mesh,fit){
- const pos=mesh.geometry.attributes.position
- const lateral=new Float32Array(pos.count*3),vertical=new Float32Array(pos.count*3),tuck=new Float32Array(pos.count*3)
- // The core rotates around the hips. Blend down the forearms towards the
- // grips and down the thighs to the footpegs, keeping gloves and boots planted.
- for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-   const grip=Math.hypot(Math.abs(x)-fit.reach,y-fit.bar,z-fit.gripZ)
-   const amount=saturate((grip-.11)/.17)*saturate((y-fit.seat+.025)/.19)
-   const dy=y-fit.seat-.075
-   lateral[i*3]=-amount*dy; lateral[i*3+1]=amount*x
-   vertical[i*3]=amount*x; vertical[i*3+1]=amount*dy
-   tuck[i*3+1]=-amount*(z+.47)
-   tuck[i*3+2]=amount*dy
- }
- morph(mesh,[lateral,vertical,tuck])
- return mesh.morphTargetInfluences
-}
 export function rigBike(model,rake,arm,imported=false){
  if(!model.rider)return model
  const [rear,front]=model.wheels
  const rig=model.rig={rake,arm,base:-front.position.z,rear:rear.userData.radius,front:front.userData.radius,
-   rearSlope:(.447-rear.userData.radius)/arm,links:[],pilot:[]}
+   rearSlope:(.447-rear.userData.radius)/arm,fit:model.rider.userData.fit,links:[],
+   pilot:riderSkeleton(model.rider,model.rider.userData.fit)}
  for(const child of model.g.children){
    if(child.isMesh&&!model.wheels.includes(child)&&!child.material.isMeshBasicMaterial)fitLinks(child,rig,imported)
  }
- model.rider.traverse(child=>{
-   if(child.isMesh)rig.pilot.push(fitPilot(child,model.rider.userData.fit))
- })
  return model
 }
 
@@ -159,18 +155,22 @@ export function rigBike(model,rake,arm,imported=false){
 export function pose(model,p){
  const {g,wheels,rig}=model,back=p.rearTravel||0,front=p.frontTravel||0
  const [r,f]=wheels,lean=p.lean||0,bank=Math.cos(lean),grade=p.pitch||0
+ const steer=p.forkYaw??(p.steer||0)*Math.min(.29,1.5/(5+Math.abs(p.v||0)))
  if(rig){
+   const yaw=Math.max(-.19,Math.min(.19,steer)),sine=Math.sin(yaw),turn=Math.cos(yaw)-1
+   if(model.arms){
+     model.arms.rotation.y=yaw
+     model.arms.position.set(-sine*rig.fit.gripZ,0,-turn*rig.fit.gripZ)
+   }
    f.position.z=-rig.base+rig.rake*front
    r.position.z=rig.rearSlope*back
    for(const link of rig.links){
      if(link.front)link.weights[0]=front/stroke
      if(link.rear)link.weights[link.front?1:0]=back/stroke
+     if(link.grip>=0){link.weights[link.grip]=sine;link.weights[link.grip+1]=turn}
    }
-   const angle=p.riderLean??lean*.23
    const tuck=Math.min(.1,Math.max(-.14,-.004*(p.acceleration||0)-.0014*Math.abs(p.v||0)-.5*Math.max(0,front+back)))
-   for(const weights of rig.pilot){
-     weights[0]=Math.sin(angle);weights[1]=Math.cos(angle)-1;weights[2]=tuck
-   }
+   poseRider(rig.fit,rig.pilot,p,yaw,tuck)
  }
  r.position.y=r.userData.radius+back
  f.position.y=f.userData.radius+front
@@ -183,6 +183,5 @@ export function pose(model,p){
  const frontLift=(f.userData.radius-f.position.y*c)*bank+f.position.z*s
  g.position.y+=(Math.max(rearLift,frontLift)+.052*(1-bank))/Math.max(.5,Math.cos(grade))
  r.rotation.x=-(p.rearSpin??p.distance??0)/r.userData.radius
- const steer=p.forkYaw??(p.steer||0)*Math.min(.29,1.5/(5+Math.abs(p.v||0)))
  f.rotation.set(-(p.frontSpin??p.distance??0)/f.userData.radius,steer,0,'YXZ')
 }

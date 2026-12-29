@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createRideLens} from './rideLens.js'
 import {graphics,resolution,pose} from './graphics.js'
 import {styleWheels} from './equipment.js'
 import {opponents} from './data.js'
@@ -63,6 +64,7 @@ export function createRaceView(run,save,ghost){
  const head=new T.SpotLight(0xe2f2ff,night?268:rain?178:55,36,.49,.77,1.6)
  head.visible=!low||night||rain||cycle
  fx.add(head,head.target)
+ const lens=createRideLens(renderer,venue.sunlight,head)
  const brakeGlow=new T.PointLight(0xff2506,0,2.6,1.8)
  if(!low)fx.add(brakeGlow)
  const drops=rain?visorRain(fx,low,Math.random):null
@@ -118,7 +120,8 @@ export function createRaceView(run,save,ghost){
        brakeGlow.position.z+=Math.cos(r.a)*.24
        brakeGlow.intensity=r.brake?.8:night||rain?.19:.08
      }
-     brake.scale.setScalar(r.brake?.9:.46);brake.material.opacity=r.brake?.85:.61
+     brake.scale.set(r.brake?.53:.32,r.brake?.26:.15,1)
+     brake.material.opacity=r.brake?.52:.25
      model.tail.material.color.setScalar(r.brake?2.8:1)
      for(const flame of model.flames){
        flame.visible=!r.electric&&(r.boost||r.shift>.01&&r.v>8)
@@ -141,7 +144,9 @@ export function createRaceView(run,save,ghost){
    const intro=run.wait>1.4&&!save.reduceMotion
    if(intro)p.orbit=(run.wait-1.4)*.65
    else p.orbit=0
-   renderer.render(scene,camera.update(p,playback?{...save,camera:4}:save,dt,track))
+   const activeCamera=camera.update(p,playback?{...save,camera:4}:save,dt,track)
+   venue.reflect(renderer,activeCamera,p,dt,save.graphics)
+   lens.draw(scene,activeCamera,models[0].g.position,p.v,dt,save,config.weather,playback||intro)
  }
  function dispose(){
    const items=new Set()
@@ -151,8 +156,8 @@ export function createRaceView(run,save,ghost){
      if(o.material)items.add(o.material)
    })
    items.forEach(item=>item.dispose())
-   fx.removeFromParent();soft.dispose();venue.dispose()
+   fx.removeFromParent();soft.dispose();lens.dispose();venue.dispose()
    renderer.renderLists.dispose()
  }
- return {draw,dispose,reset:camera.reset}
+ return {draw,dispose,reset(){camera.reset();lens.reset()}}
 }

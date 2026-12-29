@@ -12,7 +12,7 @@ import {startFriends,stepFriends,STEP} from './competition.js'
 
 const maxRiders=8, maxRooms=64
 const tickMs=1000*STEP
-const neutral={turn:0,gas:0,brake:0,boost:false,trick:false,reset:false}
+const neutral={turn:0,gas:0,brake:0,boost:false,trick:false,drift:false,reset:false}
 const aliases=['Falcon','Viper','Kite','Wolf','Lynx','Fox','Hawk','Orca']
 const info={version:1,max:maxRiders}
 const statuses={missing:404,invalid:400,origin:403,unauthorized:403,expired:410,
@@ -30,7 +30,7 @@ function controls(body){
   for(const key of ['gas','brake','turn']){
     if(!Number.isFinite(c[key])||c[key]<(key==='turn'?-1:0)||c[key]>1)return null
   }
-  for(const key of ['boost','trick','reset'])if(typeof c[key]!=='boolean')return null
+  for(const key of ['boost','trick','drift','reset'])if(typeof c[key]!=='boolean')return null
   return c
 }
 
@@ -191,7 +191,7 @@ function roomService(now){
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript',
  '.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg',
  '.woff2':'font/woff2','.woff':'font/woff','.json':'application/json','.geojson':'application/geo+json',
- '.glb':'model/gltf-binary','.gltf':'model/gltf+json','.wav':'audio/wav','.hdr':'application/octet-stream',
+ '.glb':'model/gltf-binary','.wav':'audio/wav','.mp3':'audio/mpeg','.hdr':'application/octet-stream',
  '.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}
 function publicFiles(){
   const root=fileURLToPath(new URL('./dist/',import.meta.url))
