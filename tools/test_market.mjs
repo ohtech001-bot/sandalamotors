@@ -152,4 +152,3 @@ test('Economy modes affect wages, not sticker prices. Public roads reward safe c
  assert.equal(s.market.clean,1)
  assert.equal(s.courier.count,1)
 })
-

@@ -65,4 +65,3 @@ try{
  assert.deepEqual(errors,[])
  console.log('Trade, resale and return to walking passed')
 } catch(error){await snap('failure');throw error}finally{await browser.close()}
-

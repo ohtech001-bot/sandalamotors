@@ -425,6 +425,7 @@ export function createAudio(){
  }
  return {unlock,update,event,district,menu,channels,priority,phone,dispose,
    get context(){return ctx},
+   get ambienceBus(){return track.ambience},
    get hasNasheed(){return !!vocalURL&&!failed},
    observeVolume(fn){observers.add(fn);fn({volume,muted,adhan:levels.adhan});return ()=>observers.delete(fn)},
    volume(v){volume=unit(v);if(master&&!muted)set(master.gain,volume);syncVocal();notify()},

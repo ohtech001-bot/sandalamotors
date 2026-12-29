@@ -22,7 +22,8 @@ package('Sandala-Web.zip', dist, dist.rglob('*'))
 # local QA output, keys and generated archives stay outside the package.
 source = [
     root / name for name in [
-        'index.html', 'horizon.png', 'Sandala.blend', 'Sandala-World.blend', 'README.md',
+        'index.html', 'horizon.png', 'cover.png', 'sandala-cover.png', 'شعار البيتسا.jpeg',
+        'Sandala.blend', 'Sandala-World.blend', 'README.md',
         'DEVELOPMENT.md', 'SANDALA-WORLD.md', 'package.json', 'package-lock.json', 'server.mjs', 'tools/rooms.md',
         'tsconfig.json', '.gitignore', 'music-5s-bb1afbd80acd.wav'
     ]
@@ -33,7 +34,8 @@ world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/
          'assets/masonry/*.jpg','assets/masonry/*.glb','assets/masonry/*.json','assets/masonry/*.md','Sandala-Houses.blend',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
-for pattern in ['*.js', '*.css', 'test.mjs', 'tools/*.mjs', 'tools/*.py', 'docs/*-V7.md', 'docs/*-V8.md', 'docs/*-V9.md', 'docs/*-V10.md', 'docs/*-V11.md', 'docs/*-SOURCES.md', 'marketConfig.json',
+for pattern in ['*.js', '*.css', 'pro/*.js', 'pro/*.css', 'pro/*.md', 'assets/home/*', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
+                'docs/*-V7.md', 'docs/*-V8.md', 'docs/*-V9.md', 'docs/*-V10.md', 'docs/*-V11.md', 'docs/*-SOURCES.md', 'marketConfig.json',
                 'tools/checks.md', 'tools/triangles.json', 'tools/browser.d.ts',
                 'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',
                 'assets/bikes/*.glb', 'assets/bikes/convert.mjs', 'assets/bikes/README.md',
@@ -60,7 +62,7 @@ package('Sandala-Rooms.zip', root, [
 package('Sandala-Map.zip', root, [
     *world,
     root / 'wayfinding.js', root / 'villageRoads.js', root / 'sandalaStreets.js', root / 'shopSites.js',
-    root / 'facilities.js', root / 'facilityArchitecture.js', root / 'docs/GEOGRAPHY-V9.md',
+    root / 'facilities.js', root / 'facilityArchitecture.js', root / 'outdoorSites.js', root / 'docs/GEOGRAPHY-V9.md',
     root / 'shopCorrections.js', root / 'pianoHouse.js', root / 'qudsHomes.js', root / 'streetProfiles.js',
     root / 'recordedRide.js', root / 'recordedSites.js', root / 'docs/GEOGRAPHY-V7.md',
     root / 'streetPlates.js', root / 'homePlots.js', root / 'entryScenery.js',

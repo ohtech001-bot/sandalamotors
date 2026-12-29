@@ -85,4 +85,3 @@ test('Reject unsafe placements after a map change without erasing the original m
  assert.equal(facilityPlans(geo,net,()=>NaN,index).length,0)
  world.dispose()
 })
-

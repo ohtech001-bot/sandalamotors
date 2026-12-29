@@ -17,7 +17,7 @@ export function villageLife({save,sound,toast,sync,t}){
  const profile=save.district??={liveSettings:true,season:'now',weather:'now',clock:'now',adhan:true,visits:[],completed:false}
  const options={...profile,graphics:save.graphics,hour:8,reduceMotion:save.reduceMotion,sun:null,conditions:null}
  const label=id=>t(...labels[id])
- let local,reading,status,listener,attempted='',prayerName='',paused=false,muted=false
+ let local,reading,status,listener,attempted='',prayerName='',paused=false,muted=false,scene=null
  const weather=villageWeather(tick)
  const audio=createPrayerAudio((playing,reason)=>{
    window.dispatchEvent(new CustomEvent('sandala-adhan',{detail:playing}))
@@ -44,6 +44,8 @@ export function villageLife({save,sound,toast,sync,t}){
    status=sample.status
    options.conditions=reading
    options.weather=profile.weather==='now'?reading?.weather??'clear':profile.weather
+   // A mission sets its own hour and weather without touching the profile.
+   if(scene)Object.assign(options,scene,{clock:'scene',sun:null,conditions:null})
 
    // Only the current civil minute may start a call. No catch-up on resume,
    // no alarms from fast-forwarding or changing the scene time.
@@ -76,7 +78,7 @@ export function villageLife({save,sound,toast,sync,t}){
  function hud(){
    const hour=options.hour
    let time=options.sun?local.time:String(Math.floor(hour)).padStart(2,'0')+':'+String(Math.floor(hour*60)%60).padStart(2,'0')
-   if(reading)time+='  '+(status==='saved'?'~':'')+Math.round(reading.temp)+'°'
+   if(reading&&!scene)time+='  '+(status==='saved'?'~':'')+Math.round(reading.temp)+'°'
    return time
  }
 
@@ -118,6 +120,7 @@ export function villageLife({save,sound,toast,sync,t}){
  }
 
  return {profile,options,change,hud,bind,
+   hold(next){scene=next;tick()},
    dispose(){
      clearInterval(timer);events.abort();detach();listener=null
      weather.dispose();audio.dispose()

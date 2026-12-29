@@ -5,7 +5,7 @@ export default [
   { ignores: ['dist/**','.local-tools/**','.playwright-mcp/**','assets/**'] },
   {
     ...js.configs.recommended,
-    files:['*.js','tools/*.mjs','*.mjs'],
+    files:['*.js','pro/*.js','tools/*.mjs','*.mjs'],
     languageOptions: {globals: globals.browser}
   },
   {

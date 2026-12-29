@@ -11,7 +11,7 @@ const ink=0x0a0c10,iron=0x252b34,slate=0x535a62,silver=0xabb2b9,chrome=0xd2d7dd,
   gold=0xcb944e,bronze=0x92765c,white=0xffffff,leather=0x191b20
 /** @typedef {[x: number, y: number, z: number]} XYZ */
 /** @typedef {{start:number, end:number, lo:number, hi:number,
- *   kind:'fork'|'arm'|'axle'|'shock'|'grip'|'upper'|'forearm'|'glove'|'thigh'|'shin'|'boot'|'helmet'}} BikeLink */
+ *   kind:'fork'|'arm'|'axle'|'shock'|'grip'|'upper'|'forearm'|'glove'|'thigh'|'shin'|'boot'|'peg'|'helmet'}} BikeLink */
 const sides=[-1,1],
   /** @type {(point: XYZ, a: number, b: number, c: number) => XYZ} */
   add=([x,y,z],a,b,c)=>[x+a,y+b,z+c]

@@ -3,7 +3,7 @@ import {buildOffline} from './tools/offline.mjs'
 
 // The hosted build keeps its images, fonts and sound cacheable. For offline
 // play, inline only the local imports referenced by the generated entry point.
-const mime={json:'application/json',hdr:'image/vnd.radiance',glb:'model/gltf-binary',jpg:'image/jpeg',webp:'image/webp',png:'image/png',wav:'audio/wav',mp3:'audio/mpeg',woff:'font/woff',woff2:'font/woff2'}
+const mime={json:'application/json',hdr:'image/vnd.radiance',glb:'model/gltf-binary',jpg:'image/jpeg',webp:'image/webp',png:'image/png',wav:'audio/wav',mp3:'audio/mpeg',webm:'video/webm',woff:'font/woff',woff2:'font/woff2'}
 function portable(){
  const files=readdirSync('dist/assets')
  const read=path=>readFileSync('dist/'+path,'utf8')

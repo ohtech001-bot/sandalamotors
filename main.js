@@ -39,6 +39,7 @@ import {createExplorer} from './explorer.js'
 import './ridePads.css'
 import './phone.css'
 import {landscapeMode} from './landscape.js'
+import {createHome} from './pro/home.js'
 import transit from './assets/geodata/stops.json'
 import commerce from './assets/geodata/commerce.json'
 const $=s=>document.querySelector(s),dialog=$('dialog'),body=$('article'),icons={Trophy,Rotate3d,Plus,Minus,Scan,ChevronDown,Pipette,Banknote,ArrowRight,Footprints,Camera,Motorbike,ChevronLeft,ChevronRight,Volume2,MapPin,Warehouse,ShoppingBag,Play,ChevronsLeft,Gamepad2,Maximize,Settings,Map,X,Zap}
@@ -79,6 +80,7 @@ function language(){
  localize(save.lang)
 }
 language()
+createHome(save)
 let active=false,page='',keys={},tryOn,rooms
 let district,preview,previewAt=0,previewFailed=false,geoReady=false
 const idle={v:0,rpm:1200,gear:0}

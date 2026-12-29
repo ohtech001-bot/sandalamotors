@@ -71,4 +71,3 @@ export function logFleet(save,key,event,amount){
  m.history.unshift({key:String(key),reg:m.units[key].reg,event,amount})
  m.history.length=Math.min(m.history.length,35)
 }
-

@@ -70,4 +70,3 @@ export function recordDelivery(s,job,status,paid=0){
  const title={delivered:['تم تسليم الطلب','Order delivered'],cancelled:['أُلغي الطلب','Order cancelled'],expired:['انتهت مهلة الطلب','Order expired']}[status]
  message(s,'delivery',title[s.lang==='en'?1:0],from+' · '+to+(paid?' · '+paid.toLocaleString('en-US')+' ₪':''),2)
 }
-

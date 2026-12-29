@@ -98,4 +98,3 @@ try{
  await page?.screenshot({path:out+'/failure.jpg'})
  throw err
 }finally{await browser?.close();await server.close()}
-

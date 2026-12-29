@@ -42,27 +42,52 @@ const cacheName=prefix+'${version}'
 const urls=new Set(${JSON.stringify(files)}.map(file=>new URL(file,root).href))
 self.addEventListener('install',event=>{
   // addAll is atomic. A failed download leaves the active version untouched.
-  // The default waiting phase lets open races finish without interruption.
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(
     Array.from(urls,url=>new Request(url,{cache:'reload',mode:'same-origin',redirect:'error'}))
-  )))
+  )).then(()=>self.skipWaiting()))
+})
+// Chrome occasionally leaves a new version waiting. pwa.js then asks again.
+self.addEventListener('message',event=>{
+  if(event.data==='activate')event.waitUntil(self.skipWaiting())
 })
 self.addEventListener('activate',event=>{
-  event.waitUntil(caches.keys().then(keys=>Promise.all(
-    keys.filter(key=>key.startsWith(prefix)&&key!==cacheName).map(key=>caches.delete(key))
-  )))
+  // An open ride still loads files of the version it started with, so the
+  // cache before this one stays until the game is opened again.
+  event.waitUntil(versions().then(keys=>drop(keys.slice(0,-1))))
 })
+const versions=()=>caches.keys().then(keys=>keys.filter(key=>key.startsWith(prefix)&&key!==cacheName))
+const drop=keys=>Promise.all(keys.map(key=>caches.delete(key)))
+const saved=key=>caches.open(cacheName).then(cache=>cache.match(key))
+async function tidy(){
+  const open=await self.clients.matchAll({type:'window',includeUncontrolled:true})
+  if(open.length<2)await drop(await versions())
+}
+// Online players always open the published version. Without a network, or on
+// one slower than four seconds, the saved version opens instead.
+async function page(){
+  const copy=await saved(root+'index.html')
+  try{
+    const response=await fetch(root+'index.html',{cache:'no-cache',signal:copy?AbortSignal.timeout(4000):undefined})
+    if(response.ok&&!response.redirected||!copy)return response
+  }catch(error){if(!copy)throw error}
+  return copy
+}
+async function earlier(request){
+  for(const name of (await versions()).reverse()){
+    const response=await (await caches.open(name)).match(request.url)
+    if(response)return response
+  }
+  return fetch(request)
+}
 self.addEventListener('fetch',event=>{
   const request=event.request
   if(request.method!=='GET'||request.headers.has('range'))return
-  let key=request.url
+  const key=request.url
   if(request.mode==='navigate'){
     const path=key.split('?')[0]
-    if(path===root||path===root+'index.html')key=root+'index.html'
-  }
-  if(!urls.has(key))return
-  event.respondWith(caches.open(cacheName).then(cache=>cache.match(key))
-    .then(response=>response||fetch(request)))
+    if(path===root||path===root+'index.html'){event.respondWith(page());event.waitUntil(tidy())}
+  }else if(urls.has(key))event.respondWith(saved(key).then(response=>response||fetch(request)))
+  else if(key.startsWith(root+'assets/'))event.respondWith(earlier(request))
 })
 `
   writeFileSync(join(output,'sw.js'),worker)

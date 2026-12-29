@@ -10,6 +10,7 @@ const red=0xdb2227
 // Keep the original bind pose and solve hips/knees against each moving pedal.
 function pedals(rider,kick,offset){
  const fit=rider.userData.fit,rig=riderSkeleton(rider,fit)
+ rig.pedals=true
  const {skeleton}=rig
  const firstPedal=skeleton.bones.length
  const feet=[new T.Bone(),new T.Bone()]
@@ -21,7 +22,8 @@ function pedals(rider,kick,offset){
    const attr=mesh.geometry.attributes.skinIndex
    for(const {kind,lo,start,end} of mesh.userData.links){
      const index=firstPedal+(lo<0?0:1)
-     if(kind!=='shin'&&kind!=='boot')continue
+     // The motorcycle footrest follows the crank as a pedal on bicycles.
+     if(kind!=='shin'&&kind!=='boot'&&kind!=='peg')continue
      for(let i=start;i<end;i++){
        // Skin slot X is the fixed boot anchor on boots and shins. Slot Y
        // carries the solved lower leg and must retain its original index.
@@ -29,21 +31,14 @@ function pedals(rider,kick,offset){
      }
    }
  })
- const rest=fit.legs.map(leg=>leg.end.clone())
  return angle=>{
    for(const [i,leg] of fit.legs.entries()){
      const s=leg.side
      if(kick)leg.end.set(s*.049,.25,s*.117-offset+.076)
      else leg.end.set(s*.145,.421+s*.154*Math.cos(angle),.142-offset+s*.154*Math.sin(angle))
-     feet[i].position.subVectors(leg.end,rest[i])
+     feet[i].position.subVectors(leg.end,leg.heel)
    }
    poseRider(fit,rig,{},0,kick?.36:0)
-   for(const [i,leg] of fit.legs.entries()){
-     const bone=skeleton.bones[i?12:8]
-     bone.position.copy(rest[i]).applyQuaternion(bone.quaternion).negate().add(leg.end)
-     bone.updateMatrixWorld()
-     feet[i].updateMatrixWorld()
-   }
  }
 }
 

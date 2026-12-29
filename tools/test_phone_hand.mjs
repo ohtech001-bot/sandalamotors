@@ -102,4 +102,3 @@ try{
  assert.deepEqual(errors,[])
  console.log('Handset projection, reverse motion, resize, WebGL, seated and walking IK and disposal passed')
 }finally{await browser.close();await server.close()}
-

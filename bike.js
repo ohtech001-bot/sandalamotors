@@ -570,8 +570,9 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
       m.pipe(ink,offset(heel,0,-.054,.023),offset(toe,0,-.035,-.022),.039,.041)
       m.oval(black,toe,.057,.053,.071)
     }
-    p.pipe(steel,[s*.134,heel[1]-.068,heel[2]-.048],offset(heel,.06*s,-.068,-.048),.013)
     leg('boot',s)
+    p.pipe(steel,[s*.134,heel[1]-.068,heel[2]-.048],offset(heel,.06*s,-.068,-.048),.013)
+    leg('peg',s)
     const shoulder=a(.911,.201,-.007),
           /** @type {XYZ} */ wrist=[s*reach,bar,gripZ]
     const arm=armChain(s,shoulder,wrist),elbow=arm.elbow.toArray()

@@ -89,4 +89,3 @@ export function createFacilities(scene,geo,net,habitat,height,blocked){
    update:(p,options)=>buildings.update(places,p,options),
    dispose:buildings.dispose}
 }
-
