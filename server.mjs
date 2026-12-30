@@ -201,7 +201,7 @@ function publicFiles(){
     const path=join(entry.parentPath,entry.name)
     const key=relative(root,path).replaceAll('\\','/')
     const type=mime[entry.name.slice(entry.name.lastIndexOf('.'))]
-    if(type&&/^(?:index\.html|manifest\.webmanifest|sw\.js|sandala-\d+\.png|(?:credits|assets)\/.+)$/.test(key)){
+    if(type&&/^(?:(?:index|play)\.html|manifest\.webmanifest|sw\.js|sandala-\d+\.png|(?:credits|assets)\/.+)$/.test(key)){
       files.set('/'+key,{path,type})
     }
   }

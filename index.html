@@ -1,6 +1,22 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>صندلة | Sandala Life</title>
+<style>
+/* Keep the menu inaccessible even while the game bundle is downloading. */
+@media (orientation:portrait) and (any-pointer:coarse),
+       (orientation:portrait) and (hover:none),
+       (orientation:portrait) and (max-width:600px) {
+ html:not([data-landscape-ready]) {background:#07111f}
+ html:not([data-landscape-ready]) body>:not(#rotatePhone) {visibility:hidden!important}
+ html:not([data-landscape-ready]) #rotatePhone {
+  display:flex;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:flex-end;
+  width:100%;height:100%;max-width:none;max-height:none;margin:0;box-sizing:border-box;
+  padding:20px 24px max(6vh,env(safe-area-inset-bottom));border:0;
+  text-align:center;color:white;background-color:#07111f;font-family:Cairo,Arial,sans-serif
+ }
+ html:not([data-landscape-ready]) #rotatePhone svg {width:min(32vw,14vh)}
+}
+</style>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E🏍️%3C/text%3E%3C/svg%3E">
 <body class="loading">
 <button data-a="skip" id="skip" hidden>تخطّي</button>
@@ -158,7 +174,9 @@
 <svg aria-hidden="true" viewBox="0 0 120 112" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
 <path stroke="#ff982f" d="M8 46Q12 12 50 8L41 2M50 8L42 16M112 66Q108 100 70 104L79 110M70 104L78 96"/>
 <rect x="6" y="27" width="108" height="58" rx="10"/><path d="M16 50V62"/><path stroke="#ff982f" d="M46 46L37 66M63 46L54 66M80 46L71 66"/></svg>
-<h2 id="turnTitle" tabindex="-1" autofocus></h2><p id="turnDetail"></p><button id="turnFull"></button>
+<h2 id="turnTitle" tabindex="-1" autofocus>أدر هاتفك أفقيًا</h2>
+<p id="turnDetail">فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.</p>
+<button id="turnFull" hidden></button>
 </dialog>
 <output id="notices" hidden aria-live="polite" aria-atomic="true"></output>
 <script type="module" src="./main.js"></script></body></html>

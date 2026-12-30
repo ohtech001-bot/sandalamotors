@@ -7,6 +7,8 @@ try{
  page.setDefaultTimeout(35000)
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>{
+   // This scenario starts on a bike. A new profile walks until it buys one.
+   localStorage.sandala=JSON.stringify({owned:[0],id:0,graphics:1,adaptive:false})
    window.lockCalls=[]
    Object.defineProperty(screen.orientation,'lock',{value:async value=>{
      window.lockCalls.push(value)
@@ -17,18 +19,42 @@ try{
  const size=async(width,height)=>{
    await page.setViewportSize({width,height})
    await turn.waitFor({state:width>height?'hidden':'visible'})
+   assert.equal(await page.locator('body.needs-landscape').count(),Number(width<=height))
  }
  const tap=k=>page.locator('[data-a='+k+']:visible').first().tap()
  await page.goto(new URL('../Sandala.html',import.meta.url).href)
  await turn.waitFor()
  await page.locator('body:not(.loading)').waitFor({state:'attached'})
+ await page.locator('html[data-landscape-ready]').waitFor({state:'attached'})
  assert.ok(await page.evaluate(()=>window.lockCalls.includes('landscape')))
+ assert.equal(await page.locator('#home').evaluate(el=>getComputedStyle(el).opacity),'0')
  await page.keyboard.press('Escape');await page.keyboard.press('Enter')
+ await page.locator('#home [data-a=explore]').first().evaluate(el=>el.click())
  assert.ok(await turn.isVisible())
  assert.equal(await page.locator('body.exploring').count(),0)
  await page.screenshot({path:'tools/rotation.jpg',animations:'disabled',quality:95})
+ // Keyboard shrink without a physical rotation must not resume gameplay.
+ await page.evaluate(()=>{
+   Object.defineProperty(screen,'width',{configurable:true,value:390})
+   Object.defineProperty(screen,'height',{configurable:true,value:844})
+   Object.defineProperty(screen.orientation,'type',{configurable:true,value:'portrait-primary'})
+ })
+ await page.setViewportSize({width:390,height:300})
+ await page.evaluate(()=>{
+   window.visualViewport.dispatchEvent(new Event('resize'))
+   window.dispatchEvent(new Event('pageshow'))
+   document.dispatchEvent(new Event('visibilitychange'))
+ })
+ assert.ok(await turn.isVisible())
+ await page.evaluate(()=>{
+   delete screen.width;delete screen.height;delete screen.orientation.type
+ })
+ await size(768,1024)
+ await size(600,600)
  await size(844,390)
+ const before=await page.evaluate(()=>window.lockCalls.length)
  await tap('explore')
+ assert.ok(await page.evaluate(()=>window.lockCalls.length)>before,'Retry the native lock after a gesture')
  await page.locator('.exploring #road:not(:empty)').waitFor({state:'attached'})
  const cdp=await page.context().newCDPSession(page)
  const gas=page.locator('#touch [data-k=KeyW]')
@@ -36,6 +62,8 @@ try{
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:r.x+22,y:r.y+22,id:1}]})
  await page.waitForFunction(()=>Number(document.querySelector('#km').textContent)>7)
  await size(390,844)
+ await turn.evaluate(el=>el.close())
+ await turn.waitFor()
  assert.equal(await gas.getAttribute('aria-pressed'),'false')
  const speed=await page.locator('#km').textContent()
  await page.keyboard.press('m')

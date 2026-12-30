@@ -40,6 +40,10 @@
 #home .launch .featured::before{background:var(--life-gold);opacity:1;transform:skewX(-7deg)}
 #home .launch .featured:is(:hover,:focus-visible)::before{background:#ffda95}
 #home .launch .featured svg{color:inherit;stroke-width:2.4}
+html[data-update=ready] #home .launch [data-a=settings]::after{
+ content:'';width:10px;height:10px;flex:none;border-radius:50%;
+ background:var(--life-sea);box-shadow:0 0 10px #78dfce90
+}
 .featured svg:first-child{fill:currentColor;width:1em!important}
 .featured svg:last-child{margin-inline-start:auto}
 [dir=ltr] .featured svg:last-child{transform:scaleX(-1)}
@@ -85,12 +89,17 @@ body:not(.riding) header .balance em{width:21px;height:21px;font:bold 17px/19px 
 }
 @media(max-height:650px) and (orientation:landscape){
  :root{--menu-top:max(1.6dvh,env(safe-area-inset-top));--menu-edge:max(3.2vw,env(safe-area-inset-left),env(safe-area-inset-right))}
- #home main{width:min(35vw,67dvh);top:50%}
+ #home{
+  --launch-w:min(35vw,max(174px,67dvh));
+  --menu-base:max(1.8dvh,env(safe-area-inset-bottom));
+  --quick-width:min(52vw,calc(97vw - 2 * var(--menu-edge) - var(--launch-w)))
+ }
+ #home main{width:var(--launch-w);top:50%}
  #home h1{width:82%;margin:0 0 2.5dvh auto}
  #home .launch{gap:0}
  #home .launch button{font-size:clamp(14px,4.27dvh,20px);min-height:clamp(36px,12dvh,53px)}
- #home .launch .featured{margin-bottom:1dvh}
- #home footer{right:auto;width:52vw;padding:0;bottom:max(1.8dvh,env(safe-area-inset-bottom))}
+ #home .launch .featured{margin-bottom:1dvh;gap:.38em;padding-inline:4cqw;white-space:nowrap}
+ #home footer{right:auto;width:var(--quick-width);padding:0;bottom:var(--menu-base);gap:0}
  #home footer .shortcuts{gap:0;flex:auto;justify-content:space-around}
  #home footer button{width:44px;min-height:44px;font-size:18px}
  #home footer button span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
@@ -98,10 +107,21 @@ body:not(.riding) header .balance em{width:21px;height:21px;font:bold 17px/19px 
  .avatar{display:none}
  .rank{font-size:13px}
  #levelProgress{width:32px}
- #home .filmCaption{bottom:calc(3dvh + 45px);max-width:31vw}
+ #home .filmCaption,#home #dash{bottom:calc(var(--menu-base) + 50px)}
+ #home .filmCaption{max-width:min(31vw,calc(.54 * var(--quick-width)))}
+ #home #dash{left:calc(var(--menu-edge) + .56 * var(--quick-width));width:calc(.44 * var(--quick-width))}
  .filmCaption bdi{font-size:clamp(17px,2.55vw,24px)}
  body:not(.riding) header .balance{font-size:18px;padding:0 6px;gap:5px}
 }
 @media(max-height:360px){.filmCaption span{font-size:11px}#home h1{width:70%}}
+@media(max-height:300px) and (orientation:landscape){
+ #home h1{display:none}
+ #home main{
+  top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);transform:none;
+  display:grid;align-content:safe center;overflow:auto;overscroll-behavior:contain
+ }
+ #home .launch button{min-height:clamp(36px,calc((100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top) - 8px)/6),46px)}
+ #home .launch{padding-inline:6px}
+}
 @media(prefers-reduced-motion:reduce){#home *,#home *::before,#loader i::after{animation:none!important;transition:none!important}}
 body.calm #home *,body.calm #home *::before{transition:none;animation:none}

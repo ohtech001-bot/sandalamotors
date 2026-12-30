@@ -24,8 +24,8 @@ export function ridePads(attribute,t){
  const gas=key('KeyW','gas',t('تسارع','Accelerate'),t('تسارع','Gas'))
  const walk=attribute==='k'? `
    <button type="button" data-a="dismount" class="change-mode" aria-keyshortcuts="F">
-     <span class="leave-seat">${svg('<path d="M5 17c1-5 2-11 6-12 4-1 8 1 8 7 0 4-4 8-4 11l-10-2zM5 26l9 2-1 4a4 4 0 0 1-8-2zM35 14c-1-5-2-11-6-12-4-1-8 1-8 7 0 4 4 8 4 11l10-2zM35 23l-9 2 1 4a4 4 0 0 0 8-2z"/>')}<span>النزول عن الدراجة</span></span>
-     <span class="take-seat">${svg('<circle cx="8" cy="26" r="6"/><circle cx="32" cy="26" r="6"/><path d="M8 26l7-9h11l6 9M4 14l10 3 4 9H9m17-9-3-7h-4"/>')}<span>العودة للدراجة</span></span>
+     <span class="leave-seat">${svg('<path d="M5 17c1-5 2-11 6-12 4-1 8 1 8 7 0 4-4 8-4 11l-10-2zM5 26l9 2-1 4a4 4 0 0 1-8-2zM35 14c-1-5-2-11-6-12-4-1-8 1-8 7 0 4 4 8 4 11l10-2zM35 23l-9 2 1 4a4 4 0 0 0 8-2z"/>')}<span>نزول</span></span>
+     <span class="take-seat">${svg('<circle cx="8" cy="26" r="6"/><circle cx="32" cy="26" r="6"/><path d="M8 26l7-9h11l6 9M4 14l10 3 4 9H9m17-9-3-7h-4"/>')}<span>ركوب</span></span>
    </button>
    <button type="button" class="walk-stick" aria-label="عصا المشي" aria-pressed="false">
      ${svg('<path d="m17 6 3-3 3 3M6 17l-3 3 3 3M34 17l3 3-3 3M17 34l3 3 3-3" stroke-width="1.2"/>')}<i></i>

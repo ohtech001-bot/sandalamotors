@@ -82,7 +82,7 @@ dialog[data-panel=missions] section>p{color:#c3cfda;line-height:1.7}
 body.exploring #hud #jobs{
  left:calc(var(--side-l) + var(--clock-width) + var(--reset-width) + var(--orders-width) + 52px);
  top:var(--utility-y);width:44px;height:44px;min-width:44px;min-height:44px;
- padding:0;justify-content:center;border-radius:4px
+ padding:0;justify-content:center;border-radius:4px;transition:none
 }
 body.exploring #hud #jobs :is(span,kbd){display:none}
 body.exploring #hud #jobs svg{width:21px;height:21px}

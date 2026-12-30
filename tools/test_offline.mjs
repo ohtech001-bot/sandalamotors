@@ -47,6 +47,9 @@ try{
   context.on('weberror',error=>errors.push(error.error().message))
   context.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,200))})
   const page=await context.newPage()
+  await page.addInitScript(()=>{
+    if(!localStorage.sandala)localStorage.sandala=JSON.stringify({owned:[0],id:0,graphics:1,adaptive:false})
+  })
   const session=await context.newCDPSession(page)
   await session.send('ServiceWorker.enable')
   session.on('ServiceWorker.workerErrorReported',e=>console.error(e))
@@ -62,7 +65,7 @@ try{
     const key=(await caches.keys()).find(k=>k.startsWith(prefix))
     return (await (await caches.open(key)).keys()).map(request=>request.url)
   })
-  const expected=[...files.keys()].filter(f=>f!=='sw.js').map(f=>new URL(f,base).href)
+  const expected=[...files.keys()].filter(f=>!['sw.js','play.html'].includes(f)).map(f=>f==='index.html'?base:new URL(f,base).href)
   assert.deepEqual(cached.sort(),expected.sort(),'All release files must be present before going offline')
   console.log('Chrome installability passed, cached',cached.length,'files.')
 
@@ -101,7 +104,7 @@ try{
 
   // Simulate a launch from a home-screen shortcut with no live tabs.
   const race=await context.newPage()
-  const launch=await race.goto(base+'?source=shortcut')
+  const launch=await race.goto(base+'play.html?source=shortcut')
   assert.ok(launch.fromServiceWorker(),'Cold launch was not served by the game worker')
   await race.waitForSelector('body:not(.loading) #home')
   await race.locator('[data-a="events"]').click()

@@ -17,8 +17,10 @@ function publish(version,build=buildOffline){
   for(const folder of ['assets','credits'])mkdirSync(join(out,folder),{recursive:true})
   writeFileSync(join(out,'credits','note.txt'),'Sandala')
   writeFileSync(join(out,'assets','late-'+version+'.js'),'export const version='+version)
-  writeFileSync(join(out,'index.html'),`<!doctype html><title>Sandala</title><script type="module" src="./assets/pwa.js"></script><script type="module">
-    window.version=${version};window.late=()=>import('./assets/late-${version}.js').then(m=>m.version)</script>`)
+  writeFileSync(join(out,'index.html'),`<!doctype html><html><title>Sandala</title><script type="module">
+    import {checkForUpdate} from './assets/pwa.js'
+    window.check=checkForUpdate;window.addEventListener('sandala-update',()=>{window.notified=true})
+    window.version=${version};window.late=()=>import('./assets/late-${version}.js').then(m=>m.version)</script></html>`)
   writeFileSync(join(out,'assets','pwa.js'),pwa)
   build(out)
 }
@@ -26,7 +28,8 @@ const mime={'.html':'text/html','.js':'text/javascript','.png':'image/png','.web
 let stall=false
 const server=createServer((req,res)=>{
   const path=req.url.split('?')[0],file=join(out,path==='/'?'index.html':path)
-  if(stall&&path.endsWith('index.html'))return
+  if(path==='/index.html'){res.writeHead(301,{location:'/'});res.end();return}
+  if(stall&&path==='/')return
   if(!existsSync(file)){res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':mime[extname(file)],'Cache-Control':'no-store'});res.end(readFileSync(file))
 })
@@ -40,33 +43,82 @@ try{
   const names=page=>page.evaluate(()=>caches.keys())
   const worker=page=>page.evaluate(async()=>{
     const r=await navigator.serviceWorker.ready
-    return (await (await fetch('./sw.js',{cache:'no-store'})).text()).match(/'([0-9a-f]{20})'/)[1]+(r.waiting||r.installing?' pending':'')
+    const published=(await (await fetch('./sw.js',{cache:'no-store'})).text()).match(/'([0-9a-f]{20})'/)[1]
+    return published+(r.waiting||r.installing||r.active?.state!=='activated'?' pending':'')
   })
   // The version named in sw.js on the server is saved and in charge.
   const settled=async page=>{
     for(let i=0;i<120;i++){
+      // The new cache can appear between two browser calls. Check the
+      // registration last so an installing worker cannot look ready.
+      const keys=await names(page)
       const now=await worker(page)
-      if((await names(page)).some(n=>n.endsWith(now)))return
+      if(keys.some(n=>n.endsWith(now)))return
       await page.waitForTimeout(250)
     }
     assert.fail('The new version was never saved')
   }
+  // Reproduce a phone still controlled by the original cache-first worker.
+  // Even a new query string on the root URL used to open the old document.
+  publish(0)
+  writeFileSync(join(out,'legacy.html'),'<title>Existing install</title>')
+  writeFileSync(join(out,'sw.js'),`self.addEventListener('fetch',e=>{
+    if(e.request.mode==='navigate'&&new URL(e.request.url).pathname==='/'){
+      e.respondWith(new Response('<title>Cached menu</title>',{headers:{'Content-Type':'text/html'}}))
+    }
+  })`)
+  const legacy=await browser.newPage()
+  await legacy.goto(base+'legacy.html')
+  await legacy.evaluate(async()=>{
+    localStorage.setItem('saved-ride','preserved')
+    await navigator.serviceWorker.register('./sw.js')
+    await navigator.serviceWorker.ready
+  })
+  await legacy.goto(base+'?refresh=1')
+  assert.equal(await legacy.title(),'Cached menu')
   publish(1)
+  await legacy.goto(base+'play.html')
+  assert.equal(await version(legacy),1)
+  await settled(legacy)
+  await legacy.goto(base)
+  assert.equal(await version(legacy),1)
+  assert.equal(await legacy.evaluate(()=>localStorage.getItem('saved-ride')),'preserved')
+  await legacy.close()
+  console.log('PASS legacy cache recovery via play.html and subsequent root navigation')
   const ride=await context.newPage()
   await ride.goto(base);await settled(ride);await ride.reload()
   assert.equal(await version(ride),1)
+  assert.equal(await ride.evaluate(()=>window.check()),'current')
+  assert.equal(await ride.locator('html').getAttribute('data-release'),await worker(ride))
+  await ride.evaluate(()=>localStorage.setItem('saved-ride','keep'))
 
   publish(2)
   await ride.evaluate(async()=>{await (await navigator.serviceWorker.ready).update()})
   await settled(ride)
+  await ride.waitForFunction(()=>window.notified&&document.documentElement.dataset.update==='ready')
   assert.equal(await version(ride),1,'An open ride must not reload by itself')
   assert.equal(await ride.evaluate(()=>window.late()),1,'An open ride lost a file of its version')
   await ride.reload()
   assert.equal(await version(ride),2,'A refresh must open the new version')
   assert.equal(await ride.evaluate(()=>window.late()),2)
+  assert.equal(await ride.evaluate(()=>localStorage.getItem('saved-ride')),'keep')
+  assert.equal(await ride.evaluate(()=>window.check()),'current')
+
+  // A browser without service workers can still check from settings or when
+  // brought back online. A page in use is never forcibly reloaded.
+  const plain=await browser.newPage({serviceWorkers:'block'})
+  await plain.addInitScript(()=>{delete Navigator.prototype.serviceWorker})
+  await plain.goto(base)
+  assert.equal(await plain.evaluate(()=>window.check()),'current')
+  publish(3)
+  await plain.evaluate(()=>window.dispatchEvent(new Event('online')))
+  await plain.waitForFunction(()=>window.notified)
+  assert.equal(await plain.evaluate(()=>window.check()),'ready')
+  assert.equal(await version(plain),2)
+  await plain.close()
 
   // Repeat the quiet visit. A stuck waiting version shows up within a few rounds.
-  let latest=2
+  let latest=3
   while(latest<12){
     publish(++latest)
     const page=await context.newPage();await page.goto(base)
@@ -91,7 +143,8 @@ try{
   await visit.reload()
   assert.equal(await version(visit),latest)
   assert.equal(await visit.evaluate(()=>window.late()),latest)
-  console.log('PASS new version on first visit and refresh, open ride kept, one saved copy, slow network and offline')
+  assert.equal(await visit.evaluate(()=>window.check()),'unavailable')
+  console.log('PASS redirect-safe update, foreground and manual checks, open ride and save kept, one saved copy, slow network and offline')
 }finally{
   await browser.close()
   if(server.listening){server.close();server.closeAllConnections()}

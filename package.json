@@ -1,6 +1,6 @@
 {
   "name": "sandalamotors",
-  "version": "11.0.0-alpha.1",
+  "version": "11.0.0-alpha.2",
   "description": "Sandala Life · Open-world riding and village exploration",
   "main": "index.js",
   "scripts": {
@@ -25,7 +25,7 @@
     "test:tour": "node tools/test_tour_ui.mjs && node tools/test_roadtest_ui.mjs && node tools/test_finish.mjs && node tools/test_budget.mjs",
     "test:season": "node tools/test_fleet_ui.mjs && node tools/test_new_events.mjs && node tools/test_atmosphere.mjs",
     "test:ride": "node tools/test_engine_audio.mjs && node tools/test_district_audio.mjs && node tools/test_pose.mjs",
-    "test:touch": "node tools/test_landscape.mjs && node tools/test_mobile_buttons.mjs",
+    "test:touch": "node tools/test_mobile_release.mjs && node tools/test_landscape.mjs && node tools/test_mobile_buttons.mjs",
     "test:effects": "node --test tools/test_surface.mjs tools/test_storm.mjs tools/test_tyre_fx.mjs tools/test_suspension_ik.mjs tools/test_field_roofs.mjs tools/test_street_stops.mjs",
     "test:effects:web": "node tools/test_storm_render.mjs && node tools/test_tyre_render.mjs && node tools/test_wet_ride.mjs",
     "test:events": "node tools/test_race_ui.mjs && node tools/test_modes.mjs",

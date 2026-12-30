@@ -1,12 +1,51 @@
 import {presets} from './graphics.js'
 import {applyPadScale} from './ridePads.js'
+import {version} from './package.json'
+import {checkForUpdate} from './pwa.js'
+
+function showRelease(t,sync){
+ const {release}=document.documentElement.dataset
+ const line=document.querySelector('.release-info')
+ const name=line.querySelector('bdi')
+ name.textContent='v'+version+(release?' · '+release.slice(0,7):'')
+ if(!release)return
+ const status=line.querySelector('[role=status]')
+ const button=/** @type {HTMLButtonElement} */(line.querySelector('#checkUpdate'))
+ const inGame=document.body.matches('.riding,.inseries,.crossing,.exploring,.indoor')
+ function render(state){
+   const ready=state==='ready'
+   button.hidden=ready&&inGame
+   button.disabled=state==='checking'
+   button.textContent=ready?t('فتح التحديث','Open update'):t('تحقّق من التحديثات','Check for updates')
+   status.textContent=ready?(inGame?t('تحديث متاح من القائمة الرئيسية','Update available from the main menu'):t('تحديث متاح','Update available')):
+    state==='current'?t('لديك أحدث إصدار','Up to date'):
+    state==='unavailable'?t('تعذّر التحقّق. حاول عند الاتصال بالإنترنت.','Unable to check. Try again when online.'):
+    state==='checking'?t('جارٍ التحقّق…','Checking…'):''
+   button.onclick=ready?()=>{
+     sync()
+     const url=new URL('./play.html',location.href)
+     url.search=location.search
+     url.searchParams.set('update',String(Date.now()))
+     url.hash=location.hash
+     location.replace(url)
+   }:async()=>{
+     render('checking')
+     render(await checkForUpdate())
+   }
+ }
+ render(document.documentElement.dataset.update==='ready'?'ready':'')
+}
+
 export function showSettings({save,panel,controls,sync,sound,setVolume,language,toast,active}){
  const t=(ar,en)=>save.lang==='en'?en:ar
  const button=(action,label,style='')=>`<button class="${style}" data-a="${action}">${label}</button>`
  const select=(id,label,list,current)=>`<label>${label}<select id="${id}">${list.map((v,i)=>`<option ${current===i?'selected':''}>${v}</option>`).join('')}</select></label>`
  const range=(id,label,value,min=0,max=100)=>`<label>${label}<input type="range" id="${id}" min="${min}" max="${max}" value="${Math.round(value)}"></label>`
  const toggle=(id,label)=>`<label>${label}<input type="checkbox" id="${id}" ${save[id]?'checked':''}></label>`
- const content=()=>`<div class="prefs">
+ const content=()=>`<div class="release-info">
+ <div><bdi dir="ltr"></bdi><span role="status"></span></div>
+ <button type="button" id="checkUpdate" hidden></button></div>
+ <div class="prefs">
  ${select('lang','العربية / English',['العربية','English'],+(save.lang==='en'))}
  ${select('quality',t('الرسوم','Graphics'),t(['اقتصادية','متوسطة','عالية','فائقة'],['Low','Medium','High','Ultra']),save.graphics)}
  ${toggle('adaptive',t('دقّة تلقائية','Adaptive resolution'))}
@@ -30,6 +69,7 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
  (active?button('map',t('خريطة القرية','Village map'))+button('home',t('القائمة الرئيسية','Main menu')):'')+button('close',active?t('متابعة القيادة','Resume'):t('تم','Done'),'primary')
  function show(){
    panel('settings',t('الإعدادات','Settings'),content())
+   showRelease(t,sync)
    const form=document.querySelector('.prefs')
    form.addEventListener('input',async e=>{
      const el=e.target

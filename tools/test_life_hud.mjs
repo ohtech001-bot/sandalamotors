@@ -60,13 +60,16 @@ try{
  }
  assert.ok(await scale(125)>await scale(85))
  await scale(125)
- const sizes=[[480,320],[568,320],[720,360],[932,430],[844,390]]
+ const sizes=[[480,320],[568,239],[667,275],[568,320],[720,360],[932,430],[844,390]]
  for(const [w,h] of sizes)await checkLayout(phone,w,h)
  await phone.screenshot({path:'tools/life-pads.jpg',quality:94})
  const change=phone.locator('#touch [data-a=dismount]')
+ assert.equal(await change.innerText(),'نزول')
  await change.tap()
  const stick=phone.locator('.walk-stick')
  await stick.waitFor()
+ assert.equal(await change.innerText(),'ركوب')
+ assert.ok((await change.boundingBox()).width>=(await change.locator('.take-seat').boundingBox()).width,'Remount label overflow')
  for(const [w,h] of sizes)await checkLayout(phone,w,h)
  for(const sel of ['#speed','#bike-wear','#touch .gas','#touch .nitro','#touch .brake','#touch .lift']){
    assert.equal(await phone.locator(sel).isVisible(),false,sel)

@@ -37,6 +37,11 @@ dialog[data-panel=lives] p{margin:0 0 18px}
 .pauseDetails div{margin-top:.8em;display:grid;gap:.85em}
 .pauseDetails span{display:grid;color:#c2d0d4;font-size:.9em}
 .pauseDetails span bdi{justify-self:start;font:italic 900 2.1em/1 'Barlow Condensed',Arial;color:var(--life-paper)}
+.release-info{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:.55em;border-bottom:1px solid var(--line)}
+.release-info bdi{font:700 .94em/1.6 Arial;color:#c2d0d4}
+.release-info [role=status]{display:block;color:var(--life-sea)}
+dialog[data-panel=settings] #checkUpdate{width:auto;margin:0;padding:0 14px;color:var(--life-gold);border:1px solid #ffc3646b}
+#checkUpdate[hidden]{display:none}
 dialog[data-panel=settings] .prefs{display:grid;grid-template-columns:1fr 1fr;column-gap:5%;margin-bottom:1em}
 dialog[data-panel=settings] .prefs label{min-height:57px;font-size:1em}
 dialog[data-panel=settings] .prefs select{background:#202f39;border-radius:4px;border-color:#fff2;padding:0 6px}

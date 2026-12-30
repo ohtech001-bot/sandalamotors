@@ -61,6 +61,7 @@ import './explorer.css'
 const el=id=>document.getElementById(id)
 export function createExplorer({save,toast,sync,meters,action,enterService,controls,sound,menu,clearKeys,intro=false}){
  const t=(ar,en)=>save.lang==='en'?en:ar
+ const touch=matchMedia('(pointer:coarse)')
  const scene=new T.Scene(),renderer=graphics(),cam=createRaceCamera()
  const wake=roadWake(scene)
  const net=createNetwork(geo)
@@ -246,6 +247,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    stoodAt=elapsed;walkingAngle=p.a
    options.walking=!!point
    document.body.classList.toggle('on-foot',!!point)
+   if(point)document.querySelector('#touch .take-seat span').textContent=hasRide(save)?'ركوب':'السوق'
    for(const [pedal,foot,ride] of [['gas',t('تقدّم','Forward'),t('تسارع','Gas')],['brake',t('تراجع','Back'),t('فرامل','Brake')]]){
      const button=document.querySelector('#touch .'+pedal)
      button.querySelector('span').textContent=point?foot:ride
@@ -291,8 +293,8 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      const door=storefront.decor||storefront
      p.a=Math.atan2(p.x-door.x,p.z-door.z)
    }
-   if(!silent&&!state.onFootOnly)toast(matchMedia('(pointer:coarse)').matches
-     ?t('اسحب للنظر حولك · اضغط رمز الدراجة للعودة','Drag to look · Tap the bike to remount')
+   if(!silent&&!state.onFootOnly)toast(touch.matches
+     ?t('اسحب للنظر حولك · اضغط «ركوب» للعودة','Drag to look · Tap Ride to remount')
      :t('اسحب للنظر حولك · اضغط F للعودة للدراجة','Drag to look · F to remount'))
  }
  function visit(key){
@@ -593,18 +595,19 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      if(d<=(state.parked?14:10)&&d<=closest){closeBy=site;closest=d}
    }
    if(patrol.active||rescue.active)closeBy=null
-   el('action').textContent=approachWalk?t('إيقاف المشي','Stop walking')+'  E':
-     closeBy?.kind==='facility'?(state.parked?t('دخول · ','Enter · '):t('اركن · ','Park · '))+name(closeBy)+'  E':closeBy?
+   const key=touch.matches?'':'  E'
+   el('action').textContent=approachWalk?t('إيقاف المشي','Stop walking')+key:
+     closeBy?.kind==='facility'?(state.parked?t('دخول · ','Enter · '):t('اركن · ','Park · '))+name(closeBy)+key:closeBy?
      (closeBy.kind==='trail'?t('ابدأ درب الحقول','Ride field trail'):
-       (['race','delivery','garage'].includes(closeBy.kind)?'':t('شاهد ','View '))+name(closeBy))+'  E':''
+       (['race','delivery','garage'].includes(closeBy.kind)?'':t('شاهد ','View '))+name(closeBy))+key:''
    if(missions?.running)el('action').textContent=missions.prompt()
    if(state.trial)el('action').textContent=t('إنهاء التجربة','End test drive')
    const goal=state.goal
-   if(state.trial)el('task').textContent=t('تجربة قيادة · F للعودة ','Test drive · F to return ')+Math.ceil(state.trial.left)+' s'
+   if(state.trial)el('task').textContent=(touch.matches?t('تجربة قيادة · ','Test drive · '):t('تجربة قيادة · F للعودة ','Test drive · F to return '))+Math.ceil(state.trial.left)+' s'
    else if(state.job)showOrder(el('task'),state.job,p,state.route?.meters,t)
    else el('task').textContent=approachWalk?name(approachWalk.site)+' · '+Math.ceil(gap(p,approachWalk.site.door))+t(' م',' m'):goal?goal.title+(state.trail?'  \u2066'+state.trail+'/'+(route.gates.length-1)+'\u2069':'')+'  ·  '+
     (state.route?Math.round(state.route.meters)+t(' م',' m'):t('عد إلى طريق متصل','Rejoin the road network')):
-    state.onFootOnly?t('مشيًا · Q للطلبات · F للسوق','On foot · Q Jobs · F Market'):
+    state.onFootOnly?(touch.matches?t('مشيًا · اختر مركبة من السوق','On foot · Choose a vehicle at the market'):t('مشيًا · Q للطلبات · F للسوق','On foot · Q Jobs · F Market')):
     state.parked?t('مشياً · المركبة على بُعد ','Walking · Vehicle ')+Math.round(gap(state.parked,p))+t(' م',' m'):
     p.stuntTime>0?t('على عجلة واحدة','One wheel'):Math.abs(p.driftAngle)>.045?t('انزلاق','Drift'):''
    atlas.mini(el('radar'))

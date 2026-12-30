@@ -89,10 +89,9 @@
  #hud #speed,.race-hud .race-speed{bottom:var(--above);right:var(--side-r)}
  .race-hud .race-radar{bottom:var(--above);left:var(--side-l)}
  body.exploring #touch .change-mode{display:flex}
- #touch .change-mode span>span{
-   position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden
- }
- #touch .change-mode>span{display:flex;align-items:center}
+ #touch .change-mode>span{display:flex;align-items:center;gap:5px}
+ #touch .change-mode .leave-seat{flex-direction:column;gap:1px;font-size:11px;line-height:1.3}
+ #touch .change-mode .take-seat{font-size:13px;font-weight:900}
  body.on-foot #touch .leave-seat,body:not(.on-foot) #touch .take-seat,
  .on-foot #touch .pad-bank{display:none}
  .on-foot #touch .sprint,.on-foot #touch .walk-stick{display:flex}

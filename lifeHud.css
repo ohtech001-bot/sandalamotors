@@ -75,8 +75,8 @@ body.riding header nav button:focus-visible,#series.live .race-buttons button:fo
  outline:2px solid #fff;outline-offset:-4px
 }
 body.exploring.on-foot #hud :is(#safeRoad,#bike-wear){display:none}
-body.exploring.on-foot #hud .change-mode{left:calc(var(--side-l) + var(--clock-width) + 2px)}
-body.exploring.on-foot #hud #orders{left:calc(var(--side-l) + var(--clock-width) + 48px);top:var(--utility-y)}
+body.exploring.on-foot #hud #touch .change-mode{left:calc(var(--side-l) + var(--clock-width) + 2px);width:90px;background:#78dfce;color:#101b22}
+body.exploring.on-foot #hud #orders{left:calc(var(--side-l) + var(--clock-width) + 94px);top:var(--utility-y)}
 body.riding header nav button:is(:hover,:focus-visible,:active),
 #series.live .race-buttons button:is(:hover,:focus-visible,:active),
 body.exploring #hud :is(#safeRoad,#skytime,#orders,.change-mode):is(:hover,:focus-visible,:active){

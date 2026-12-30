@@ -12,7 +12,6 @@ import {profileSession} from './lifeProfiles.js'
 import {openGuide,openPause,openProfiles} from './lifePanels.js'
 import {createNotifications} from './notifications.js'
 import {CircleHelp,Compass,Pause,Users,UserRoundPlus} from 'lucide'
-import './pwa.js'
 import {Trophy,RotateCcw,Package} from 'lucide'
 import {ridePads,walkPads,bindPads,applyPadScale} from './ridePads.js'
 import {openPaddock} from './paddock.js'
@@ -290,7 +289,7 @@ const t=(ar,en)=>save.lang==='en'?en:ar
 phone=createSmartphone({save,sound,t,sync,slot:session.slot,getWorld:()=>district,action,clearKeys,toast,setVolume,
  market(choice){marketChoice=choice;action('market')}})
 function action(value){
- if(document.body.classList.contains('loading'))return
+ if(document.body.classList.contains('loading')||landscape.blocked)return
  const [act,n]=value.split('-'),i=Number(n)
  sound.unlock()
  if(act==='phone'){phone.toggle();return}
@@ -439,7 +438,7 @@ window.addEventListener('sandala-context',e=>{
  else window.onfocus()
  toast(e.detail?'توقّف العرض مؤقتًا':'عاد العرض، يمكنك المتابعة')
 })
-let last=performance.now()
+let last=performance.now(),pendingLaunch=session.launch
 const landscape=landscapeMode(blocked=>{
  events.releaseInput()
  if(blocked||document.hidden){phone.interrupt(true);phone.close(true);sound.mute(true)}
@@ -448,6 +447,13 @@ const landscape=landscapeMode(blocked=>{
 function frame(now){
  let dt=Math.max(0,Math.min(.12,(now-last)/1000));last=now
  if(landscape.blocked){requestAnimationFrame(frame);return}
+ if(pendingLaunch){
+   if(document.hidden){requestAnimationFrame(frame);return}
+   const start=pendingLaunch
+   pendingLaunch=''
+   explore(start).finally(()=>requestAnimationFrame(frame))
+   return
+ }
  const paused=dialog.open||document.hidden
  phone.tick(dt,!!(active&&district&&!paused&&!events.active&&!visits.mode&&!district.viewing&&!district.state.rescue.active&&!district.state.trial))
  serviceNotice(save,atBike(),t)
@@ -475,11 +481,10 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-Promise.race([models,new Promise(resolve=>setTimeout(resolve,15000))]).then(async()=>{
+Promise.race([models,new Promise(resolve=>setTimeout(resolve,15000))]).then(()=>{
  // Hand control to the player while the optional cinematic scene streams.
  loadGeo().then(()=>{geoReady=true}).catch(()=>{previewFailed=true})
- document.body.classList.remove('loading')
- if(session.launch&&!landscape.blocked)await explore(session.launch)
+ if(!pendingLaunch)document.body.classList.remove('loading')
  requestAnimationFrame(frame)
 })
 window.addEventListener('pagehide',event=>{if(event.persisted)suspend();sync()})

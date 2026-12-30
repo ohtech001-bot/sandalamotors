@@ -40,7 +40,7 @@ async function testDevice(touch,sizes){
   page.setDefaultTimeout(40000)
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,240))})
-  await page.addInitScript(()=>{localStorage.sandala=JSON.stringify({district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},cash:1975,meters:4567,volume:.37})})
+  await page.addInitScript(()=>{localStorage.sandala=JSON.stringify({district:{clock:'13',weather:'clear',season:'spring',liveSettings:true,adhan:false},cash:1975,meters:4567,volume:.37,owned:[0],id:0})})
   await page.goto(game.href,{waitUntil:'networkidle'})
   await page.waitForSelector('body:not(.loading) #home main')
   const home=page.locator('#home')
@@ -102,7 +102,7 @@ async function testDevice(touch,sizes){
 
 try{
   await testDevice(false,[[1440,900],[1920,1080],[1366,768],[1024,768]])
-  await testDevice(true,[[768,1024],[844,390],[568,320],[320,568],[360,640],[390,844]])
+  await testDevice(true,[[768,1024],[844,390],[568,320],[480,320],[568,239],[667,275],[320,568],[360,640],[390,844]])
   assert.deepEqual(errors,[])
   console.log('Home controls, progress, help, settings and garage passed on desktop and touch')
 }finally{await browser.close()}

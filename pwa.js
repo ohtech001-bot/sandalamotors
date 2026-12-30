@@ -1,6 +1,42 @@
-// Hosted builds only, preserving standalone file and development workflows.
-if(import.meta.env.PROD&&!document.documentElement.hasAttribute('data-portable')&&window.isSecureContext&&/^https?:$/.test(location.protocol)
-  &&'serviceWorker' in navigator){
+const root=document.documentElement
+const release=root.dataset.release
+const hosted=import.meta.env.PROD&&release&&!root.hasAttribute('data-portable')&&/^https?:$/.test(location.protocol)
+let registration,checking
+
+// A non-navigation request also bypasses older, cache-first game workers.
+// Do not depend on service worker support or on the large offline download.
+async function publishedVersion(){
+  if(navigator.onLine===false)return
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),8000)
+  try{
+    const response=await fetch('./?sandala-check='+release,{cache:'no-store',mode:'same-origin',signal:controller.signal})
+    if(response.ok)return (await response.text()).match(/\bdata-release=["']([0-9a-f]{20})["']/)?.[1]
+  }catch{/* The saved game stays available offline. */}
+  finally{clearTimeout(timer)}
+}
+export async function checkForUpdate(){
+  if(!hosted)return 'unavailable'
+  if(checking)return checking
+  checking=publishedVersion().then(latest=>{
+    const status=!latest?'unavailable':latest===release?'current':'ready'
+    root.dataset.update=status
+    if(status==='ready'){
+      if(registration&&!registration.installing)registration.update().catch(()=>{})
+      window.dispatchEvent(new Event('sandala-update'))
+    }
+    return status
+  }).finally(()=>{checking=null})
+  return checking
+}
+if(hosted){
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkForUpdate()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)checkForUpdate()})
+  window.addEventListener('online',checkForUpdate)
+  checkForUpdate()
+}
+if(hosted&&window.isSecureContext&&'serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('controllerchange',checkForUpdate)
   const report=status=>{document.documentElement.dataset.offline=status}
   // Look for a published version now and put a saved one in charge. The page
   // itself never reloads, so a race or a delivery isn't interrupted.
@@ -21,7 +57,7 @@ if(import.meta.env.PROD&&!document.documentElement.hasAttribute('data-portable')
   async function install(){
     report('pending')
     try{
-      const registration=await navigator.serviceWorker.register('./sw.js',{
+      registration=await navigator.serviceWorker.register('./sw.js',{
         scope:'./',updateViaCache:'none'
       })
       // An existing active game remains usable while a new version downloads.

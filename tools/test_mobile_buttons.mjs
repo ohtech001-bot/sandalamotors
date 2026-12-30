@@ -84,6 +84,7 @@ async function drive(mode){
  console.log(mode,'multitouch, release and cancellation verified')
 }
 try{
+ await page.addInitScript(()=>{localStorage.sandala=JSON.stringify({owned:[0],id:0,graphics:1,adaptive:false})})
  await page.goto(new URL('../Sandala.html',import.meta.url).href)
  await page.locator('body:not(.loading) #home').waitFor()
  await tap('explore')
