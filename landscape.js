@@ -22,8 +22,10 @@ export function landscapeMode(onChange){
  const orientation=/** @type {ScreenOrientation & {lock?:(direction:'landscape')=>Promise<void>}} */(screen.orientation)
  const touch=matchMedia('(any-pointer: coarse), (hover: none)')
  const portrait=matchMedia('(orientation: portrait)')
+ const iphoneGame=document.documentElement.hasAttribute('data-iphone-game')
  const handheld=()=>touch.matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
  function mustTurn(){
+   if(iphoneGame)return false
    // Small in-app browsers sometimes advertise desktop input devices.
    if(portrait.matches||innerWidth<=innerHeight)return innerWidth<=600||handheld()
    // A keyboard or the browser toolbar can leave a portrait phone with a
@@ -41,17 +43,17 @@ export function landscapeMode(onChange){
    webkitIsFullScreen?:boolean,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void,webkitCancelFullScreen?:()=>void}} */(document)
  const installedFull=matchMedia('(display-mode: fullscreen)')
  const nativeFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement||doc.webkitCurrentFullScreenElement||doc.webkitIsFullScreen)
- const isFull=()=>nativeFull()||installedFull.matches
+ const isFull=()=>iphoneGame||nativeFull()||installedFull.matches
  // Some WebKit versions expose a method without the corresponding enabled flag.
  const standard=()=>typeof root.requestFullscreen==='function'&&doc.fullscreenEnabled!==false
  const webkit=()=>(doc.webkitFullscreenEnabled??doc.fullscreenEnabled)===false?null:
    root.webkitRequestFullscreen||root.webkitRequestFullScreen
- const supported=()=>standard()||typeof webkit()==='function'
+ const supported=()=>!iphoneGame&&(standard()||typeof webkit()==='function')
  let attempted=false,pending
  let blocked=false
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
  async function lock(){
-   if(!handheld()||document.hidden||!orientation?.lock)return
+   if(iphoneGame||!handheld()||document.hidden||!orientation?.lock)return
    try{await orientation.lock('landscape')}catch{/* Rotate manually when unavailable. */}
  }
  // Older Safari methods return void and report failure through an event.
@@ -87,7 +89,7 @@ export function landscapeMode(onChange){
      if(!exit)throw new Error('Fullscreen exit unavailable')
      return changeDisplay(()=>exit.call(doc))
    }
-   if(installedFull.matches)return
+   if(iphoneGame||installedFull.matches)return
    if(standard()){
      try{return await changeDisplay(()=>root.requestFullscreen({navigationUI:'hide'}))}
      catch(error){

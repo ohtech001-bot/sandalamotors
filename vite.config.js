@@ -37,5 +37,14 @@ function portable(){
 export default {
  base:'./',
  build:{assetsInlineLimit:0},
- plugins:[{name:'portable',apply:'build',writeBundle(){portable();buildOffline()}}]
+ plugins:[{
+   name:'game-safe-areas',enforce:'pre',
+   transform(css,id){
+     if(!id.endsWith('.css')||!css.includes('env(safe-area-inset-'))return
+     // The installed iPhone game reads the rotated outer safe areas. All
+     // other views keep their browser-provided insets, including file://.
+     return css.replace(/env\(safe-area-inset-(top|right|bottom|left)\)/g,
+       (env,side)=>`var(--game-safe-${side},${env})`)
+   }
+ },{name:'portable',apply:'build',writeBundle(){portable();buildOffline()}}]
 }

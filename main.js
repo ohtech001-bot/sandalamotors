@@ -37,6 +37,7 @@ import {createRooms,bike} from './world'
 import buildingLicense from './assets/map/CDLA-Permissive-2.0.txt?raw'
 import {loadGeo} from './geo.js'
 import {createExplorer} from './explorer.js'
+import './lifeHud.css'
 import './ridePads.css'
 import './phone.css'
 import {landscapeMode} from './landscape.js'
@@ -445,6 +446,7 @@ window.addEventListener('sandala-context',e=>{
  toast(e.detail?'توقّف العرض مؤقتًا':'عاد العرض، يمكنك المتابعة')
 })
 let last=performance.now(),pendingLaunch=session.launch
+window.addEventListener('sandala-rotate',()=>events.releaseInput())
 const landscape=landscapeMode(blocked=>{
  events.releaseInput()
  if(blocked||document.hidden){phone.interrupt(true);phone.close(true);sound.mute(true)}

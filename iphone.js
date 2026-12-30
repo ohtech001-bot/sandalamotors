@@ -1,0 +1,71 @@
+// Included inline in hosted builds so the portrait gate never flashes during
+// a Home Screen launch. A real landscape viewport keeps dialogs, WebGL,
+// media queries and touch coordinates in the same coordinate system.
+;(()=>{
+ const root=document.documentElement
+ if(window!==window.top){
+   if(window.frameElement?.id==='sandalaLandscape'){
+     root.dataset.iphoneGame=''
+     window.frameElement.dispatchEvent(new Event('sandala-viewport'))
+   }
+   return
+ }
+ const phone=/iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='iPhone'
+ const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||
+   (matchMedia('(display-mode: fullscreen)').matches&&new URL(location.href).searchParams.get('source')==='app')
+ if(!phone||!installed)return
+ root.dataset.iphoneShell=''
+ root.dataset.landscapeReady=''
+ root.dataset.installed=''
+ const style=document.createElement('style')
+ style.textContent=`
+   html[data-iphone-shell],html[data-iphone-shell] body{margin:0;background:#091221;overflow:hidden;touch-action:none}
+   html[data-iphone-shell] body>:not(#sandalaLandscape){display:none!important}
+   #sandalaLandscape{
+     position:fixed;top:0;left:0;width:100%;height:100%;display:block;
+     border:0;direction:ltr;transform-origin:0 0;color-scheme:dark;
+     --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);
+     --left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)
+   }
+   @media(orientation:portrait){
+     #sandalaLandscape{left:100%;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg)}
+   }`
+ document.head.append(style)
+ // Prefer a native lock if available. Rendering never waits for permission.
+ const lock=async()=>{try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles locked portrait. */}}
+ lock()
+ document.addEventListener('DOMContentLoaded',()=>{
+   const frame=document.createElement('iframe')
+   frame.id='sandalaLandscape'
+   frame.title='صندلة | Sandala Life'
+   frame.allow='autoplay; accelerometer; gyroscope'
+   const url=new URL(location.href)
+   url.searchParams.set('view','landscape')
+   frame.src=url.href
+   const portrait=matchMedia('(orientation: portrait)')
+   function sync(){
+     const game=frame.contentDocument?.documentElement
+     if(!game?.hasAttribute('data-iphone-game'))return
+     const rotated=portrait.matches
+     const previous=game.hasAttribute('data-clockwise')
+     game.toggleAttribute('data-clockwise',rotated)
+     // iOS reports safe areas on the outer viewport. After clockwise rotation,
+     // the top cutout is at the game's left and the home indicator at its right.
+     const css=getComputedStyle(frame)
+     const sides=['top','right','bottom','left']
+     for(const [i,side] of sides.entries()){
+       const source=sides[(i+Number(rotated))%4]
+       game.style.setProperty('--game-safe-'+side,css.getPropertyValue('--'+source).trim()||'0px')
+     }
+     if(previous!==rotated)frame.contentWindow.dispatchEvent(new Event('sandala-rotate'))
+   }
+   frame.addEventListener('sandala-viewport',sync)
+   frame.addEventListener('load',sync)
+   portrait.addEventListener?.('change',sync)
+   window.addEventListener('resize',sync)
+   window.visualViewport?.addEventListener('resize',sync)
+   window.addEventListener('pageshow',sync)
+   document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();lock()}})
+   document.body.replaceChildren(frame)
+ },{once:true})
+})()

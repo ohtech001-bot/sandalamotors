@@ -8,7 +8,7 @@ export function setupInstall(landing=false){
  const mac=!apple&&/Mac/.test(navigator.platform)
  const t=(ar,en)=>root.lang==='en'?en:ar
  const appMode=matchMedia('(display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay)')
- const standalone=()=>navigator.standalone===true||appMode.matches||
+ const standalone=()=>root.hasAttribute('data-iphone-game')||navigator.standalone===true||appMode.matches||
    (matchMedia('(display-mode: fullscreen)').matches&&new URL(location.href).searchParams.get('source')==='app')
  // Some home screen launchers restore the URL the player bookmarked.
  if(landing&&standalone()){location.replace('./?source=app');return}
@@ -41,6 +41,8 @@ export function setupInstall(landing=false){
        t('افتح هذه الصفحة في Safari واضغط «مشاركة» ','Open this page in Safari and tap Share ')+share,
        t('اختر «إضافة إلى الشاشة الرئيسية». إن لم تجدها، اضغط «تعديل الإجراءات».','Choose Add to Home Screen. If missing, tap Edit Actions.'),
        t('فعّل «فتح كتطبيق ويب» إن ظهر، ثم اضغط «إضافة».','Enable Open as Web App if shown, then tap Add.'),
+       /iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='iPhone'?
+       t('افتح صندلة من أيقونتها. ستظهر اللعبة أفقيًا تلقائيًا.','Launch Sandala from its icon. The game opens in landscape automatically.'):
        t('افتح صندلة من أيقونتها وأدر الجهاز أفقيًا.','Launch Sandala from its icon and turn your device sideways.')]
    }else if(android){
      steps=[t('افتح الصفحة في Chrome واضغط قائمة ⋮.','Open this page in Chrome and tap the ⋮ menu.'),

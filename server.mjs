@@ -259,6 +259,8 @@ export function createRoomServer({clock=()=>performance.now(),origin=''}={}){
     // are never concatenated with filesystem paths or decoded twice.
     const file=files.get(path==='/'?'/index.html':path)
     if(!file||!['GET','HEAD'].includes(req.method)){res.writeHead(404);res.end();return}
+    // Only the same-origin iPhone shell needs to embed the game document.
+    if(path==='/'||path==='/index.html'||path==='/play.html')res.setHeader('X-Frame-Options','SAMEORIGIN')
     res.setHeader('Content-Type',file.type)
     res.setHeader('Cache-Control','no-cache')
     if(req.method==='HEAD'){res.end();return}

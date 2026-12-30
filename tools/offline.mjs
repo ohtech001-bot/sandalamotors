@@ -33,11 +33,18 @@ addEventListener('appinstalled',()=>{
 `+'<meta name="theme-color" content="#091221">\n'+
     '<link rel="manifest" href="./manifest.webmanifest">\n'+
     '<link rel="apple-touch-icon" href="./sandala-192.png">\n'
+  const source=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
   let html=readFileSync(index,'utf8').replace(/ data-release="[0-9a-f]{20}"/,'')
-  if(!html.includes('rel="manifest"'))html=html.replace('<title>',links+'<title>')
+  if(!html.includes('rel="manifest"')){
+    html=html.replace('<title>',()=>links+'<script>'+source('iphone.js')+'</script>\n<title>')
+    // The iPhone shell hosts a single game. Do not start a second renderer,
+    // audio context or player session in its parent document.
+    html=html.replace(/<script type="module"[^>]* src="([^"]+)"[^>]*><\/script>/,
+      (_,src)=>`<link rel="modulepreload" crossorigin href="${src}">
+<script type="module">if(!document.documentElement.hasAttribute('data-iphone-shell'))await import('${src}')</script>`)
+  }
   // An independent, same-scope installation page needs neither WebGL nor the
   // 3D asset downloads to display the platform instructions and install UI.
-  const source=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
   writeFileSync(join(output,'install.html'),`<!doctype html>
 <html lang="ar" dir="rtl" class="install-page"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">

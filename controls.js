@@ -30,7 +30,8 @@ export function createControls(save){
   let finishRequest,permissionPending=false
   const drive={}
   const canOpen=()=>!!win?.DeviceOrientationEvent&&win.isSecureContext!==false&&!disposed
-  const rotation=()=>win?.screen?.orientation?.angle??win?.orientation??0
+  const rotation=()=>(win?.screen?.orientation?.angle??win?.orientation??0)+
+    (win?.document?.documentElement?.hasAttribute('data-clockwise')?90:0)
   function sample(e){
     if(!Number.isFinite(e.gamma)||!Number.isFinite(e.beta))return
     const next=rotation()
