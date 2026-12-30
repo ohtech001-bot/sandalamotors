@@ -17,6 +17,8 @@ assert.ok(files.has('sw.js')&&files.has('manifest.webmanifest'),'Build the game 
 const manifest=JSON.parse(readFileSync(files.get('manifest.webmanifest'),'utf8'))
 assert.equal(manifest.orientation,'landscape')
 assert.equal(manifest.display,'fullscreen')
+assert.equal(manifest.id,'./')
+assert.equal(manifest.start_url,'./?source=app')
 const mime={
   '.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
   '.webmanifest':'application/manifest+json','.json':'application/json',
@@ -104,9 +106,17 @@ try{
   console.log('Offline village riding verified.')
   await page.close()
 
+  const instructions=await context.newPage()
+  const fallback=await instructions.goto(base+'install.html')
+  assert.ok(fallback.fromServiceWorker()&&fallback.ok())
+  await instructions.locator('#installHeading').waitFor()
+  const shortcut=await instructions.goto(base+'play.html?source=shortcut',{waitUntil:'commit'})
+  assert.ok(shortcut.fromServiceWorker()&&shortcut.ok())
+  await instructions.close()
+
   // Simulate a launch from a home-screen shortcut with no live tabs.
   const race=await context.newPage()
-  const launch=await race.goto(base+'play.html?source=shortcut')
+  const launch=await race.goto(new URL(manifest.start_url,base).href)
   assert.ok(launch.fromServiceWorker(),'Cold launch was not served by the game worker')
   await race.waitForSelector('body:not(.loading) #home')
   await race.locator('[data-a="events"]').click()

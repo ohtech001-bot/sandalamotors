@@ -11,17 +11,46 @@ export function buildOffline(output='dist'){
   })
   const manifest={
     name:'صندلة | Sandala Life',short_name:'Sandala',lang:'ar',dir:'rtl',
-    id:'./',scope:'./',start_url:'./',display:'fullscreen',orientation:'landscape',
+    id:'./',scope:'./',start_url:'./?source=app',display:'fullscreen',orientation:'landscape',
+    description:'استكشف صندلة بالدراجات والمركبات، واعمل في التوصيل وشارك في السباقات.',
+    categories:['games','entertainment'],
     theme_color:'#091221',background_color:'#091221',icons
   }
   writeFileSync(join(output,'manifest.webmanifest'),JSON.stringify(manifest))
   const index=join(output,'index.html')
-  const links='<meta name="theme-color" content="#091221">\n'+
+  // Catch the install invitation before the large game module has loaded.
+  const links=`<script>
+addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  window.sandalaPrompt=event
+  window.sandalaAdded=false
+})
+addEventListener('appinstalled',()=>{
+  window.sandalaPrompt=null
+  window.sandalaAdded=true
+})
+</script>
+`+'<meta name="theme-color" content="#091221">\n'+
     '<link rel="manifest" href="./manifest.webmanifest">\n'+
     '<link rel="apple-touch-icon" href="./sandala-192.png">\n'
   let html=readFileSync(index,'utf8').replace(/ data-release="[0-9a-f]{20}"/,'')
   if(!html.includes('rel="manifest"'))html=html.replace('<title>',links+'<title>')
-  const files=['index.html','manifest.webmanifest',...icons.map(icon=>icon.src.slice(2))]
+  // An independent, same-scope installation page needs neither WebGL nor the
+  // 3D asset downloads to display the platform instructions and install UI.
+  const source=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8')
+  writeFileSync(join(output,'install.html'),`<!doctype html>
+<html lang="ar" dir="rtl" class="install-page"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sandala Life">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+${links}<title>تثبيت صندلة | Sandala Life</title>
+<style>${source('appInstall.css')}</style>
+<body><script type="module">${source('appInstall.js')}
+setupInstall(true)
+</script></body></html>`)
+  const files=['index.html','install.html','manifest.webmanifest',...icons.map(icon=>icon.src.slice(2))]
   // Only files produced by this app are intercepted, even at a shared origin.
   for(const folder of ['assets','credits']){
     for(const entry of readdirSync(join(output,folder),{recursive:true,withFileTypes:true})){
@@ -98,6 +127,7 @@ self.addEventListener('fetch',event=>{
   if(request.mode==='navigate'){
     const path=key.split('?')[0]
     const recovery=path===root+'play.html'
+    if(path===root+'install.html')event.respondWith(fetch(request,{cache:'no-cache'}).catch(()=>saved(path)))
     if(path===root||path===root+'index.html'||recovery){event.respondWith(page(recovery));event.waitUntil(tidy())}
   }else if(key!==root&&urls.has(key))event.respondWith(saved(key).then(response=>response||fetch(request)))
   else if(key.startsWith(root+'assets/'))event.respondWith(earlier(request))

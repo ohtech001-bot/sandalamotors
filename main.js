@@ -1,5 +1,7 @@
 import {createSmartphone} from './phone.js'
-import {Smartphone} from 'lucide'
+import {Smartphone,Download} from 'lucide'
+import {setupInstall} from './appInstall.js'
+import './appInstall.css'
 import {transfer} from './phoneData.js'
 import {currentVehicle,purchase,equip} from './catalog.js'
 import {register,ils} from './fleet.js'
@@ -42,7 +44,7 @@ import {createHome} from './pro/home.js'
 import transit from './assets/geodata/stops.json'
 import commerce from './assets/geodata/commerce.json'
 const $=s=>document.querySelector(s),dialog=$('dialog'),body=$('article'),icons={Trophy,Rotate3d,Plus,Minus,Scan,ChevronDown,Pipette,Banknote,ArrowRight,Footprints,Camera,Motorbike,ChevronLeft,ChevronRight,Volume2,MapPin,Warehouse,ShoppingBag,Play,ChevronsLeft,Gamepad2,Maximize,Settings,Map,X,Zap}
-createIcons({icons:{...icons,Smartphone,VolumeX,RotateCcw,Package,CircleHelp,Compass,Pause,Users,UserRoundPlus},nameAttr:'data-i'})
+createIcons({icons:{...icons,Smartphone,Download,VolumeX,RotateCcw,Package,CircleHelp,Compass,Pause,Users,UserRoundPlus},nameAttr:'data-i'})
 $('#touch').innerHTML=ridePads('k',ar=>ar)
 $('#walk div').innerHTML=walkPads()
 const menuButtons=[...document.querySelectorAll('#home button')]
@@ -79,6 +81,7 @@ function language(){
  localize(save.lang)
 }
 language()
+const install=setupInstall()
 createHome(save)
 let active=false,page='',keys={},tryOn,rooms
 let district,preview,previewAt=0,previewFailed=false,geoReady=false
@@ -297,9 +300,7 @@ function action(value){
  if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue(act);return}
  sound.cue(act)
  if(act==='full'){
-   landscape.fullscreen().catch(()=>toast(matchMedia('(pointer:coarse)').matches
-     ?t('جرّب إضافة اللعبة إلى الشاشة الرئيسية ثم افتحها من أيقونتها','Try adding the game to your Home Screen and launching it there')
-     :t('ملء الشاشة غير متاح','Full screen is unavailable')))
+   landscape.fullscreen().catch(()=>install.fullscreenHelp())
    return
  }
  if(act==='soundmix'){panel('soundmix',t('الصوت والهاتف','Sound & phone'),phone.settings()+btn('settings',t('عودة','Back')));return}
@@ -386,7 +387,7 @@ function action(value){
 }
 document.addEventListener('click',e=>{const a=e.target.closest('[data-a]');if(a)action(a.dataset.a)})
 window.onkeydown=e=>{
- if(landscape.blocked)return
+ if(landscape.blocked||install.open)return
  if(page==='shop'&&e.code==='Escape'){e.preventDefault();close();return}
  if(dialog.open)return
  if(phone.key(e))return
@@ -459,7 +460,7 @@ function frame(now){
    explore(start).finally(()=>requestAnimationFrame(frame))
    return
  }
- const paused=dialog.open||document.hidden
+ const paused=dialog.open||install.open||document.hidden
  phone.tick(dt,!!(active&&district&&!paused&&!events.active&&!visits.mode&&!district.viewing&&!district.state.rescue.active&&!district.state.trial))
  serviceNotice(save,atBike(),t)
  if(events.active){

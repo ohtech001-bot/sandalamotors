@@ -46,6 +46,7 @@ export function showSettings({save,panel,controls,sync,sound,setVolume,language,
  <div><bdi dir="ltr"></bdi><span role="status"></span></div>
  <button type="button" id="checkUpdate" hidden></button></div>
  <div class="prefs">
+ <button type="button" class="settings-install" data-install>${t('تثبيت اللعبة','Install game')}</button>
  <button type="button" class="display-toggle" data-a="full">
    <span>${t('ملء الشاشة','Full screen')}</span>
    <span>${t('الخروج من ملء الشاشة','Exit full screen')}</span>

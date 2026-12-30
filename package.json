@@ -1,6 +1,6 @@
 {
   "name": "sandalamotors",
-  "version": "11.0.0-alpha.3",
+  "version": "11.0.0-alpha.4",
   "description": "Sandala Life · Open-world riding and village exploration",
   "main": "index.js",
   "scripts": {
@@ -32,6 +32,7 @@
     "test:rooms": "node --test tools/test_rooms.mjs && node tools/test_friends.mjs",
     "start": "node server.mjs",
     "test:offline": "node tools/test_offline.mjs && node tools/test_update.mjs",
+    "test:install": "node tools/test_app_install.mjs",
     "test:buildings": "node tools/plan_houses.mjs && node tools/test_blender_facades.mjs && node tools/test_frontage.mjs",
     "test:village": "node --test tools/test_village_time.mjs tools/test_foot_travel.mjs && node tools/test_prayer_audio.mjs && node tools/test_village_life.mjs",
     "test:rendering": "node --test tools/test_bike_surfaces.mjs tools/test_flock.mjs tools/test_suspension_ik.mjs && node tools/test_ride_lens.mjs && node tools/test_flock_render.mjs && node tools/test_pose.mjs && node tools/test_finish.mjs",

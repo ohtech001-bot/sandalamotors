@@ -32,29 +32,81 @@ export function landscapeMode(onChange){
    return orientation?.type?.startsWith('portrait')??(window.orientation%180===0)
  }
  const panel=/** @type {HTMLDialogElement} */(document.getElementById('rotatePhone'))
+ const install=document.getElementById('appInstall')
  const button=document.getElementById('turnFull')
  const heading=document.getElementById('turnTitle')
  const detail=document.getElementById('turnDetail')
- const root=/** @type {HTMLElement & {webkitRequestFullscreen?:()=>void}} */(document.documentElement)
- const doc=/** @type {Document & {webkitFullscreenElement?:Element,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void}} */(document)
+ const root=/** @type {HTMLElement & {webkitRequestFullscreen?:()=>void,webkitRequestFullScreen?:()=>void}} */(document.documentElement)
+ const doc=/** @type {Document & {webkitFullscreenElement?:Element,webkitCurrentFullScreenElement?:Element,
+   webkitIsFullScreen?:boolean,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void,webkitCancelFullScreen?:()=>void}} */(document)
  const installedFull=matchMedia('(display-mode: fullscreen)')
- const fullElement=()=>doc.fullscreenElement||doc.webkitFullscreenElement
- const isFull=()=>!!fullElement()||installedFull.matches
- const supported=()=>!!(doc.fullscreenEnabled||doc.webkitFullscreenEnabled)
- let attempted=false
+ const nativeFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement||doc.webkitCurrentFullScreenElement||doc.webkitIsFullScreen)
+ const isFull=()=>nativeFull()||installedFull.matches
+ // Some WebKit versions expose a method without the corresponding enabled flag.
+ const standard=()=>typeof root.requestFullscreen==='function'&&doc.fullscreenEnabled!==false
+ const webkit=()=>(doc.webkitFullscreenEnabled??doc.fullscreenEnabled)===false?null:
+   root.webkitRequestFullscreen||root.webkitRequestFullScreen
+ const supported=()=>standard()||typeof webkit()==='function'
+ let attempted=false,pending
  let blocked=false
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
  async function lock(){
    if(!handheld()||document.hidden||!orientation?.lock)return
    try{await orientation.lock('landscape')}catch{/* Rotate manually when unavailable. */}
  }
- async function fullscreen(){
-   attempted=true
-   if(fullElement())return doc.exitFullscreen?doc.exitFullscreen():doc.webkitExitFullscreen?.()
+ // Older Safari methods return void and report failure through an event.
+ function changeDisplay(run){
+   const previous=nativeFull()
+   return new Promise((resolve,reject)=>{
+     const changes=['fullscreenchange','webkitfullscreenchange']
+     const errors=['fullscreenerror','webkitfullscreenerror']
+     let timer
+     function finish(error){
+       for(const type of changes)doc.removeEventListener(type,changed,true)
+       for(const type of errors)doc.removeEventListener(type,failed,true)
+       clearTimeout(timer)
+       if(error)reject(error)
+       else resolve(undefined)
+     }
+     function changed(){if(nativeFull()!==previous)finish(null)}
+     function failed(){finish(new Error('Fullscreen request failed'))}
+     for(const type of changes)doc.addEventListener(type,changed,true)
+     for(const type of errors)doc.addEventListener(type,failed,true)
+     timer=setTimeout(failed,3000)
+     try{
+       const result=run()
+       if(result?.then){clearTimeout(timer);result.then(()=>finish(null),finish)}
+       else changed()
+     }catch(error){finish(error)}
+   })
+ }
+ async function toggleDisplay(){
+   if(nativeFull()){
+     const prefixed=doc.webkitExitFullscreen||doc.webkitCancelFullScreen
+     const exit=doc.fullscreenElement?doc.exitFullscreen||prefixed:prefixed||doc.exitFullscreen
+     if(!exit)throw new Error('Fullscreen exit unavailable')
+     return changeDisplay(()=>exit.call(doc))
+   }
    if(installedFull.matches)return
-   if(doc.fullscreenEnabled)return root.requestFullscreen({navigationUI:'hide'})
-   if(doc.webkitFullscreenEnabled&&root.webkitRequestFullscreen)return root.webkitRequestFullscreen()
-   throw new Error('Fullscreen unavailable')
+   if(standard()){
+     try{return await changeDisplay(()=>root.requestFullscreen({navigationUI:'hide'}))}
+     catch(error){
+       // Retry only an incompatible argument, never a permission denial.
+       if(isFull()||navigator.userActivation?.isActive===false||
+         !['TypeError','NotSupportedError'].includes(error.name)||
+         !/option|argument|parameter|navigationUI|dictionary/i.test(error.message))throw error
+       return changeDisplay(()=>root.requestFullscreen())
+     }
+   }
+   const enter=webkit()
+   if(!enter)throw new Error('Fullscreen unavailable')
+   return changeDisplay(()=>enter.call(root))
+ }
+ function fullscreen(){
+   attempted=true
+   // A second tap while the browser is still changing modes must not exit.
+   pending??=toggleDisplay().finally(()=>{pending=null})
+   return pending
  }
  function autoFull(event){
    if(attempted||blocked||!event.isTrusted||!handheld()||!supported()||isFull()||
@@ -82,7 +134,8 @@ export function landscapeMode(onChange){
      return
    }
    button.hidden=!supported()||isFull()||!orientation?.lock
-   if(panel.hasAttribute('open'))return
+   // Rotating while reading the install steps must not cover the open dialog.
+   if(panel.hasAttribute('open')||install?.hasAttribute('open'))return
    heading.textContent=t('أدر هاتفك أفقيًا','Turn your phone sideways')
    detail.textContent=t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.')
    button.textContent=t('فتح بملء الشاشة','Open fullscreen')
@@ -92,16 +145,17 @@ export function landscapeMode(onChange){
  }
  panel.oncancel=e=>e.preventDefault()
  panel.onclose=()=>{if(blocked)update()}
+ install?.addEventListener('close',()=>{if(blocked)update()})
  button.onclick=async()=>{
    try{await fullscreen()}catch{
-     detail.textContent=t('تعذّر ملء الشاشة. فعّل التدوير التلقائي وأدر الهاتف.','Fullscreen unavailable. Enable auto-rotate and turn your phone.')
+     if(root.hasAttribute('data-installable'))detail.textContent=t('اضغط «تثبيت اللعبة» وافتحها من أيقونتها، أو أدر الهاتف للعب هنا.','Tap “Install game” and open it from its icon, or rotate your phone to play here.')
    }
    update()
    if(blocked)heading.focus()
  }
  for(const type of ['click','pointerdown','pointermove','pointerup','keydown','wheel']){
    window.addEventListener(type,e=>{
-     if(!blocked||e.target instanceof Node&&panel.contains(e.target))return
+     if(!blocked||e.target instanceof Node&&(panel.contains(e.target)||install?.contains(e.target)))return
      if(e.cancelable)e.preventDefault()
      e.stopImmediatePropagation()
    },{capture:true,passive:false})
@@ -113,7 +167,7 @@ export function landscapeMode(onChange){
  }
  function displayChanged(){
    root.toggleAttribute('data-fullscreen',isFull())
-   root.toggleAttribute('data-can-fullscreen',supported()&&(!installedFull.matches||!!fullElement()))
+   root.toggleAttribute('data-can-fullscreen',supported()&&(!installedFull.matches||nativeFull()))
    document.querySelector('header [data-a=full]')?.setAttribute('aria-pressed',String(isFull()))
    update()
    if(isFull())lock()

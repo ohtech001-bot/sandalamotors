@@ -7,8 +7,8 @@
 }
 /* Keep the game laid out for the next landscape frame, even in older
    WebViews that lack a native modal dialog. */
-body.needs-landscape>:not(#rotatePhone){opacity:0!important;pointer-events:none!important}
-body.needs-landscape dialog:not(#rotatePhone)::backdrop{background:none;backdrop-filter:none}
+body.needs-landscape>:not(#rotatePhone,#appInstall){opacity:0!important;pointer-events:none!important}
+body.needs-landscape dialog:not(#rotatePhone,#appInstall)::backdrop{background:none;backdrop-filter:none}
 #rotatePhone[open]{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;justify-content:safe flex-end}
 #rotatePhone:not([open]){display:none}
 #rotatePhone::backdrop{background:#07111f;backdrop-filter:none}

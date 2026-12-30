@@ -13,7 +13,7 @@
   "include": [
     "career.js", "circuits.js", "competition.js", "controls.js",
     "dynamics.js", "equipment.js", "storage.js", "paddock.js",
-    "graphics.js", "raceCamera.js", "venue.js", "pwa.js",
+    "graphics.js", "raceCamera.js", "venue.js", "pwa.js", "appInstall.js",
     "roadTest.js", "roadcraft.js", "visibility.js", "leathers.js",
     "earth.js","habitat.js","geo.js","wayfinding.js","expedition.js","atlas.js","wayside.js","entryScenery.js",
     "streetPlates.js","sandalaStreets.js","homePlots.js",

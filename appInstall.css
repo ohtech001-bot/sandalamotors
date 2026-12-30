@@ -1,0 +1,58 @@
+/* Keep installation accessible from the home screen and the portrait gate. */
+body:not(.riding) header .install-game,#turnInstall{
+ display:flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;
+ padding:0 15px;border-radius:6px;background:#ffc364;color:#101b22;direction:rtl;
+ font-size:14px;font-weight:900;white-space:nowrap
+}
+html[dir=ltr] body:not(.riding) header .install-game{direction:ltr}
+body:not(.riding) header .install-game:is(:hover,:focus-visible){background:#ffdb9a;color:#101b22}
+body:not(.riding) header .install-game svg{width:19px;height:19px;stroke-width:2.3}
+#turnInstall{margin-top:10px;width:min(92%,320px);font-size:16px}
+#turnFull:not([hidden])+#turnInstall{color:#ffc364;border:1px solid #ffc36482;background:#101b22}
+.settings-install{grid-column:1/-1}
+html:not([data-installable]) body header .install-game,html:not([data-installable]) #turnInstall,
+html:not([data-installable]) .settings-install,body.riding header .install-game,
+html[data-installed]:not([data-can-fullscreen]) header [data-a=full],
+html[data-fullscreen]:not([data-can-fullscreen]) header [data-a=full]{display:none}
+@media(max-width:740px),(max-aspect-ratio:4/3){
+ body:not(.riding) header .install-game{position:absolute;left:0;top:50px;padding:0 12px}
+}
+html.install-page{min-height:100%;background:radial-gradient(ellipse at 70% 0,#273c4d,#0a161f 64%)}
+.install-page body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;color-scheme:dark}
+#appInstall{
+ box-sizing:border-box;width:min(510px,calc(100% - 28px));padding:20px 24px;
+ max-width:calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px);
+ color:#fffaf0;background:#101e29;border:1px solid #314856;border-radius:15px;
+ text-align:start;box-shadow:0 18px 80px #030b1370;
+ font:700 16px/1.65 Cairo,system-ui,Arial,sans-serif
+}
+dialog#appInstall{max-height:90vh;max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain}
+#appInstall::backdrop{background:#040c15cc;backdrop-filter:blur(8px)}
+#appInstall .install-id{display:flex;gap:13px;align-items:center}
+#appInstall img{border-radius:12px;border:1px solid #ffffff29}
+#appInstall bdi{display:block;text-transform:uppercase;font:900 italic 14px/1.2 Arial,sans-serif;color:#ffc364;letter-spacing:.05em}
+#appInstall h2{margin:2px 0 0;font:900 23px/1.4 Cairo,system-ui,Arial,sans-serif}
+#appInstall ol{list-style:none;counter-reset:step;padding:0;margin:14px 0 0}
+#appInstall li{counter-increment:step;padding:11px 0;padding-inline-start:39px;position:relative;border-top:1px solid #dfeffc21}
+#appInstall li::before{content:counter(step);position:absolute;inset-inline-start:0;top:12px;background:#243744;color:#88e4d4;border-radius:50%;text-align:center;width:26px;font:bold 15px/26px Arial}
+#appInstall li svg{vertical-align:middle;color:#88e4d4}
+#appInstall p{margin:10px 0 0;color:#88e4d4}
+#appInstall p:empty,#appInstall [hidden]{display:none}
+#appInstall .install-actions{display:flex;flex-wrap:wrap;gap:8px}
+#appInstall :is(a,button){
+ display:flex;align-items:center;justify-content:center;text-align:center;border-radius:7px;
+ text-decoration:none;border:1px solid #ffffff30;background:#233542;color:inherit;cursor:pointer;
+ font:inherit;min-height:44px;margin:0;padding:0 15px
+}
+#appInstall .install-actions>*{flex:1;margin-top:10px;white-space:nowrap}
+#appInstall .install-now{background:#ffc364;color:#101b22;font-weight:900}
+#appInstall :is(a,button):focus-visible{outline:3px solid #88e4d4;outline-offset:2px}
+#appInstall .install-close{margin-inline-start:auto;width:44px;padding:0;font:26px/1 Arial}
+@media(max-height:480px){
+ #appInstall{font-size:14px;line-height:1.5;padding:12px 17px;width:min(600px,95%)}
+ #appInstall .install-id img{width:43px;height:43px}
+ #appInstall h2{font-size:18px}
+ #appInstall ol{margin-top:8px}
+ #appInstall li{padding-block:7px;padding-inline-start:32px}
+ #appInstall li::before{top:7px;width:21px;font-size:13px;line-height:21px}
+}

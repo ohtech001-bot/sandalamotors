@@ -29,6 +29,7 @@ const labels={
   'صندلة، مرج ابن عامر':'Sandala, Jezreel Valley','المتسابق':'Rider',
   'التقدم إلى المستوى التالي':'Progress to next level','أدوات اللعبة':'Game controls',
   'ملء الشاشة':'Full screen','الإعدادات':'Settings','كتم الصوت':'Mute','تشغيل الصوت':'Unmute',
+  'تثبيت اللعبة':'Install game',
   'زاوية الكاميرا':'Camera view','الخريطة':'Map','خريطة صندلة':'Sandala map','رفع':'Lift',
   'ملء الشاشة غير متاح':'Full screen is unavailable','إغلاق':'Close',
   'توقّف العرض مؤقتًا':'Rendering paused','عاد العرض، يمكنك المتابعة':'Rendering restored. You can resume.',

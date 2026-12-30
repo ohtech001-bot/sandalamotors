@@ -2,6 +2,7 @@
 <html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sandala Life">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>صندلة | Sandala Life</title>
 <style>
@@ -101,6 +102,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   <button data-a="phone" class="game" aria-label="Sandala OS" title="Sandala OS · P" aria-keyshortcuts="P"><i data-i="Smartphone"></i></button>
   <button data-a="map" class="game" aria-label="الخريطة"><i data-i="Map"></i></button>
   <span class="balance"><em>₪</em><b id="money"></b></span>
+  <button type="button" class="install-game" data-install hidden><i data-i="Download"></i><span>تثبيت اللعبة</span></button>
  </nav>
 </header>
 <section id="hud" class="game">
@@ -182,6 +184,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 <h2 id="turnTitle" tabindex="-1" autofocus>أدر هاتفك أفقيًا</h2>
 <p id="turnDetail">فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.</p>
 <button id="turnFull" hidden></button>
+<button id="turnInstall" type="button" data-install hidden>تثبيت اللعبة</button>
 </dialog>
 <output id="notices" hidden aria-live="polite" aria-atomic="true"></output>
 <script type="module" src="./main.js"></script></body></html>
