@@ -126,7 +126,7 @@ dialog .top .os-unit button{height:32px;width:32px;flex:none;font:inherit;backdr
 #os-visor.clean [data-os]:not([data-os=hide],[data-os=snap]){visibility:hidden}
 #os .os-picture{background:none;padding:0;border-radius:1em;overflow:hidden}
 #os img{width:100%;display:block;border-radius:.7em}
-.os-full img{user-select:auto;touch-action:pinch-zoom}
+.os-full img{touch-action:none}
 @media(max-height:600px),(pointer:coarse){
  #os-dash,#os-banner{top:calc(var(--utility-y) + 47px)}
  #os-banner{font-size:12px;width:min(250px,34vw)}

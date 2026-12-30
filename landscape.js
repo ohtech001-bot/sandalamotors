@@ -1,5 +1,21 @@
 import './landscape.css'
 
+// Keep one-finger scrolling in menus. Wheel and camera controls in the game
+// use pointer events, so cancelling browser zoom must not stop propagation.
+function guardZoom(handheld){
+ const options={capture:true,passive:false}
+ const cancel=event=>{if(event.cancelable)event.preventDefault()}
+ for(const name of ['gesturestart','gesturechange','gestureend']){
+   document.addEventListener(name,cancel,options)
+ }
+ document.addEventListener('touchmove',event=>{
+   if(event.touches.length>1)cancel(event)
+ },options)
+ document.addEventListener('dblclick',event=>{
+   if(handheld()&&!(event.target instanceof Element&&event.target.closest('input,textarea')))cancel(event)
+ },options)
+}
+
 // Some mobile browsers decline the lock outside a gesture or fullscreen.
 // Guard actual input and time in both cases, including a held throttle.
 export function landscapeMode(onChange){
@@ -19,6 +35,13 @@ export function landscapeMode(onChange){
  const button=document.getElementById('turnFull')
  const heading=document.getElementById('turnTitle')
  const detail=document.getElementById('turnDetail')
+ const root=/** @type {HTMLElement & {webkitRequestFullscreen?:()=>void}} */(document.documentElement)
+ const doc=/** @type {Document & {webkitFullscreenElement?:Element,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void}} */(document)
+ const installedFull=matchMedia('(display-mode: fullscreen)')
+ const fullElement=()=>doc.fullscreenElement||doc.webkitFullscreenElement
+ const isFull=()=>!!fullElement()||installedFull.matches
+ const supported=()=>!!(doc.fullscreenEnabled||doc.webkitFullscreenEnabled)
+ let attempted=false
  let blocked=false
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
  async function lock(){
@@ -26,9 +49,24 @@ export function landscapeMode(onChange){
    try{await orientation.lock('landscape')}catch{/* Rotate manually when unavailable. */}
  }
  async function fullscreen(){
-   if(document.fullscreenElement)return document.exitFullscreen()
-   await document.documentElement.requestFullscreen()
-   // fullscreenchange performs the lock once fullscreen is active.
+   attempted=true
+   if(fullElement())return doc.exitFullscreen?doc.exitFullscreen():doc.webkitExitFullscreen?.()
+   if(installedFull.matches)return
+   if(doc.fullscreenEnabled)return root.requestFullscreen({navigationUI:'hide'})
+   if(doc.webkitFullscreenEnabled&&root.webkitRequestFullscreen)return root.webkitRequestFullscreen()
+   throw new Error('Fullscreen unavailable')
+ }
+ function autoFull(event){
+   if(attempted||blocked||!event.isTrusted||!handheld()||!supported()||isFull()||
+     document.hidden||document.body.classList.contains('loading'))return
+   const target=event.target
+   if(!(target instanceof Element))return
+   // A profile switch reloads the document, losing the original tap.
+   if(event.type==='pointerup'){
+     if(event.pointerType!=='touch'||!target.closest('body.riding #touch,body.riding>canvas'))return
+   }else if(!target.closest('#home .launch button:not([data-a=settings],[data-a=newlife]),#home .filmCaption,#home .shortcuts button,#dash .next,#series :is([data-e=start],[data-e=launch],[data-e=village])'))return
+   // Ask inside the play gesture, before loading the world. Respect manual exit.
+   fullscreen().catch(()=>{/* Continue within the available viewport. */})
  }
  function update(){
    const turn=mustTurn()
@@ -43,7 +81,7 @@ export function landscapeMode(onChange){
      panel.removeAttribute('open')
      return
    }
-   button.hidden=!document.fullscreenEnabled||!!document.fullscreenElement||!orientation?.lock
+   button.hidden=!supported()||isFull()||!orientation?.lock
    if(panel.hasAttribute('open'))return
    heading.textContent=t('أدر هاتفك أفقيًا','Turn your phone sideways')
    detail.textContent=t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.')
@@ -73,19 +111,31 @@ export function landscapeMode(onChange){
    window.removeEventListener('click',retryLock,true)
    lock()
  }
+ function displayChanged(){
+   root.toggleAttribute('data-fullscreen',isFull())
+   root.toggleAttribute('data-can-fullscreen',supported()&&(!installedFull.matches||!!fullElement()))
+   document.querySelector('header [data-a=full]')?.setAttribute('aria-pressed',String(isFull()))
+   update()
+   if(isFull())lock()
+ }
+ guardZoom(handheld)
+ window.addEventListener('click',autoFull,true)
+ window.addEventListener('pointerup',autoFull,true)
  window.addEventListener('click',retryLock,true)
  window.addEventListener('resize',update)
  window.addEventListener('orientationchange',update)
  window.addEventListener('focus',update)
  window.visualViewport?.addEventListener('resize',update)
- window.addEventListener('pageshow',()=>{update();if(!blocked)lock()})
- document.addEventListener('fullscreenchange',()=>{update();if(document.fullscreenElement)lock()})
+ window.addEventListener('pageshow',()=>{displayChanged();if(!blocked&&!isFull())lock()})
+ document.addEventListener('fullscreenchange',displayChanged)
+ document.addEventListener('webkitfullscreenchange',displayChanged)
+ installedFull.addEventListener?.('change',displayChanged)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();lock()}})
  orientation?.addEventListener?.('change',update)
  touch.addEventListener?.('change',update)
  portrait.addEventListener?.('change',update)
- update()
+ displayChanged()
  document.documentElement.dataset.landscapeReady=''
- if(!blocked)lock()
+ if(!blocked&&!isFull())lock()
  return {get blocked(){return blocked},fullscreen}
 }

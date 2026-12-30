@@ -11,7 +11,7 @@ export function buildOffline(output='dist'){
   })
   const manifest={
     name:'صندلة | Sandala Life',short_name:'Sandala',lang:'ar',dir:'rtl',
-    id:'./',scope:'./',start_url:'./',display:'standalone',orientation:'landscape',
+    id:'./',scope:'./',start_url:'./',display:'fullscreen',orientation:'landscape',
     theme_color:'#091221',background_color:'#091221',icons
   }
   writeFileSync(join(output,'manifest.webmanifest'),JSON.stringify(manifest))

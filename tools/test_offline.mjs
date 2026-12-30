@@ -14,7 +14,9 @@ for(const entry of readdirSync(dist,{recursive:true,withFileTypes:true})){
   files.set(relative(dist,path).replaceAll('\\','/'),path)
 }
 assert.ok(files.has('sw.js')&&files.has('manifest.webmanifest'),'Build the game before running this test')
-assert.equal(JSON.parse(readFileSync(files.get('manifest.webmanifest'),'utf8')).orientation,'landscape')
+const manifest=JSON.parse(readFileSync(files.get('manifest.webmanifest'),'utf8'))
+assert.equal(manifest.orientation,'landscape')
+assert.equal(manifest.display,'fullscreen')
 const mime={
   '.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css',
   '.webmanifest':'application/manifest+json','.json':'application/json',

@@ -1,9 +1,14 @@
 @import '@fontsource/cairo/arabic-700.css';
 @import '@fontsource/cairo/arabic-900.css';
 @import '@fontsource/barlow-condensed/latin-900-italic.css';
-*{box-sizing:border-box;touch-action:manipulation}
+*{box-sizing:border-box;touch-action:pan-x pan-y}
 body{margin:0;background:#091221;color:#fff;font:700 16px Cairo,Arial;user-select:none;--orange:#ff791f;overflow:hidden}
 #home,#hud,body>canvas{position:fixed;inset:0;width:100%;height:100%}
+body>canvas,#hud,#rotatePhone{touch-action:none}
+@media(pointer:coarse){
+ /* Avoid focus zoom in mobile text fields without changing gamepad sizes. */
+ input:is([type=search],[inputmode]),textarea{font-size:16px!important}
+}
 header{z-index:2}
 header,footer,nav,button,.balance,.user,.pair,.top,.row,footer span,#speed div,#touch,#touch div{display:flex;align-items:center;gap:12px}
 header,footer{position:fixed;left:4%;right:4%;justify-content:space-between;pointer-events:none}

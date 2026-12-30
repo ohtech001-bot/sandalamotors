@@ -289,10 +289,6 @@ export function setupVisits(save,sound,handlers){
  }
  const canDrag=()=>mode==='showroom'&&!state.payment&&!confirming
  const zoom=factor=>state.zoom=clamp(state.zoom*factor,.72,2.45)
- function distance(){
-   const [a,b]=pointers.values()
-   return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
- }
  overlay.onpointerdown=e=>{
    if(e.target.closest('button,select,input,label,#counter,#stageTools')||!canDrag()||pointers.size>=2)return
    stopSpin();overlay.setPointerCapture(e.pointerId)
@@ -302,9 +298,8 @@ export function setupVisits(save,sound,handlers){
    const p=pointers.get(e.pointerId)
    if(!p||!canDrag())return
    const dx=e.clientX-p.x,dy=e.clientY-p.y
-   const d=pointers.size===2?distance():0
    p.x=e.clientX;p.y=e.clientY
-   if(d){if(!state.free)zoom(distance()/d);return}
+   if(pointers.size>1)return
    if(state.free){
      state.free.yaw+=dx*.008
      state.free.pitch=clamp(state.free.pitch+dy*.006,-.95,.65)

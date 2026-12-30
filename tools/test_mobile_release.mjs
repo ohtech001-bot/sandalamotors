@@ -16,6 +16,13 @@ try{
  await page.addInitScript(()=>{
    delete Navigator.prototype.serviceWorker
    Object.defineProperty(screen.orientation,'lock',{value:undefined})
+   // Simulate an embedded mobile browser denying fullscreen on the play gesture.
+   window.fullRequests=[]
+   Object.defineProperty(document,'fullscreenEnabled',{value:true})
+   Element.prototype.requestFullscreen=async options=>{
+     window.fullRequests.push(options.navigationUI)
+     throw new DOMException('Not allowed','NotAllowedError')
+   }
    if(!localStorage.sandala)localStorage.sandala=JSON.stringify({version:7,cash:625,owned:[],graphics:0,adaptive:false,reduceMotion:true})
  })
  // Simulate opening a cached document while online. The build marker is
@@ -53,8 +60,11 @@ try{
  await page.screenshot({path:'tools/mobile-version.jpg',quality:91})
  await page.locator('dialog[open] .top [data-a=close]').tap()
  await page.setViewportSize({width:844,height:390})
+ assert.deepEqual(await page.evaluate(()=>window.fullRequests),[])
  await page.locator('#home [data-a=explore]').tap()
  await page.locator('.on-foot #touch .take-seat').waitFor()
+ assert.deepEqual(await page.evaluate(()=>window.fullRequests),['hide'])
+ assert.ok(await page.evaluate(()=>document.querySelector('body>canvas').clientHeight===innerHeight))
  assert.equal(await page.locator('#touch .take-seat').innerText(),'السوق')
  await page.screenshot({path:'tools/mobile-market-button.jpg',quality:91})
  assert.doesNotMatch(await page.locator('#task').innerText(),/F |Q /)

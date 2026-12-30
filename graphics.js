@@ -42,7 +42,8 @@ export function graphics(){
  renderer.shadowMap.type=T.PCFShadowMap
  const canvas=renderer.domElement
  document.body.prepend(canvas)
- const resize=()=>renderer.setSize(innerWidth,innerHeight)
+ // CSS fills the viewport immediately, including while the browser bars slide away.
+ const resize=()=>renderer.setSize(innerWidth,innerHeight,false)
  window.addEventListener('resize',resize)
  resize()
  for(const name of ['webglcontextlost','webglcontextrestored'])canvas.addEventListener(name,e=>{

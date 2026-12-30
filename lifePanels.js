@@ -77,7 +77,7 @@ export function openGuide({panel,t}){
      t('المس الطرد لفتح الطلبات. إذا نقص الرصيد، ركّب العجلات في الورشة ثم ادفع للإصلاح.','Tap the parcel for jobs. Short of funds? Fit wheels in the workshop, then pay for repairs.')],
    ['Warehouse',t('الصالة والكراج','Showroom & garage'),[
      ['↔',t('اسحب لتدوير الدراجة وتغيير زاوية النظر.','Drag to rotate and change the viewing angle.')],
-     ['+ −',t('قرّب بإصبعين أو بعجلة الفأرة.','Pinch or scroll to zoom.')],
+     ['+ −',t('استخدم زرّي التقريب والإبعاد أو عجلة الفأرة.','Use the zoom buttons or the mouse wheel.')],
      ['E',t('تجوّل وافحص أقرب دراجة في الصالة.','Walk around and inspect the nearest bike.')]],
      t('اختر الطراز من اسمه وجرّب الألوان قبل الدفع. غيّر تجهيزات الدراجات المملوكة في الكراج.','Choose the model by name and preview paint before paying. Tune owned bikes in the garage.')]
  ]

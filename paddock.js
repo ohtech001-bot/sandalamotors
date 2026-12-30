@@ -192,10 +192,6 @@ export function studio(host, bike, save, label, signal) {
     draw()
   }
   const points = new Map()
-  const span = () => {
-    const [a,b] = points.values()
-    return Math.max(4,Math.hypot(a[0]-b[0],a[1]-b[1]))
-  }
   canvas.addEventListener('pointerdown', e => {
     if (e.button !== 0) return
     canvas.setPointerCapture(e.pointerId)
@@ -204,13 +200,10 @@ export function studio(host, bike, save, label, signal) {
   canvas.addEventListener('pointermove', e => {
     const prev = points.get(e.pointerId)
     if (!prev) return
-    const pinch = points.size === 2 ? span() : 0
     points.set(e.pointerId,[e.clientX,e.clientY])
-    if (pinch) adjust('zoom',span()/pinch)
-    else {
-      adjust('rotate',(e.clientX-prev[0]) * 6/host.clientWidth)
-      adjust('tilt',(e.clientY-prev[1]) * 1.7/host.clientHeight)
-    }
+    if (points.size>1) return
+    adjust('rotate',(e.clientX-prev[0]) * 6/host.clientWidth)
+    adjust('tilt',(e.clientY-prev[1]) * 1.7/host.clientHeight)
   },{signal})
   canvas.addEventListener('lostpointercapture',e=>points.delete(e.pointerId),{signal})
   canvas.addEventListener('wheel',e => {

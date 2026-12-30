@@ -296,6 +296,12 @@ function action(value){
  if(phone.busy)return
  if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue(act);return}
  sound.cue(act)
+ if(act==='full'){
+   landscape.fullscreen().catch(()=>toast(matchMedia('(pointer:coarse)').matches
+     ?t('جرّب إضافة اللعبة إلى الشاشة الرئيسية ثم افتحها من أيقونتها','Try adding the game to your Home Screen and launching it there')
+     :t('ملء الشاشة غير متاح','Full screen is unavailable')))
+   return
+ }
  if(act==='soundmix'){panel('soundmix',t('الصوت والهاتف','Sound & phone'),phone.settings()+btn('settings',t('عودة','Back')));return}
  if(act==='roadservice'){roadsideService();return}
  if(visits.mode){visits.command(act);return}
@@ -337,7 +343,6 @@ function action(value){
    return
  }
  if(act==='camera'){save.camera=(save.camera+1)%4;sync();toast(['كاميرا المطاردة','كاميرا منخفضة','كاميرا بعيدة','كاميرا الخوذة'][save.camera])}
- if(act==='full'){landscape.fullscreen().catch(()=>toast('ملء الشاشة غير متاح'));return}
  if(act==='close')close()
  if(act==='home'){clearKeys();close();sync()}
  if(act==='help')openGuide({panel,t})
