@@ -65,7 +65,7 @@ try{
     const key=(await caches.keys()).find(k=>k.startsWith(prefix))
     return (await (await caches.open(key)).keys()).map(request=>request.url)
   })
-  const expected=[...files.keys()].filter(f=>!['sw.js','play.html'].includes(f)).map(f=>f==='index.html'?base:new URL(f,base).href)
+  const expected=[...files.keys()].filter(f=>!['sw.js','play.html','release.txt'].includes(f)).map(f=>f==='index.html'?base:new URL(f,base).href)
   assert.deepEqual(cached.sort(),expected.sort(),'All release files must be present before going offline')
   console.log('Chrome installability passed, cached',cached.length,'files.')
 

@@ -25,11 +25,15 @@ function publish(version,build=buildOffline){
   build(out)
 }
 const mime={'.html':'text/html','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.txt':'text/plain'}
-let stall=false
+let stall=false,slow=false
 const server=createServer((req,res)=>{
   const path=req.url.split('?')[0],file=join(out,path==='/'?'index.html':path)
   if(path==='/index.html'){res.writeHead(301,{location:'/'});res.end();return}
   if(stall&&path==='/')return
+  if(slow&&path==='/'){
+    setTimeout(()=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<title>Slow but fresh</title>')},4500)
+    return
+  }
   if(!existsSync(file)){res.writeHead(404);res.end();return}
   res.writeHead(200,{'Content-Type':mime[extname(file)],'Cache-Control':'no-store'});res.end(readFileSync(file))
 })
@@ -134,6 +138,11 @@ try{
   await settled(visit);await visit.reload();await visit.waitForTimeout(400)
   assert.equal((await names(visit)).length,1,'Old versions must not pile up')
 
+  slow=true
+  await visit.goto(base+'play.html?update=1')
+  assert.equal(await visit.title(),'Slow but fresh','A manual update must wait beyond the default fallback timer')
+  slow=false
+  await visit.goto(base)
   stall=true
   const start=Date.now()
   await visit.reload()

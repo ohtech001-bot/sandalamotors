@@ -8,10 +8,11 @@ let registration,checking
 async function publishedVersion(){
   if(navigator.onLine===false)return
   const controller=new AbortController()
-  const timer=setTimeout(()=>controller.abort(),8000)
+  const timer=setTimeout(()=>controller.abort(),20000)
   try{
-    const response=await fetch('./?sandala-check='+release,{cache:'no-store',mode:'same-origin',signal:controller.signal})
-    if(response.ok)return (await response.text()).match(/\bdata-release=["']([0-9a-f]{20})["']/)?.[1]
+    // Compete with neither a second copy of the HTML nor large model downloads.
+    const response=await fetch('./release.txt',{cache:'no-store',mode:'same-origin',priority:'high',signal:controller.signal})
+    if(response.ok)return (await response.text()).trim().match(/^[0-9a-f]{20}$/)?.[0]
   }catch{/* The saved game stays available offline. */}
   finally{clearTimeout(timer)}
 }
