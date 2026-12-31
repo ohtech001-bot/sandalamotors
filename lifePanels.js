@@ -41,7 +41,7 @@ export function openProfiles({panel,t,session,toast}){
  const saved=slots.filter(s=>s.used&&s.n!==session.slot)
  const lead=t('الحفظ الحالي','Current save')+' '+session.slot+' · '+t('كل حياة لها رصيدها ومركباتها. لن يُستبدل حفظك.','Each life has separate funds and vehicles. Your save stays intact.')
  const newButton=free?entry('create-'+free.n,'Plus',t('ابدأ حياة مستقلة','Start a separate life'),
-   t('ابدأ مشيًا مع 500 ₪ افتراضية. اشترِ دراجة مستعملة أو نفّذ أول طلب.','Start on foot with 500 ₪. Buy a used bicycle or take a job.')):
+   t('ابدأ بـ 3,000 ₪ ودراجة كهربائية سرعتها 50 كم/س. الخوذة تُلبس تلقائيًا عند الركوب.','Start with ₪3,000 and a 50 km/h e-bike. You put on a helmet automatically.')):
    '<p>'+t('كل الخانات مستخدمة. اختر حياة محفوظة للمتابعة.','All slots in use. Select a saved life.')+'</p>'
  const other=saved.map(s=>entry('life-'+s.n,'UserRound',t('متابعة الحفظ ','Resume save ')+s.n,
    s.cash.toLocaleString('en-US')+' ₪ · '+t('عدد المركبات ','Vehicles ')+s.owned)).join('')
@@ -72,7 +72,7 @@ export function openGuide({panel,t}){
    ['Package',t('التوصيل والصيانة','Deliveries & repairs'),[
      ['P',t('هاتف صندلة. توقّف لاستخدام التطبيقات، أو تحكّم بالصوت والملاحة أثناء القيادة.','Sandala OS. Stop for apps, or use audio and navigation while riding.')],
      ['Q',t('افتح الطلبات مشيًا أو على الدراجة وقارن الأجر والوقت.','Compare orders on foot or on your bike.')],
-     ['↓',t('اتبع الفيروزي للاستلام ثم البرتقالي للتسليم. خفّف إلى 25 كم/س أو أقل عند العلامة.','Follow teal to collect, orange to deliver. Slow to 25 km/h or less inside the marker.')],
+     ['↓',t('اتبع الفيروزي للاستلام ثم البرتقالي للتسليم. خفّف إلى 5 كم/س أو أقل عند العلامة.','Follow teal to collect, orange to deliver. Slow to 5 km/h or less inside the marker.')],
      ['B',t('تتوقف الدراجة عند 30٪ تلف. ادفع 2 ₪ لكل نقطة تلف.','At 30% damage the bike stops. Pay 2 ₪ per point of damage.')]],
      t('المس الطرد لفتح الطلبات. إذا نقص الرصيد، ركّب العجلات في الورشة ثم ادفع للإصلاح.','Tap the parcel for jobs. Short of funds? Fit wheels in the workshop, then pay for repairs.')],
    ['Warehouse',t('الصالة والكراج','Showroom & garage'),[

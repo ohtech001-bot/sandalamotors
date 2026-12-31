@@ -348,7 +348,9 @@ export function createSmartphone({save,sound,t,sync,slot,getWorld,action,clearKe
  }
  function alerts(dt){
    if(device.serial!==seen){
-     pending.push(...device.messages.filter(n=>n.id>seen&&!n.read))
+     // Priority zero is stored in the inbox. Its foreground alert was
+     // already presented by the game (e.g. a daily objective).
+     pending.push(...device.messages.filter(n=>n.id>seen&&!n.read&&n.priority!==0))
      seen=device.serial
      pending.sort((a,b)=>b.priority-a.priority||b.id-a.id)
    }

@@ -34,7 +34,7 @@ world = [path for pattern in ['tools/geodata/*.py','tools/geodata/*.mjs','tools/
          'assets/masonry/*.jpg','assets/masonry/*.glb','assets/masonry/*.json','assets/masonry/*.md','Sandala-Houses.blend',
          'assets/landmarks/*.gltf','assets/landmarks/README.md'] for path in root.glob(pattern)]
 source.extend(world)
-for pattern in ['*.js', '*.css', 'pro/*.js', 'pro/*.css', 'pro/*.md', 'assets/home/*', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
+for pattern in ['*.js', '*.css', 'pro/*.js', 'pro/*.css', 'pro/*.md', 'assets/home/*', 'assets/voice/*.wav', 'test.mjs', 'tools/*.mjs', 'tools/*.py',
                 'docs/*-V7.md', 'docs/*-V8.md', 'docs/*-V9.md', 'docs/*-V10.md', 'docs/*-V11.md', 'docs/*-SOURCES.md', 'marketConfig.json',
                 'tools/checks.md', 'tools/triangles.json', 'tools/browser.d.ts',
                 'icons/sandala-*.png', 'icons/sandala.svg', 'assets/sandala-sunset.png', 'assets/venues/*.jpg',

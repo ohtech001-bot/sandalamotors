@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import geo from '../assets/geodata/world.json' with {type:'json'}
 import meta from '../assets/geodata/routes.json' with {type:'json'}
 import {integrateStreetData,islandBlocked} from '../villageRoads.js'
-import {neighborhood} from '../habitatIndex.js'
+import {neighborhood,contains} from '../habitatIndex.js'
+import {planHomePlots} from '../homePlots.js'
+import {deliveryAddresses} from '../deliveryAddresses.js'
 import {createNetwork,lengthOf} from '../wayfinding.js'
 import {itinerary} from '../expedition.js'
 import {sampleGrid} from '../data.js'
@@ -18,10 +20,35 @@ const route=itinerary(geo,net,(x,z)=>sampleGrid(geo.grid,x,z),(x,z,r)=>
  h.blocked(x,z,r)||h.sanctuary(x,z,r)||islandBlocked(geo.village.circles,x,z))
 const local=streetStops(null,geo,()=>0,h,net,route)
 const shops=businessStops(shopPlans(geo,h,net),local.places)
-const destinations=route.stops.filter(q=>['race','garage','delivery','lookout','trail'].includes(q.kind))
+const plots=planHomePlots(geo,h)
+const destinations=deliveryAddresses(geo,net,h,(x,z,r)=>plots.blocked(x,z,r)||islandBlocked(geo.village.circles,x,z))
 const get=(start,stores=shops,round=0)=>makeOffers({start,shops:stores,destinations,round,
   route:(a,b)=>net.route(a.x,a.z,b,a===start?a.a:undefined)})
 const offers=get(route.start)
+
+test('delivery stops face mapped homes at a reachable paved curb, never a field, lookout or trail',()=>{
+ assert.ok(destinations.length>=12)
+ for(const site of destinations){
+   const b=geo.buildings.find(b=>b.id===site.building)
+   const {stop,receiver}=site
+   assert.ok(b&&contains(b.points,site.x,site.z))
+   assert.ok(contains(geo.village.ring,site.x,site.z))
+   assert.ok(contains(geo.village.ring,receiver.x,receiver.z))
+   assert.ok(contains(geo.village.ring,stop.x,stop.z))
+   for(const p of [site,receiver,stop])assert.equal(h.parcel(p.x,p.z)?.kind,'residential')
+   assert.equal(net.contact(stop.x,stop.z).edge.road.surface,'asphalt')
+   assert.ok(net.route(route.start.x,route.start.z,stop))
+   assert.ok(h.clearance(receiver.x,receiver.z)>.45)
+   assert.ok(Math.hypot(receiver.x-stop.x,receiver.z-stop.z)<2)
+   assert.ok(!h.blocked(receiver.x,receiver.z,.55))
+   assert.ok(!plots.blocked(receiver.x,receiver.z,.55))
+   const distance=Math.hypot(site.x-receiver.x,site.z-receiver.z)
+   assert.ok(Array.from({length:91},(_,i)=>i/10).some(d=>contains(b.points,
+     receiver.x+d*(site.x-receiver.x)/distance,receiver.z+d*(site.z-receiver.z)/distance)))
+ }
+ assert.equal(makeOffers({start:route.start,shops,destinations:route.stops,route:()=>({meters:200})}).length,0)
+ assert.deepEqual(deliveryAddresses(geo,net,h,()=>true),[])
+})
 
 test('a delivery detour updates the active map without changing the quote or past legs',()=>{
  const offer=offers.find(q=>q.tier===2)
@@ -46,7 +73,8 @@ test('All nine shops and the parcel office have three distinct, connected jobs',
    for(const o of local){
      assert.equal(o.shop,shop)
      assert.equal(o.legs.length,o.tier===2?2:1)
-     assert.ok(o.limit>=30&&o.tip>0&&o.base>o.tip)
+     assert.ok(o.limit>=30&&o.base>o.tip)
+     assert.ok(o.tier===2?o.base===90&&!o.tip:o.base>=30&&o.tip>0&&o.base+o.tip<=50)
      assert.ok(Math.abs(o.meters-o.legs.reduce((m,l)=>m+lengthOf(l.path.points),0))<1)
      for(const leg of o.legs)assert.equal(leg.pickup,false)
    }
@@ -55,6 +83,27 @@ test('All nine shops and the parcel office have three distinct, connected jobs',
  assert.equal(new Set(offers.map(o=>o.shop.id)).size,3)
  assert.notEqual(offers[1].shop,get(route.start,shops,1)[1].shop)
  assert.deepEqual(get(route.start,[]),[])
+})
+test('all market classes and cargo multipliers respect single and double delivery totals',()=>{
+ for(const difficulty of ['casual','balanced','realistic'])for(const vehicle of [
+   null,{kind:'cycle',shape:'ebike'},{kind:'moto'},{kind:'car'},{kind:'car',shape:'van'}
+ ]){
+   const options=makeOffers({start:route.start,account:{market:{company:true,clean:900,difficulty}},vehicle,
+     walking:!vehicle,shops,destinations,route:(a,b)=>net.route(a.x,a.z,b)})
+   assert.equal(options.length,3)
+   for(const offer of options){
+     for(const unsafe of [true,false]){
+       const order=startOrder(offer)
+       order.unsafe=unsafe
+       let paid
+       for(const leg of offer.legs)paid=tickOrder(order,1,stopped(leg))
+       assert.equal(paid.type,'delivered')
+       if(offer.tier===2)assert.equal(paid.paid,90)
+       else assert.ok(paid.paid>=30&&paid.paid<=50)
+       assert.equal(tickOrder(order,1,stopped(offer.legs.at(-1))),null)
+     }
+   }
+ }
 })
 test('A double order requires pickup and both destinations, and pays just once',()=>{
  const offer=offers[2],job=startOrder(offer)

@@ -14,6 +14,7 @@ try{
   assert.match(await p.locator('#objective').textContent(),/1\/3/);assert.ok(await p.locator('#talk').isVisible());assert.ok(await p.locator('#dash').isHidden())
   await p.keyboard.press('j');const panel=p.locator('dialog[open][data-panel=missions]');await panel.waitFor()
   assert.equal(await panel.locator('.job').count(),13)
+  assert.equal(await panel.locator('.daily-goals span').count(),3)
   await panel.locator('[data-m=tab][data-n=streets]').click();assert.ok(await panel.locator('canvas').isVisible())
   await panel.locator('[data-m=tab][data-n=album]').click();assert.ok(await panel.locator('.shots').isVisible())
   await panel.locator('[data-m=tab][data-n=jobs]').click();await panel.locator('[data-m=quit]').click();await panel.waitFor({state:'hidden'})

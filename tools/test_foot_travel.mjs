@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {beginWalk,stepWalk} from '../footTravel.js'
 import {createControls} from '../controls.js'
+import {Scene,Vector3} from 'three'
+import {walkingRider} from '../dismount.js'
+import {createMarketModel,updateMarketModel} from '../marketModels.js'
 import {createNetwork,gap} from '../wayfinding.js'
 import {integrateStreetData,inbound,villageEntries,islandBlocked} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
@@ -19,6 +22,59 @@ function make(){
 }
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
 
+test('Casual rider wears a helmet on the e-bike, walks with planted feet and runs with an airborne interval',t=>{
+ // The rig only needs a canvas for its texture and ground shadow. Its
+ // attachment points, skin palette and contact positions run without WebGL.
+ const context=new Proxy({createRadialGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||(()=>{})})
+ const original=globalThis.document
+ globalThis.document={createElement:()=>({getContext:()=>context})}
+ t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document})
+ const g=createMarketModel('ebike','#155555',false,{rider:true,helmet:0,suit:4})
+ const {rider}=g.userData
+ let helmet=false
+ rider.traverse(obj=>{
+   if(obj.isSkinnedMesh&&obj.userData.links.some(link=>link.kind==='helmet'&&link.end>link.start))helmet=true
+ })
+ assert.ok(helmet)
+ const leg=rider.userData.fit.legs[0],heel=leg.end.clone()
+ updateMarketModel(g,{rider:true,speed:8,dt:.1})
+ assert.ok(heel.distanceTo(leg.end)>.05)
+ updateMarketModel(g,{rider:false})
+ assert.ok(!rider.visible)
+ const scene=new Scene(),walker=walkingRider(scene,()=>0)
+ const save={id:0,helmet:0,suit:4,colors:{}},p={x:1.06,z:-.54,a:0,carryingOrder:true}
+ const parked={x:0,z:0,a:0}
+ walker.update({g},save,p,parked,2,1/60)
+ assert.ok(scene.getObjectByName('Street rider · face').visible)
+ assert.ok(scene.getObjectByName('Street rider · cotton and denim'))
+ assert.ok(scene.getObjectByName('Courier backpack').visible)
+ p.carryingOrder=false
+ for(const kmh of [10,20]){
+   let air=0,planted=0,previous
+   const foot=new Vector3()
+   p.walkVelocity=p.walkSpeed=kmh/3.6
+   for(let i=0;i<150;i++){
+     p.z-=p.walkVelocity/60
+     walker.update({g},save,p,parked,2,1/60)
+     scene.updateMatrixWorld()
+     const feet=scene.getObjectsByProperty('name','Street rider · shoe')
+     assert.equal(feet.length,2)
+     const height=feet[0].getWorldPosition(foot).y
+     if(i>30){
+       if(height>.14&&feet[1].getWorldPosition(new Vector3()).y>.14)air++
+       if(height<.12&&Math.abs(foot.z-previous)<1e-5)planted++
+     }
+     previous=foot.z
+   }
+   assert.ok(planted>8)
+   assert.equal(air>0,kmh===20)
+ }
+ assert.ok(!scene.getObjectByName('Courier backpack').visible)
+ walker.dispose()
+ assert.equal(scene.children.length,0)
+ g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}})
+})
+
 test('Dismount leaves an independent stationary bike on grade and preserves mileage',()=>{
  const state=make(),{p}=state
  const parked=beginWalk(state)
@@ -33,9 +89,9 @@ test('Dismount leaves an independent stationary bike on grade and preserves mile
  stepWalk(state,{gas:1,manualGas:0},1)
  near(p.z,start)
  stepWalk(state,{gas:1,manualGas:1,boost:true,trick:true},3)
- assert.ok(p.walkDistance>4.5&&p.walkDistance<4.9)
+ assert.ok(p.walkDistance>7.6&&p.walkDistance<7.8)
  near(p.walkDistance,start-p.z)
- near(p.walkVelocity,1.62)
+ near(p.walkVelocity*3.6,10)
  stepWalk(state,{brake:1},2)
  near(p.walkVelocity,-1.08)
  stepWalk(state,{},.3)
@@ -56,16 +112,16 @@ test('Analog walking and sprint respect obstacles without spending nitro or chan
  const half=controls.read({walkPad:true,walkForward:.5,walkTurn:.25})
  near(half.turn,.25)
  stepWalk(state,half,1)
- near(p.walkVelocity,.81)
+ near(p.walkVelocity*3.6,5)
  near(p.a,.52)
  p.a=0
  const sprint=controls.read({walkPad:true,walkForward:1,Sprint:true})
  assert.equal(sprint.boost,false)
  stepWalk(state,sprint,1)
- near(p.walkVelocity,3.84)
- state.obstacle=(x,z)=>z< -5&&z> -5.05
+ near(p.walkVelocity*3.6,20)
+ state.obstacle=(x,z)=>z< -7&&z> -7.05
  assert.equal(stepWalk(state,controls.read({KeyW:true,ShiftLeft:true}),1),'blocked')
- assert.ok(p.z>=-5)
+ assert.ok(p.z>=-7)
  stepWalk(state,controls.read({walkBack:1,Sprint:true}),1)
  near(p.walkVelocity,-1.08)
  stepWalk(state,controls.read({}),1)

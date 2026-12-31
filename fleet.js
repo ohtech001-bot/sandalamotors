@@ -4,7 +4,7 @@ export const ils=n=>Number(n).toLocaleString('en-US')+' ₪'
 export const classes={
  // gameplay tuning (km/h, acceleration, braking, steering, grip, axle span, mass, pitch)
  bicycle:[31,2.3,7,.99,.82,1.08,16,0],
- ebike:[25,3.6,8,.93,.86,1.13,26,1.2],
+ ebike:[50,3.6,8,.93,.86,1.13,26,1.2],
  kick:[25,3.1,6,.86,.74,.94,20,1.45],
  compact:[161,5.1,11,.77,1,2.4,985,.88],
  sedan:[180,6.3,12,.73,1.04,2.7,1400,.72],
@@ -21,7 +21,8 @@ export const wage=s=>modes[s.market?.difficulty]||1
 export function roadSpec(k){
  const [top,accel,brake,handling,grip,wheelbase,mass]=classes[k]
  return {top:top/3.6,accel,brake,handling,grip,looseGrip:k==='bicycle'?1.12:.88,
-   wheelbase,mass,suspension:carClass(k)?1.06:.87,electric:electricClass(k),car:carClass(k)}
+   wheelbase,mass,suspension:carClass(k)?1.06:.87,electric:electricClass(k),car:carClass(k),
+   governed:k==='ebike'}
 }
 const bounded=(v,limit,fallback=0)=>Number.isFinite(v)&&v>=0&&v<=limit?v:fallback
 const int=(v,max=Number.MAX_SAFE_INTEGER,f=0)=>Number.isSafeInteger(v)?bounded(v,max,f):f

@@ -5,6 +5,7 @@ import {mouldedLamp} from './bikeSurfaces.js'
 import {markLink,rigBike} from './graphics.js'
 import {armChain,legChain} from './armIK.js'
 import {suitPanels,sleeve} from './leathers.js'
+import {denim,fade,skin,stitch} from './streetAvatar.js'
 import {gearFinish,fullFace,slider,trackBoot,gauntlet} from './racingGear.js'
 
 const {PI,sin,cos,sqrt}=Math
@@ -481,7 +482,7 @@ export function helmetEye(model,enabled,parked=false){
     for(const side of sides){
       /** @type {XYZ} */
       const hand=[side*reach,bar+.015,gripZ],elbow=offset(hand,side*.087,.013,.4)
-      arms.pipe(gear[suit][1],hand,elbow,.039,.083,18)
+      arms.pipe(suit===4?skin:gear[suit][1],hand,elbow,.039,suit===4?.061:.083,18)
       arms.pipe(ink,hand,point(hand,elbow,.39),.053,.067,16)
       arms.pipe(c,point(hand,elbow,.34),point(hand,elbow,.41),.067,.069,16)
       gauntlet(arms,arms,[side*reach,bar,gripZ],side,c)
@@ -493,16 +494,16 @@ export function helmetEye(model,enabled,parked=false){
   return model.g.localToWorld(model.eye.set(0,bar+.48,gripZ+.56))
 }
 function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,suit}){
-  const coat=gear[suit][1],shell=gear[helmet][1]
+  const coat=gear[suit][1],shell=gear[helmet]?.[1]??gear[0][1],casual=suit===4&&!simple
   const forward=sport?.375:trails?.23:low?.103:.243
   const hipZ=low?-.398:-.482,shoulderZ=hipZ-forward
   const Y=seat+.073,neck=Y+sqrt(.529**2-forward**2)
   /** @type {(t: number) => XYZ} */
   const spine=t=>[0,Y+t*(neck-Y),hipZ-t*forward+.036*sin(t*PI)]
   const body=(t,w,d)=>[spine(t)[1],w,d,spine(t)[2]]
-  m.loft(black,[body(-.235,.129,.12),body(-.1,.188,.148),body(.041,.198,.148),body(.199,.187,.142),body(.325,.15,.13)],14,.869)
+  m.loft(casual?denim:black,[body(-.235,.129,.12),body(-.1,.188,.148),body(.041,.198,.148),body(.199,.187,.142),body(.325,.15,.13)],14,.869)
   if(simple)m.loft(coat,[body(.148,.179,.132),body(.28,.163,.153),body(.601,.202,.168),body(.871,.233,.168),body(1,.19,.151),body(1.083,.094,.097)],16,.902)
-  if(simple)m.pipe(ink,spine(.938),offset(spine(1),0,.143,-.082),.081,.074,12)
+  if(simple||casual)m.pipe(casual?skin:ink,spine(.938),offset(spine(1),0,.143,-.082),.081,.074,12)
   else{
     const column=(v,w,d,l)=>[neck+v,w,d,shoulderZ-l]
     m.loft(ink,[column(-.04,.117,.12,0),column(.013,.114,.115,.015),
@@ -530,7 +531,11 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     const toe=offset(heel,s*.017,-.039,-.162)
     m.legs.push(legChain(s,hip,knee,heel))
     const leg=markLink(m,p)
-    if(simple){
+    if(casual){
+      sleeve(m,hip,knee,[[-.16,.078,.08,denim],[.012,.101,.116,denim],[.27,.097,.105,denim],
+        [.63,.084,.092,denim],[.82,.073,.079,denim],[.86,.077,.082,fade],[1,.07,.078,denim]],14)
+      m.line(stitch,[offset(hip,s*.094,.016,0),offset(point(hip,knee,.52),s*.086,.016,0),offset(knee,s*.069,.009,0)],.002)
+    }else if(simple){
       m.pipe(coat,hip,knee,.113,.081,12)
       m.oval(coat,hip,.114,.097,.107)
     }else{
@@ -540,8 +545,19 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
       m.oval(black,offset(hip,-s*.025,-.016,-.016),.094,.079,.084,10)
     }
     leg('thigh',s)
-    m.oval(black,knee,.086,.096,.088)
-    if(simple){
+    if(casual)m.oval(denim,knee,.077,.087,.08)
+    else m.oval(black,knee,.086,.096,.088)
+    if(casual){
+      sleeve(m,heel,knee,[[-.04,.053,.055,fade],[.058,.059,.063,fade],[.098,.055,.057,denim],
+        [.17,.058,.065,denim],[.217,.055,.057,denim],[.593,.066,.078,denim],
+        [.819,.069,.073,denim],[.896,.064,.068,denim],[1,.072,.076,denim]],14)
+      m.line(stitch,[offset(heel,s*.055,.015,0),offset(point(heel,knee,.62),s*.067,.012,0),offset(knee,s*.071,.009,0)],.002)
+      leg('shin',s)
+      m.oval(ink,offset(heel,0,-.017,-.053),.063,.05,.129)
+      m.oval(ink,toe,.058,.035,.054)
+      m.oval(snow,offset(heel,0,-.064,-.075),.064,.019,.149)
+      m.line(snow,[offset(heel,s*.061,-.02,.009),offset(heel,s*.062,-.03,-.061),offset(heel,s*.049,-.028,-.129)],.006)
+    }else if(simple){
       m.pipe(black,knee,heel,.079,.056,12)
       m.pipe(rubber,point(heel,knee,.679),heel,.077,.061,10)
       m.pipe(c,point(heel,knee,.565),point(heel,knee,.637),.08,.08,10)
@@ -578,7 +594,11 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     const arm=armChain(s,shoulder,wrist),elbow=arm.elbow.toArray()
     m.armature.push(arm)
     const segment=markLink(m,p)
-    if(simple){
+    if(casual){
+      m.oval(coat,shoulder,.09,.081,.092)
+      sleeve(m,shoulder,elbow,[[-.073,.081,.083,coat],[.217,.083,.084,coat],[.555,.077,.079,coat],
+        [.586,.079,.081,coat],[.601,.072,.075,coat],[.614,.059,.065,skin],[1,.049,.052,skin]],16)
+    }else if(simple){
       m.pipe(coat,shoulder,elbow,.092,.066,12)
       m.oval(coat,shoulder,.1,.094,.104)
       p.oval(graphite,offset(shoulder,s*.034,.026,.017),.082,.076,.099)
@@ -591,8 +611,12 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     }
     if(simple)m.pipe(c,offset(shoulder,s*.078,.029,.038),offset(elbow,s*.049,.012,.035),.021,.015)
     segment('upper',s)
-    m.oval(ink,elbow,.066,.069,.073,10)
-    if(simple){
+    if(casual)m.oval(skin,elbow,.056,.057,.057,10)
+    else m.oval(ink,elbow,.066,.069,.073,10)
+    if(casual){
+      sleeve(m,elbow,wrist,[[0,.049,.055,skin],[.2,.052,.057,skin],[.53,.048,.049,skin],
+        [.75,.04,.043,skin],[.793,.041,.045,ink],[1,.045,.046,ink]],14)
+    }else if(simple){
       m.pipe(coat,elbow,wrist,.069,.045,12)
       p.oval(graphite,offset(elbow,s*.031,0,.026),.049,.052,.057)
       m.pipe(ink,point(elbow,wrist,.531),wrist,.068,.049,10)
@@ -615,7 +639,7 @@ function rider({m,p,c,seat,bar,gripZ,reach,sport,trails,low,scoot,simple,helmet,
     const liner=markLink(m)
     const levels=fullFace(m,p,y,z,shell,c)
     liner('helmet')
-    suitPanels(m,p,c,shell,coat,spine,levels,y,z)
+    suitPanels(m,p,c,shell,coat,spine,levels,y,z,casual)
     shellLink('helmet')
     return
   }

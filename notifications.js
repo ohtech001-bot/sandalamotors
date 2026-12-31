@@ -1,4 +1,4 @@
-import {createElement, Info, PackageCheck, PackagePlus, KeyRound, MapPinned, TrendingUp,
+import {createElement, Info, PackageCheck, PackagePlus, KeyRound, MapPinned, TrendingUp, MoonStar, ListChecks,
   Medal, Wrench, BatteryLow, Fuel, Siren, ReceiptText, Flag, ShoppingBag, Camera,
   Motorbike, TriangleAlert, Navigation, Ambulance} from 'lucide'
 import './notifications.css'
@@ -8,6 +8,8 @@ import './notifications.css'
 // Priority 0 is a transient hint, 1 a result, 2 a warning and 3 immediate action.
 const channels={
   info:[Info,'إرشاد','Tip',0],
+  prayer:[MoonStar,'توقيت صندلة','Sandala time',3,'positive'],
+  mission:[ListChecks,'المهام','Missions',1,'positive'],
   camera:[Camera,'الكاميرا','Camera',0],
   navigation:[Navigation,'المسار','Route',0],
   vehicle:[Motorbike,'الدراجة','Motorcycle',0],

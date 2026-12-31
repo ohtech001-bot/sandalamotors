@@ -1,4 +1,4 @@
-import {saveKey,readSave,writeSave} from './storage.js'
+import {saveKey,readSave,readLife,writeSave} from './storage.js'
 
 // Each tab stays bound to one slot even while another tab switches lives.
 // Recreate the runtime on a switch so event closures never retain a different career.
@@ -34,7 +34,7 @@ export function profileSession(){
    if(![1,2,3,4].includes(n)||n===slot||exists(n)===create)return false
    if(create){
      // Inherit accessibility, camera and audio preferences, never career data.
-     const fresh=readSave({cash:500,id:0,owned:[],items:[0,4],helmet:0,suit:4,meters:0,best:0},n)
+     const fresh=readLife({id:0,owned:[],items:[0,4],helmet:0,suit:4,meters:0,best:0},n)
      for(const key of ['lang','adaptive','graphics','quality','fov','camera','volume','lastVolume',
        'engineVolume','effectsVolume','haptics','shake','motionBlur','reduceMotion','sensitivity','padScale']){
        fresh[key]=current[key]
@@ -43,7 +43,7 @@ export function profileSession(){
      if(current.district)fresh.district={...current.district,visits:[],completed:false}
      if(!writeSave(fresh,n))return false
    }
-   sessionStorage.setItem('life.launch',create?'walk':'resume')
+   sessionStorage.setItem('life.launch',create?'entrance':'resume')
    sessionStorage.setItem('life.slot',String(n))
    return true
  }

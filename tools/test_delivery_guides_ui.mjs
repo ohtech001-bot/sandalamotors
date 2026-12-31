@@ -26,7 +26,7 @@ try{
  await page.goto(server.resolvedUrls.local[0])
  await page.locator('body:not(.loading) [data-a=explore]').first().click()
  await page.waitForFunction(()=>window.readDistrict?.()?.state)
- await page.evaluate(async()=>{
+ const turnOrder=await page.evaluate(async()=>{
    const d=window.readDistrict(),s=d.state
    window.guide=window.rideScene.getObjectByName('Courier navigation')
    const {onLine}=await import('/wayfinding.js')
@@ -34,8 +34,22 @@ try{
    const leg=s.video.sections[gate.index-1]
    const start=onLine(leg.points,leg.meters-37)
    s.command('jump',{id:'pin',stop:start})
-   d.orders(s.shops.find(q=>q.trade==='pizza'))
+   const shop=s.shops.find(q=>q.trade==='pizza')
+   // The nearest house may be on this same street. Choose a customer
+   // whose route actually contains a sharp turn after pickup.
+   const index=d.phoneOffers(shop).findIndex(({legs})=>{
+     const path=legs[1]?.path
+     if(!path)return false
+     for(let m=35;m<path.meters-55;m++){
+       if(Math.cos(onLine(path.points,m-2).a-onLine(path.points,m+2).a)<=.6)return true
+     }
+     return false
+   })
+   d.orders(shop)
+   return index
  })
+ assert.ok(turnOrder>=0,'No offered customer route with a sharp turn')
+ await page.locator('[data-offer="'+turnOrder+'"]').click()
  await page.locator('[data-confirm]').click()
  await page.waitForFunction(()=>window.guide?.visible)
  const shot=async label=>{

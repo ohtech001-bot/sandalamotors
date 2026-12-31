@@ -7,7 +7,7 @@ const tau=Math.PI*2
 const height=1024
 const ink='#111622',white='#f3f5fb'
 const tint=color=>'#'+new T.Color(color).getHexString()
-function livery(paint,shell,coat){
+function livery(paint,shell,coat,casual){
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=height
  const ctx=canvas.getContext('2d')
@@ -68,6 +68,21 @@ function livery(paint,shell,coat){
  for(let i=0;i<8;i++)path('#05080d88',[[202+i,216+6*i],[256,236+6*i],[310-i,216+6*i]],3)
  rect(ink,0,282,512,34)
  type('SM',256,307,26,68,white)
+ if(casual){
+   rect(coat,0,0,512,320)
+   both(()=>{
+     path('#66595538',[[132,6],[150,67],[163,119],[156,81],[167,64]])
+     path('#846f5532',[[131,94],[159,201],[159,252],[168,188]])
+     path('#ffffff50',[[161,191],[194,137],[164,202],[159,245]])
+     path('#68594926',[[154,254],[222,268],[151,251],[178,215]])
+     path('#76645161',[[131,120],[130,243],[124,302]],1)
+     path('#655f545c',[[208,5],[143,43],[133,79]],1.5)
+   })
+   for(let i=0;i<6;i++)rect('#514d421f',0,286+i,512,1)
+   for(let i=0;i<147;i++)rect('#ffffff18',0,i*2,512,.56)
+   type('SANDALA',256,67,18,74,ink)
+   rect('#b27d48',232,74,48,3)
+ }
  // The helmet seam is hidden beneath the visor at the front of the shell.
  rect(shell,0,320,512,192)
  both(()=>{
@@ -82,7 +97,7 @@ function livery(paint,shell,coat){
  type('SM',256,426,22,46,white)
  type('MOTORSPORT',256,437,7,54,white)
  // Mirror the outside patch onto each sleeve without mirroring the lettering.
- for(const left of [false,true])for(const arm of [false,true]){
+ if(!casual)for(const left of [false,true])for(const arm of [false,true]){
    ctx.save()
    ctx.translate(arm?256:0,left?768:512)
    ctx.beginPath();ctx.rect(0,0,256,256);ctx.clip()
@@ -135,10 +150,14 @@ function bind(surface,texture){
 
 // Index ranges are recorded before the surface is uploaded. Helpers add
 // colour seams to the same vertex buffers that take the rider morph targets.
-export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z){
- const map=livery(paint,shell,coat)
+export function suitPanels(m,p,paint,shell,coat,spine,levels,y,z,casual=false){
+ const map=livery(paint,shell,coat,casual)
  const shape=(x,p)=>Math.sign(x)*Math.abs(x)**p
- const jacket=[
+ const jacket=casual?[
+   [.039,.191,.151,0],[.063,.196,.154,0],[.097,.189,.145,0],[.148,.192,.147,0],
+   [.222,.174,.146,0],[.298,.178,.145,0],[.49,.171,.144,0],[.678,.193,.149,0],
+   [.811,.212,.156,0],[.911,.228,.145,0],[.989,.189,.127,0],[1.049,.097,.096,0]
+ ]:[
    [-.05,.17,.11,-.009],[.045,.187,.142,.001],[.16,.18,.157,.008],
    [.24,.167,.162,.01],[.34,.164,.163,.011],[.51,.186,.177,.016],
    [.68,.208,.184,.024],[.82,.231,.182,.031],[.907,.232,.174,.026],

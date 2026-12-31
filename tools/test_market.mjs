@@ -32,7 +32,7 @@ test('Old balances migrate 1:1 exactly once, retain tuning, keys and legacy reco
  assert.ok(!hasRide(s))
  assert.equal(currentVehicle(s),null)
 })
-test('A new life starts on foot, can afford a simulated used bicycle and cannot duplicate a key',()=>{
+test('A player without a vehicle can afford a simulated used bicycle and cannot duplicate a key',()=>{
  const s=fresh(),r=marketIndex.get('bicycle'),lot=listingFor(r)
  assert.equal(hasRide(s),false)
  assert.equal(ils(12999),'12,999 ₪')

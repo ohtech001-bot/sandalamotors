@@ -121,7 +121,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
      part(ax,hip-.08,.098+arm*2,.046,.078,.055,w.tone)
    }
  }
- function update(p,dt,options,viewing){
+ function update(p,dt,options,viewing,customer){
    visible.length=candidates.length=0
    root.visible=!viewing
    if(viewing)return
@@ -150,6 +150,18 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
        const step=dt*w.speed*amount
        w.t=min(w.span,max(0,w.t+w.dir*step));w.phase+=step*PI/.63
        if(w.t===0||w.t===w.span)w.wait=1.15
+     }
+     // Turn back on the same checked sidewalk before walking through
+     // the waiting customer or the parcel held out in front of them.
+     if(customer&&!w.yielding){
+       const x=customer.x-w.x,z=customer.z-w.z
+       const at=x*w.dx+z*w.dz
+       if(Math.abs(x*w.dz-z*w.dx)<1.1&&Math.abs(w.t-at)<1.65){
+         const side=at<1.65?1:at>w.span-1.65?-1:w.t<at?-1:1
+         w.t=at+side*1.65
+         w.dir=side
+         w.wait=0
+       }
      }
      w.offset=w.yielding?min(.42,w.offset+dt*1.48):max(0,w.offset-dt*.48)
      w.px=w.x+w.dx*w.t+w.dz*w.side*w.offset

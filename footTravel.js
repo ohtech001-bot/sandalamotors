@@ -5,6 +5,8 @@ import {resetMotion} from './dynamics.js'
 // the parked wheelbase so the walker can circle either end of the bike.
 const walking=new WeakMap()
 const radius=.31
+// Movement and collision distances are metres. Convert the displayed km/h once.
+export const walkPace=10/3.6,runPace=20/3.6
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 
 function barrier(state,x,z,bike){
@@ -90,7 +92,7 @@ export function stepWalk(state,drive,dt){
  const turn=clamp(+(drive.turn??drive.steer)||0,-1,1)
  const gas=clamp(+(drive.manualGas??drive.gas)||0,0,1)
  const back=clamp(+drive.brake||0,0,1)
- const target=back?-1.08*back:(drive.sprint?3.84:1.62)*gas
+ const target=back?-1.08*back:(drive.sprint?runPace:walkPace)*gas
  // Bound individual strides to 3.3 cm, including a coasting runner.
  const n=Math.ceil(dt*Math.max(50,Math.abs(target)/.033,Math.abs(p.walkVelocity)/.033)),step=dt/n
  let distance=0,reason=null

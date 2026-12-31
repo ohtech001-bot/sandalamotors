@@ -3,8 +3,9 @@ import {districtAudio} from './districtAudio.js'
 
 // Optional, owner-approved vocal recording. An empty slot does not issue a
 // request. Keep direct ES-module use working without the Vite transform.
-let vocalURL=''
+let vocalURL='',lineAssets={}
 try{
+ lineAssets=import.meta.glob('./assets/voice/*.wav',{eager:true,query:'?url',import:'default'})
  const assets=import.meta.glob('./assets/voice/menu-nasheed.mp3',{eager:true,query:'?url',import:'default'})
  vocalURL=Object.values(assets)[0]||''
 }catch{ /* Unbundled audio lab. */ }
@@ -55,6 +56,27 @@ export function createAudio(){
  let duck,menuOpen=false,radio=false,adhan=false,disposed=false
  let vocal,vocalBuffer,loading=false,failed=false,police,emergency
  const observers=new Set()
+ const lines=new Map(),talking=new Set()
+ let session=0
+ function endLines(){
+   session++
+   for(const node of talking){node.stop();node.disconnect()}
+   talking.clear()
+ }
+ async function line(name){
+   const cash=name==='coins'
+   const enabled=()=>ctx&&!disposed&&!muted&&!document.hidden&&volume&&effectLevel&&!adhan&&!radio
+   if(!enabled()||!lines.has(name))return
+   const current=session
+   const buffer=await lines.get(name)
+   if(!enabled()||session!==current||!buffer)return
+   if(!cash)endLines()
+   const source=ctx.createBufferSource(),out=gain(cash?.83:name==='thanks'?.95:.72,cash?track.interface:bus)
+   source.buffer=buffer;source.connect(out)
+   source.onended=()=>{talking.delete(source);source.disconnect();out.disconnect()}
+   talking.add(source)
+   source.start()
+ }
  const unit=x=>Math.min(1,Math.max(0,Number(x)||0))
  function gain(v=0,to=bus){
    const node=ctx.createGain();node.gain.value=v;node.connect(to);return node
@@ -243,7 +265,7 @@ export function createAudio(){
  function priority(next){
    if(next.radio!=null)radio=!!next.radio
    if(next.adhan!=null)adhan=!!next.adhan
-   if(adhan||radio)stopAlerts(true)
+   if(adhan||radio){stopAlerts(true);endLines()}
    syncLevels()
  }
  function menu(active){
@@ -289,6 +311,10 @@ export function createAudio(){
    rev.source.setPeriodicWave(ctx.createPeriodicWave(new Float32Array(orders.length),orders))
    motor=wave('sine',48,engine)
    intake=filtered(660,.89,engine)
+   for(const [path,url] of Object.entries(lineAssets)){
+     const key=path.split('/').pop().slice(0,-4)
+     lines.set(key,fetch(url,{signal:abort.signal}).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null))
+   }
    fetch(engineURL,{signal:abort.signal}).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
      if(disposed)return
      sample=buffer;low=clip(.08,1.38);high=clip(3.08,4.21)
@@ -315,10 +341,13 @@ export function createAudio(){
    const entry=mode&&p.entry
    const phase=entry?(entry.reverse?6-entry.elapsed:entry.elapsed):0
    const onFoot=local&&local.options.walking
-   const step=onFoot?Math.floor(p.walkDistance/.73):phase>2.43?Math.floor((phase-2.43)*2.8):-1
+   const step=onFoot?Math.floor(p.walkDistance/(p.walkSpeed>3.1?1.36:.89)):phase>2.43?Math.floor((phase-2.43)*2.8):-1
    if(step>=0&&step!==lastStep){
-     oneShot('sine',136,52,.138,.146,0,track.footsteps)
-     oneShot('noise',0,0,.077,.037,0,track.footsteps)
+     const grit=p.surface==='sand'||p.surface==='dirt',run=p.walkSpeed>3.1
+     const foot=step%2?.92:1.06
+     oneShot('sine',122*foot,49,run?.115:.098,run?.141:.104,0,track.footsteps)
+     oneShot('noise',grit?1380:810,260,grit?.106:.056,grit?.054:.032,.017,track.footsteps)
+     oneShot('noise',1630*foot,490,.047,.019,run?.063:.09,track.footsteps)
    }
    if(doorOpen!==(phase>4.55)&&entry){
      oneShot('noise',0,0,.48,.031,0,track.ambience)
@@ -365,10 +394,11 @@ export function createAudio(){
    // Final-drive whine follows wheel speed even through a shift. Electric
    // bikes use a stronger rotor tone with regenerative braking on overrun.
    const rotation=unit(v/6)
-   set(motor.source.frequency,electric?103+1010*r:38+17.8*v,.033)
-   set(motor.level,!running||bicycle?0:rotation*(electric?.017+.042*load+.024*brake:.002+.005*t),.045)
+   const assisted=p.vehicle?.shape==='ebike'
+   set(motor.source.frequency,assisted?68+v*25+load*14:electric?103+1010*r:38+17.8*v,.033)
+   set(motor.level,!running||bicycle?0:rotation*(assisted?.011+.025*load+.011*brake:electric?.017+.042*load+.024*brake:.002+.005*t),.045)
    set(wind.filter.frequency,210+470*t)
-   set(wind.level,.22*t*t+(running&&p.weather==='snow'?.056+.018*Math.sin(time*1.3):0))
+   set(wind.level,.155*t*t+.032*unit(v/15)+(running&&p.weather==='snow'?.045+.014*Math.sin(time*1.3):0))
    set(rain.level,(running||onFoot)&&water?.049+.022*t:0,.22)
    set(hiss.level,running&&p.boost?.085:0)
    set(road.filter.frequency,(sand?105:loose?172:wet?540:228)+130*t)
@@ -409,6 +439,7 @@ export function createAudio(){
  function dispose(){
    if(disposed)return
    disposed=true
+   endLines();lines.clear()
    abort.abort()
    stopAlerts(true);phoneSounds.clear();lastPhone.clear()
    observers.clear();pending=null
@@ -423,7 +454,7 @@ export function createAudio(){
    wind=hiss=road=siren=sirenPan=slide=rev=room=police=emergency=null
    motor=intake=exhaust=grit=rain=null
  }
- return {unlock,update,event,district,menu,channels,priority,phone,dispose,
+ return {unlock,update,event,district,menu,channels,priority,phone,dispose,line,endLines,
    get context(){return ctx},
    get ambienceBus(){return track.ambience},
    get hasNasheed(){return !!vocalURL&&!failed},
@@ -499,7 +530,7 @@ export function createAudio(){
      muted=!!paused
      notify()
      syncVocal()
-     if(muted){stopAlerts(true);pending=null;environment?.pause()}
+     if(muted){stopAlerts(true);endLines();pending=null;environment?.pause()}
      if(master)set(master.gain,muted?0:volume,.03)
    }
  }

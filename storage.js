@@ -1,5 +1,5 @@
 import {phoneRecord} from './phoneData.js'
-import {restoreFleet} from './fleet.js'
+import {register,restoreFleet} from './fleet.js'
 import { bikes, gear } from './data.js'
 import { maxLevel, upgradeRates } from './equipment.js'
 
@@ -106,13 +106,29 @@ function migrate(source, defaults) {
   return save
 }
 
-export function readSave(defaults, slot=1) {
+function savedRecord(slot) {
   const primary=saveKey(slot),mirror=primary+'.backup'
-  let data
   try {
-    data = parse(localStorage.getItem(primary)) || parse(localStorage.getItem(mirror))
-  } catch { /* Browsers may block localStorage in private contexts. */ }
-  return migrate(data || {}, defaults)
+    return parse(localStorage.getItem(primary)) || parse(localStorage.getItem(mirror))
+  } catch { return null }
+}
+
+export function readSave(defaults, slot=1) {
+  return migrate(savedRecord(slot) || {}, defaults)
+}
+
+// Only grant the starter package on creation. A returning player may have
+// sold their last vehicle, switched rides, or spent every coin.
+export const startingCash=3000
+export function readLife(defaults,slot=1){
+  const data=savedRecord(slot)
+  if(data)return migrate(data,defaults)
+  const fresh=migrate({version:saveVersion,owned:[],cash:startingCash},defaults)
+  register(fresh,'ebike')
+  fresh.market.active='ebike'
+  fresh.energy.ebike=100
+  fresh.colors.ebike='#ffb52f'
+  return fresh
 }
 
 export function writeSave(save, slot=1) {

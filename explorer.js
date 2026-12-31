@@ -30,6 +30,8 @@ import {businessStops,marketOrder} from './shopSites.js'
 import {makeOffers,startOrder,tickOrder,completeOrder} from './dispatch.js'
 import {openOrders,showOrder,deliveryMessage} from './orderDesk.js'
 import {courierCase} from './courierCase.js'
+import {deliveryAddresses} from './deliveryAddresses.js'
+import {rideFeedback} from './rideFeedback.js'
 import {streetStops} from './streetStops.js'
 import {roadWake} from './roadWake.js'
 import {createAtlas} from './atlas.js'
@@ -113,7 +115,8 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    const index=route.stops.findIndex(site=>site.id===old),site=facility(key)
    if(index!==-1&&site)route.stops[index]={...site,id:old}
  }
- const destinations=route.stops.filter(q=>['facility','lookout','trail'].includes(q.kind))
+ const destinations=deliveryAddresses(geo,net,habitat,(x,z,r)=>stationary(x,z,r)||wayside.obstacle(x,z,r)||islandBlocked(geo.village.circles,x,z))
+ const feedback=rideFeedback(save,sound,t)
  scenery.streetTrees((x,z)=>clearShop(x,z)&&facilities.clear(x,z,1.64)&&!stationary(x,z,1.64),facilities.clear)
  const lens=createRideLens(renderer,earth.lighting.sun,earth.lighting.beam)
  let cinema,missions,birds,stage
@@ -353,9 +356,9 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    state.car=(state.trial?.vehicle||currentVehicle(save))?.kind==='car'
    if(state.onFootOnly)walk(true)
  }
- function reward(value,msg){
-   transfer(save,value,'award');sync();sound.cue()
-   toast(msg+'  +'+value+' ₪')
+ function reward(value,msg,deliveryPayment=false){
+   transfer(save,value,deliveryPayment?'delivery':'award');sync()
+   if(!deliveryPayment)feedback.receipt(value,msg)
  }
  function identify(s){
    if(!s||!route.stops.includes(s)||state.seen(s.id))return
@@ -458,6 +461,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    if(view)overview()
    approachWalk=null
    clear();state.job=startOrder(offer);nextLeg()
+   feedback.order(state.job)
    message(save,'delivery',t('تم قبول الطلب','Order accepted'),name(offer.shop)+' · '+name(offer.legs.at(-1).site),2)
    sync()
    return true
@@ -509,18 +513,26 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    if(!q)return
    if(state.job){
      const result=tickOrder(state.job,dt,p,!!state.parked||!repairRequired(save))
+     feedback.countdown(state.job)
      if(result){
+       const handed=result.type==='delivered'||result.type==='next'
+       if(handed){
+         delivery.handoff(state,elapsed)
+         feedback.handoff(result.paid)
+       }
        if(state.job.finished){
          if(result.type==='delivered'&&state.job.offer.walking)save.walkingJobs++
          if(result.type==='delivered'&&state.job.offer.jobType==='contract')save.market.contracts++
          recordDelivery(save,state.job,result.type,result.paid)
-         completeOrder(save,result);clear();sync();arrival=elapsed+2.65
+         completeOrder(save,result)
+         if(handed)missions?.delivered(state.job.offer.tier===2?2:1,result.safe)
+         clear();sync();arrival=elapsed+2.65
        }else{
          nextLeg()
          message(save,'delivery',t('الوجهة التالية','Next stop'),state.goal.title)
          sync()
        }
-       toast(deliveryMessage(result,t));sound.cue()
+       if(!handed){toast(deliveryMessage(result,t));sound.cue()}
        return
      }
    }else if(!q.mission&&gap(p,q)<9){
@@ -719,9 +731,12 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      if(!intro&&!state.parked)stance.lean(model.g)
      brakes.update(bikePose,dt,model)
      wear.update(state.trial?0:bikeDamage(save),save.reduceMotion?0:elapsed,save.grime[id]||0)
-     courierCase(model,state.job)
      model.tail.material.color.setScalar(p.brake?3:1)
    }
+   const cargo=state.job||state.missionJob
+   p.carryingOrder=delivery.receiving||!!cargo&&!cargo.offer.legs[cargo.index]?.pickup
+   courierCase(model,state.parked||state.car?null:cargo,!state.parked&&!state.car&&delivery.receiving)
+   if(!intro&&!view)feedback.update(p,vehicle,state.parked)
    for(const flame of model.flames){
      flame.visible=!state.parked&&!p.electric&&(p.boost||p.shift>.01&&p.v>9)
      flame.material.color.set(p.boost?0x59cdff:0xff6a0c)
@@ -826,7 +841,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    houses.update(p.x,p.z)
    film.update(p.x,p.z)
    wayside.update(p,dt,save.reduceMotion?0:elapsed,options,streetView||intro)
-   pedestrians.update(p,dt,options,!!view||intro)
+   pedestrians.update(p,dt,options,!!view||intro,delivery.curb||cargo?.offer.legs[cargo.index]?.site?.receiver)
    birds?.update(p,dt,options,save.reduceMotion)
    stage?.update(p,dt,{options,wetness:cinema?.puddle(p.x,p.z),flushed:birds?.flushed,paused:!!view})
    p.emergency=rescue.active
@@ -838,6 +853,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    model.g.visible=!streetView&&!!vehicle&&(!state.photo||!!state.parked)
    contactShade.update(model,bikePose,options,model.g.visible&&!external)
    delivery.update(view||state.photo?null:state,elapsed,camera)
+   if(!view&&!state.photo&&!intro)camera=delivery.shot(state,elapsed,camera)
    ring.visible=!!state.goal&&gap(p,state.goal)<130&&!!state.trail
    arrow.visible=!state.job&&!!state.preview&&state.preview.meters>13
    if(ring.visible){
@@ -877,6 +893,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    facilities.dispose();yard.dispose();humps.dispose();roadside.dispose()
    houses.dispose();film.dispose();patrol.dispose();rescue.dispose()
    delivery.dispose()
+   feedback.dispose()
    el('touch').classList.remove('four-wheels')
    el('bike-wear').textContent=el('pursuit').textContent=''
    walker?.dispose();controller.abort();releaseBike();wake.dispose();habitat.dispose();wayside.dispose();earth.dispose()
@@ -896,7 +913,11 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      const bumps=bumpsFrom(speedHumps),pro={...route,shops}
      birds=createBirds({scene,geo,habitat,height,shops:store.places})
      stage=createStage({sound,geo,survey:survey_,route:pro,bumps})
-     missions=createMissions({state,p,save,options,t,toast,reward,target,clear,jump,menu,route:pro,geo,net,habitat,height,
+     missions=createMissions({state,p,save,options,t,toast,reward,target,clear,jump,menu,route:pro,geo,net,habitat,height,sync,addresses:destinations,
+       onHandoff(index,pay){
+         delivery.handoff({...state,job:{...state.missionJob,index:index+1}},elapsed)
+         feedback.handoff(pay)
+       },
        scene,renderer,sound,stage,bumps,getRider:()=>stance,hold:life.hold,held:()=>patrol.active||repairRequired(save),
        ready(){
          if(!hasRide(save))toast(t('اشترِ مركبة من السوق أو ابدأ بالتوصيل مشيًا','Buy a vehicle or start with a walking delivery'))

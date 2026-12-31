@@ -11,9 +11,26 @@ import {speedHumps} from '../trafficCalming.js'
 import {bumpsFrom,onBump} from '../pro/wake.js'
 import {createStance} from '../pro/rider.js'
 import {missions,people,portrait} from '../pro/story.js'
+import {dayGoals,trackGoals} from '../pro/dayGoals.js'
 import {packBits,unpackBits,readProgress,writeProgress} from '../pro/progress.js'
 
 const read=name=>JSON.parse(readFileSync(new URL('../assets/geodata/'+name+'.json',import.meta.url)))
+test('Daily goals credit each milestone once and reset at midnight in Sandala',()=>{
+ const state={},before=Date.parse('2026-07-04T20:59:59Z')
+ assert.deepEqual(trackGoals(state,{orders:1,safe:1},before).map(g=>g.key),['safe'])
+ assert.deepEqual(trackGoals(state,{orders:2,safe:1,mission:1},before).map(g=>g.key),['orders','mission'])
+ assert.deepEqual(trackGoals(state,{orders:1,mission:1},before),[])
+ assert.deepEqual(dayGoals(state,before).map(g=>g.count),[2,1,1])
+ assert.deepEqual(dayGoals(state,before+1000).map(g=>g.count),[0,0,0])
+})
+test('Story deliveries use fixed single or double customer rates',()=>{
+ const orders=missions.filter(m=>m.drops)
+ assert.equal(orders.length,5)
+ for(const job of orders){
+   assert.ok(job.steps.length>=job.drops)
+   assert.ok(job.drops===2?job.pay===90:job.drops===1&&job.pay>=30&&job.pay<=50)
+ }
+})
 const geo=integrateStreetData(read('world'),read('routes')),survey=read('streetview')
 const net=createNetwork(geo),index=neighborhood(geo)
 const route=itinerary(geo,net,()=>0,(x,z,q)=>index.sanctuary(x,z,q)||index.blocked(x,z,q))

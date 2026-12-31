@@ -1,6 +1,6 @@
 {
   "name": "sandalamotors",
-  "version": "11.0.0-alpha.5",
+  "version": "11.0.0-alpha.6",
   "description": "Sandala Life · Open-world riding and village exploration",
   "main": "index.js",
   "scripts": {

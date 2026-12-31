@@ -105,7 +105,7 @@ export function villager(c){
  }
  const left=limb(-1),right=limb(1)
  let greet=0
- return {group,update(time,mood=1){
+ return {group,left,right,update(time,mood=1){
      // Wave from the elbow with the upper arm lifted, then rest again.
      const want=mood>.6&&sin(time*.7)>-.55?1:0;greet+=(want-greet)*.09
      right.pivot.rotation.set(-.25*greet,0,.09+1.28*greet);right.lower.rotation.set(-.14*(1-greet),0,(1.35+.36*sin(time*7.5))*greet)

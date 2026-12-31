@@ -80,7 +80,9 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
    const pickup=legs[0].pickup
    const next=(pickup?t('استلم من ','Pick up at '):t('سلّم عند ','Deliver to '))+label(legs[0].site)
    if(job)desk.querySelector('.order-next').textContent=next
-   desk.querySelector('.order-fare').innerHTML='<span>'+t('الأجر','Fare')+' '+payout(current.base)+'</span><span>'+
+   desk.querySelector('.order-fare').innerHTML=current.tier===2?
+       '<span>'+t('أجر ثابت للتسليمين معًا','Fixed total for both drops')+' '+payout(current.base)+'</span>':
+       '<span>'+t('الأجر','Fare')+' '+payout(current.base)+'</span><span>'+
        t('مكافأة قيادة آمنة','Safe delivery bonus')+' '+payout(job?tipNow(job):current.tip)+'</span>'
    const product=({
      pizza:t('بيتسا ساخنة','Hot pizza'),liwan:t('قهوة وحلوى','Coffee and dessert'),
@@ -88,7 +90,7 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
      deli:t('طلب الملحمة','Butcher’s order'),produce:t('خضار وفاكهة','Fruit and vegetables'),
      market:t('مشتريات','Groceries'),bakery:t('مشتريات','Groceries'),wash:t('مواد تنظيف','Cleaning supplies')
    })[current.shop.trade]||t('طرد','Parcel')
-   desk.querySelector('.order-detail p').textContent=product+' · '+t('خفّف إلى 25 كم/س أو أقل عند كل نقطة.','Slow to 25 km/h or less at each stop.')
+   desk.querySelector('.order-detail p').textContent=product+' · '+t('اقترب من الزبون وخفّف إلى 5 كم/س داخل العلامة.','Meet the customer at the marker and slow to 5 km/h.')
    confirm.textContent=job?t('تابع التوصيل','Resume delivery'):pickup?t('قبول الطلب','Accept order'):t('استلم وانطلق','Collect and ride')
    draw()
  }

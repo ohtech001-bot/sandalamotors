@@ -23,7 +23,7 @@
    position:relative;display:flex;align-items:end;gap:var(--gap)
  }
  :is(#touch,#series.live .race-keys) button.pad,#inside #walk button[data-k],#touch .walk-stick{
-   --rim:#fbf8ec80;--fill:#101b22ae;--icon:#faf9f3;
+   --rim:#d1e7f993;--fill:#081622bb;--icon:#faf9f3;
    pointer-events:auto;position:relative;padding:0;border:0;isolation:isolate;
    background:transparent;box-shadow:none;backdrop-filter:none;
    color:var(--icon);width:var(--key);height:var(--key);min-height:0;
@@ -33,8 +33,9 @@
  }
  .pad::before,#walk [data-k]::before,#touch .walk-stick::before{
    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
-   border-radius:inherit;border:1px solid var(--rim);background:var(--fill);
-   box-shadow:0 2px 7px #07131d44,inset 0 0 0 3px #101b221a;
+   border-radius:inherit;border:1px solid var(--rim);background-color:var(--fill);
+   background-image:linear-gradient(155deg,#ffffff20,transparent 48%,#01091927);
+   box-shadow:0 3px 9px #010b1c54,inset 0 1px #ffffff35,inset 0 -3px #06141b3d;
    transition:transform 90ms ease-out,background-color 90ms ease-out
  }
  :is(#touch,#series.live .race-keys) .pad svg,#inside #walk [data-k] svg{
@@ -46,30 +47,42 @@
  }
  :is(#touch,#series.live .race-keys) button.turn{
    width:calc(var(--key)*1.2);height:var(--key);
-   border-radius:50% 10% 10% 50% / 55% 12% 12% 55%
+   border-radius:45% 14% 14% 45% / 56% 15% 15% 56%;
+   --fill:#071521c7;--rim:#c1deefa3
  }
  :is(#touch,#series.live .race-keys) button.right{
-   border-radius:10% 50% 50% 10% / 12% 55% 55% 12%;
+   border-radius:14% 45% 45% 14% / 15% 56% 56% 15%;
    margin-left:calc(3px - var(--gap))
  }
  .pad.right svg{transform:rotate(180deg)}
  :is(#touch,#series.live .race-keys) button.gas{
-   --icon:#132128;--rim:#ffedc9;--fill:#ffc364f2;
-   width:calc(var(--key)*1.14);border-radius:30% 58% 30% 30% / 35% 62% 35% 35%
+   --icon:#171d22;--rim:#ffe4a7;--fill:#ffb844f5;
+   width:calc(var(--key)*1.14);border-radius:36% 42% 22% 22% / 42% 49% 24% 24%
  }
  :is(#touch,#series.live .race-keys) button.brake{
-   --rim:#ffb9a8cf;--icon:#ffd3c7;--fill:#281c21c7;
-   border-radius:30%
+   --rim:#ff9c89df;--icon:#ffccbd;--fill:#381d27de;
+   border-radius:42% 36% 22% 22% / 49% 42% 24% 24%
  }
+ .pad:is(.gas,.brake)::before{
+   background-image:linear-gradient(160deg,#ffffff4d,transparent 46%,#30071029),
+     repeating-linear-gradient(90deg,transparent 0 4px,#0b121821 4px 6px);
+   background-size:100% 100%,100% 15%;background-position:center,center bottom;
+   background-repeat:no-repeat;
+   box-shadow:0 3px 10px #04081660,inset 0 0 0 3px #04071827,inset 0 2px #fff7
+ }
+ :is(#touch,#series.live .race-keys) button:is(.gas,.brake) span{
+   font-weight:900;font-size:clamp(11px,calc(var(--key)*.19),16px)
+ }
+ :is(#touch,#series.live .race-keys) button:is(.gas,.brake) svg{width:42%;height:42%}
  :is(#touch,#series.live .race-keys) button.aux{
-   --rim:#efefed8f;--fill:#101b22bf;
+   --rim:#d6e7f198;--fill:#0b1927cc;
    width:max(44px,calc(var(--key)*.87));height:max(44px,calc(var(--key)*.87));
    margin-bottom:calc(var(--key)*.05)
  }
  :is(#touch,#series.live .race-keys) button.aux svg{width:44%;height:44%}
  .pad.aux span{font-size:clamp(10px,calc(var(--key)*.158),13px)}
  :is(#touch,#series.live .race-keys) button.nitro{
-   --icon:#9df3e5;--rim:#78dfce;--fill:#0d2e33c7
+   --icon:#9df3e5;--rim:#78dfce;--fill:#0b343fdd
  }
  .pad.nitro span{font:italic 900 clamp(13px,calc(var(--key)*.23),18px)/1 'Barlow Condensed',Arial}
  :is(#touch,#series.live .race-keys) button.pad.on,#inside #walk button[data-k].on{
@@ -94,14 +107,21 @@
  .on-foot #touch .pad-bank{display:none}
  .on-foot #touch .sprint,.on-foot #touch .walk-stick{display:flex}
  .on-foot #touch .walk-stick{
-   width:clamp(86px,var(--key)*1.85,155px);aspect-ratio:1;height:auto;--fill:#101b227d
+   width:clamp(86px,var(--key)*1.85,155px);aspect-ratio:1;height:auto;--fill:#06152482
  }
+ .on-foot #touch .walk-stick::before{
+   background-image:radial-gradient(circle,#02081270 26%,#8edaff12 62%,#d3ecff18 65%,#071a2e5a 66%)
+ }
+ #touch .walk-stick[aria-pressed=true]::before{border-color:#ffe1a8}
  .on-foot #touch .walk-stick svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  .walk-stick i{
-   width:41%;aspect-ratio:1;pointer-events:none;border-radius:50%;background:#f8f8eccf;
-   border:1px solid #fff9;box-shadow:0 1px 6px #101b2288
+   width:41%;aspect-ratio:1;pointer-events:none;border-radius:50%;
+   background:linear-gradient(150deg,#f6fbfff0,#a8b9c6e8);
+   border:2px solid #fffe;box-shadow:0 4px 10px #071022aa,inset 0 -3px #080f2230
  }
- .walk-stick[aria-pressed=true] i{background:#ffc364}
+ .walk-stick[aria-pressed=true] i{background:linear-gradient(155deg,#ffda89,#ffab34)}
+ .on-foot #touch button.sprint{--fill:#102e3dda;--rim:#87edd6;--icon:#baf6ea}
+ .on-foot #touch button.sprint.on{--fill:#78dfce;--icon:#101b22}
  #inside #walk{--key:clamp(44px,calc(15dvh * var(--pad-scale,1)),70px);bottom:max(4dvh,calc(env(safe-area-inset-bottom) + 9px))}
  #inside #walk div{display:flex;direction:ltr}
  #inside #walk [data-k] span{width:100%;height:100%;display:grid;place-items:center}

@@ -6,6 +6,9 @@ import {readProgress,writeProgress,packBits,unpackBits,request} from './progress
 import {villager} from './people.js'
 import {onBump} from './wake.js'
 import {sunVector} from '../earthSky.js'
+import {message} from '../phoneData.js'
+import {dayGoals,trackGoals} from './dayGoals.js'
+import {handoffRadius,handoffSpeed} from '../dispatch.js'
 import survey from '../assets/geodata/streetview.json' with {type:'json'}
 
 const {max,min,abs,sin,cos,round,ceil,floor,hypot,PI,atan2}=Math
@@ -29,6 +32,21 @@ export function createMissions(host){
  const {state,p,save,t,toast,reward,target,clear,jump,menu,route,geo,net,habitat,height,scene,renderer,getRider,sound,stage,bumps,ready,hold,held,options}=host
  const store=readProgress(),mark=beacon(scene),pick=o=>t(o.ar,o.en),pair=a=>t(a[0],a[1])
  const persist=()=>writeProgress(store)
+ function notify(text,complete=false){
+   toast(text,{type:complete?'achievement':'mission'})
+   if(complete){
+     message(save,'messages',t('إنجازات صندلة','Sandala achievements'),text,0)
+     host.sync()
+   }
+ }
+ function goals(stats){
+   const earned=trackGoals(store,stats)
+   persist()
+   if(!earned.length)return
+   const all=dayGoals(store).every(goal=>goal.count===goal.max)
+   notify(all?t('أنجزت جميع أهداف اليوم','All daily goals complete'):earned.map(pick).join(' · '),true)
+   stage.sting('spark')
+ }
  const find=ref=>{
    if(ref.shop){const list=route.shops.filter(s=>s.trade===ref.shop),s=list[min(ref.n||0,list.length-1)];return s&&{...s.stop,site:s}}
    if(ref.stop){const s=route.stops.find(s=>s.id===ref.stop);return s&&{...s.stop,site:s}}
@@ -44,9 +62,22 @@ export function createMissions(host){
    if(job.tale!==undefined){const q=tale(job.tale);start=q.start;steps=q.steps.map((s,i)=>({...s,ar:'محطة '+(i+1),en:'Stop '+(i+1),x:s.x,z:s.z}))}
    else if(job.express)({start,steps}=job.express)
    else{start=find(job.start||{shop:job.id==='bread'?'bakery':'market'});steps=job.steps.map(([ref,ar,en,extra])=>({...find(ref),ar,en,...extra})).filter(s=>Number.isFinite(s.x))}
+   // Delivery stories keep their route waypoints but end at actual doorsteps.
+   const count=job.drops||0
+   if(count){
+     const available=host.addresses.slice()
+     for(let i=steps.length-count;i<steps.length;i++){
+       const origin=i?steps[i-1]:start
+       const site=available.filter(h=>gap(origin,h.stop)>65).sort((a,b)=>gap(steps[i],a.stop)-gap(steps[i],b.stop))[0]
+       if(!site)return {start,steps:[],meters:0,times:[0,0,0]}
+       available.splice(available.indexOf(site),1)
+       steps[i]={...site.stop,ar:site.ar,en:site.en,site}
+     }
+   }
    let meters=0,from=start
    for(const s of steps){meters+=net.route(from.x,from.z,s)?.meters??hypot(s.x-from.x,s.z-from.z)*1.3;from=s}
-   const par=(meters/(job.limit?8.6:11.2)+steps.length*(5+(job.hold||0)))*(job.tight||1)
+   const speed=save.market?.active==='ebike'?6.2:job.limit?8.6:11.2
+   const par=(meters/speed+steps.length*(5+(job.hold||0))+count*7)*(job.tight||1)
    return {start,steps,meters,par,times:[par*1.75,par*1.32,par]}
  }
  const plans=new Map(),planned=job=>{if(!plans.has(job.id))plans.set(job.id,plan(job));return plans.get(job.id)}
@@ -92,22 +123,27 @@ export function createMissions(host){
    return h
  }
  function begin(job){
-   const route_=planned(job);if(!route_.steps.length)return
+   const route_=planned(job);if(!route_.steps.length){toast(t('لا توجد وجهة توصيل متاحة','No delivery stop available'));return}
    menu.close();if(!ready())return
    clear();stop()
    if(job.hour)hold({hour:lit(job.hour),weather:job.weather})
    jump(route_.start)
    run={job,...route_,index:0,time:0,cargo:100,hold:0,falls:0,over:0}
+   if(job.drops)state.missionJob={offer:{legs:run.steps.map(s=>({site:s.site,pickup:!s.site?.receiver}))},index:0}
    store.rides++;meet(job.who,route_.start);say(job.who,job.tale===undefined?job.say:[t('اركب معي في الذاكرة.','Ride with me through memory.'),'Ride with me through memory.'],7)
    intro=save.reduceMotion?0:4.2;stage.sting('start');getRider()?.wave();next()
  }
  function next(){
    const s=run.steps[run.index]
+   if(state.missionJob)state.missionJob.index=run.index
+   if(run.index)notify(t('أتممت المحطة ','Stop complete ')+run.index+'/'+run.steps.length+' · '+pick(s))
+   run.near=false
    target(s,(run.job.icon||'')+' '+pick(s),s.site);state.goal.mission=true
    mark.group.position.set(s.x,height(s.x,s.z),s.z);mark.group.visible=true
  }
  function stop(){
    if(!run)return
+   state.missionJob=null
    hold(null);run=null;intro=0;mark.group.visible=false;card.hidden=true;clear()
  }
  function finish(ok,why){
@@ -118,15 +154,19 @@ export function createMissions(host){
      if(job.cargo&&cargo<55)grade=min(grade,0);else if(job.cargo&&cargo<82)grade=min(grade,1)
      if(job.limit&&over>3)grade=min(grade,over>9?0:1)
    }
-   const pay=ok?round(job.pay*[.6,.8,1][grade]*(store.done[job.id]?.medal>=grade&&!job.express?.35:1)):0
+   const pay=!ok?0:job.drops?job.pay:round(job.pay*[.6,.8,1][grade]*(store.done[job.id]?.medal>=grade?.35:1))
    if(ok){
      const old=store.done[job.id]
      if(job.express)store.express++
      else store.done[job.id]={medal:max(old?.medal??0,grade),time:min(old?.time??1e9,round(time*10)/10),count:(old?.count||0)+1}
-     persist();reward(pay,t('أُنجزت المهمة','Mission complete'));getRider()?.cheer();stage.sting('win')
-     if(!job.express)say(job.who,[['تسلم إيدك! القرية كلها ستسمع عنك.','عمل نظيف. أحسنت!','وصلت، وهذا المهم. جرّب مرة ثانية أسرع.'][2-grade],['Bless your hands! The whole village will hear of this.','Clean work. Well done!','You made it, and that is what counts. Try for a faster run.'][2-grade]],5)
+     const delivery=!!job.drops
+     goals({mission:1,orders:job.drops||0,safe:delivery&&!falls&&!run.unsafe?1:0})
+     reward(pay,t('أُنجزت المهمة','Mission complete'),delivery)
+     notify(t('أُنجزت المهمة · ','Mission complete · ')+pick(job),true)
+     getRider()?.cheer();stage.sting('win')
+     if(!delivery)say(job.who,[['تسلم إيدك! القرية كلها ستسمع عنك.','عمل نظيف. أحسنت!','وصلت، وهذا المهم. جرّب مرة ثانية أسرع.'][2-grade],['Bless your hands! The whole village will hear of this.','Clean work. Well done!','You made it, and that is what counts. Try for a faster run.'][2-grade]],5)
    }else{stage.sting('lose');toast(why)}
-   const done={job,ok,grade,pay,time,cargo,falls,meters,why};stop();result=done;moment=1.3
+   const done={job,ok,grade,pay,time,cargo,falls,meters,why};stop();result=done;moment=job.drops&&ok?4:1.3
  }
  function showResult(){
    const r=result;result=null
@@ -137,9 +177,13 @@ export function createMissions(host){
  }
  function wire(f){const box=document.querySelector('dialog article');box.onclick=e=>{const b=e.target.closest('[data-m]');if(b){sound.cue();f(b.dataset.m,b)}};menu.dispose(()=>{box.onclick=null})}
  function express(){
-   const list=route.shops,seed=store.express*7+new Date().getDate(),a=list[seed%list.length],others=list.filter(s=>s!==a&&s.trade!==a.trade&&gap(s.stop,a.stop)>120&&gap(s.stop,a.stop)<620),b=others[(seed*5+3)%others.length],c=others[(seed*11+1)%others.length]
+   const list=route.shops,seed=store.express*7+new Date().getDate(),a=list[seed%list.length]
+   const nearby=host.addresses.filter(s=>gap(s.stop,a.stop)>120&&gap(s.stop,a.stop)<620)
+   const others=nearby.length?nearby:host.addresses
+   const b=others[(seed*5+3)%others.length]||a,c=others[(seed*11+1)%others.length]||b
    const steps=[b,...(store.express%3===2&&c!==b?[c]:[])].map(s=>({...s.stop,site:s,ar:s.ar,en:s.en})),job={id:'express',who:'samer',icon:'📦',ar:'طلب سريع من '+a.ar,en:'Express order from '+a.en,cargo:store.express%2===0,say:['طلب جديد جاهز. الزبون ينتظر!','A new order is ready. The customer is waiting!'],pay:0,express:{start:{...a.stop,site:a},steps}}
-   plans.delete('express');const q=planned(job);job.pay=round((45+q.meters*.16)/5)*5;return job
+   job.drops=steps.length
+   plans.delete('express');const q=planned(job);job.pay=steps.length===2?90:min(50,30+floor(q.meters/45));return job
  }
  function open(){
    const fast=express(),done=Object.keys(store.done).length
@@ -150,6 +194,12 @@ export function createMissions(host){
    <section data-tab="streets"><canvas width="900" height="760"></canvas><p>${t('كل شارع تمرّ به يضيء هنا. اكتشف القرية كاملة لتحصل على مكافآت عند ١٠ و٢٥ و٥٠ و٧٥ و١٠٠٪.','Each street you ride lights up here. Rewards wait at 10, 25, 50, 75 and 100%.')}</p></section>
    <section data-tab="album"><div class="shots">${store.album.map(a=>`<figure><img alt="" src="${a.src}"><figcaption></figcaption></figure>`).join('')||`<p>${t('صورك من مهمة «عدسة نور» تُحفظ هنا على جهازك.','Pictures from “Through Noor’s lens” are kept here, on this device.')}</p>`}</div></section>`)
    const box=document.querySelector('dialog article')
+   const daily=dayGoals(store)
+   const summary=document.createElement('section')
+   summary.className='daily-goals'
+   summary.innerHTML='<strong>'+t('أهداف اليوم','Daily goals')+'</strong>'+daily.map(g=>
+     '<span class="'+(g.count===g.max?'met':'')+'">'+pick(g)+' <bdi>'+g.count+'/'+g.max+'</bdi></span>').join('')
+   box.querySelector('[data-tab=jobs]').prepend(summary)
    ;[...box.querySelectorAll('.job')].forEach((el,i)=>{el.querySelector('b').textContent=list[i].icon+' '+pick(list[i]);el.querySelector('small').textContent=pick(people[list[i].who])+' — '+pair(list[i].say)})
    ;[...box.querySelectorAll('figcaption')].forEach((el,i)=>el.textContent=store.album[i].title)
    if(run)box.querySelector('.now b').textContent=run.job.icon+' '+pick(run.job)
@@ -173,6 +223,7 @@ export function createMissions(host){
  }
  let inFrame=false
  const api={
+   delivered:(orders,safe)=>goals({orders,safe:safe?1:0}),
    step:()=>{intro=0;return run?.steps[run.index]},
    get running(){return run?.job.id||null},get coverage(){return share()},store,open,begin:id=>begin(jobs.find(j=>j.id===id)||express()),stop,
    // The action button doubles as a camera release during a photo job.
@@ -204,6 +255,14 @@ export function createMissions(host){
      if(!run)return
      if(intro>0){intro-=dt;if(drive?.gas>.2||drive?.brake>.2)intro=min(intro,.001);else p.v=0;lastV=p.v;return}
      const s=run.steps[run.index],d=gap(p,s),v=abs(p.v),{job}=run
+     if(v>50/3.6)run.unsafe=true
+     if(!run.near&&d<32&&s.site?.receiver){
+       run.near=true
+       notify(t('الزبون ينتظرك · خفّف إلى ٥ كم/س','Customer ahead · Slow to 5 km/h'))
+     }
+     if(!job.free&&!run.warned&&run.times[0]-run.time<15){
+       run.warned=true;toast(t('بقيت ١٥ ثانية على نهاية المهمة','15 seconds left in your mission'),{type:'warning'})
+     }
      // The clock waits during a police chase or a roadside repair.
      if(!held())run.time+=dt
      if(p.fall&&!run.down){run.down=true;run.falls++;run.cargo-=34}else if(!p.fall)run.down=false
@@ -236,6 +295,10 @@ export function createMissions(host){
        if(run.hold<job.hold)return
        run.hold=0;stage.sting('spark')
      }else if(d>8.5)return
+     if(s.site?.receiver){
+       if(d>handoffRadius||v>handoffSpeed||p.airborne||held())return
+       host.onHandoff(run.index,last?job.pay:0)
+     }
      run.index++;stage.sting('step')
      if(job.tale!==undefined&&!last&&run.index===ceil(run.steps.length/2))say('jiddo',job.say[2]||job.say,9)
      if(last)finish(true);else{next();if(job.cargo||job.hold)getRider()?.wave()}

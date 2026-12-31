@@ -2,6 +2,9 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bikes,gear,height} from './data.js'
 import {carryPhone,checkScreen,reachPocket} from './handsetProp.js'
+import {streetClothes,streetHead} from './streetAvatar.js'
+import {courierBackpack} from './courierCase.js'
+import {walkPace,runPace} from './footTravel.js'
 
 export const duration=6
 const {sin,cos,PI,abs,sqrt}=Math
@@ -60,11 +63,8 @@ function section(root,material){
   return {put,pad,rings,seam,make}
 }
 
-function buildSuit(root,save){
-  const main=gear[save.suit][1],helmet=gear[save.helmet][1]
-  const accent=save.colors?.[save.id]||bikes[save.id].color
+function racingSuit(root,main,accent){
   const leather=new T.MeshStandardMaterial({vertexColors:true,roughness:.52,metalness:.09})
-  const lacquer=new T.MeshStandardMaterial({vertexColors:true,roughness:.185,metalness:.31})
   const body=section(root,leather)
   body.rings(main,[[-.085,.052,.052],[-.064,.159,.106],[.018,.186,.135],[.093,.171,.13],[.165,.147,.118]])
   body.rings(main,[[.056,.176,.139],[.134,.166,.147],[.187,.168,.132],[.292,.18,.155],[.409,.222,.161],[.489,.238,.14],[.528,.185,.112],[.563,.094,.092]])
@@ -85,6 +85,13 @@ function buildSuit(root,save){
       body.seam(dark,.008,[0,y,.196+j*.007],[s*.05,y+.012,.185+j*.006],[s*.087,y+.039,.172])
     }
   }
+  return {torso:body.make(),limbs:racingLimbs(root,main,accent,leather)}
+}
+function buildSuit(root,save,onFoot=false){
+  const main=gear[save.suit][1],helmet=gear[save.helmet]?.[1]??gear[0][1]
+  const accent=save.colors?.[save.id]||bikes[save.id]?.color||0x765337
+  const clothes=save.suit===4?streetClothes(section,root,main):racingSuit(root,main,accent)
+  const lacquer=new T.MeshStandardMaterial({vertexColors:true,roughness:.185,metalness:.31})
   const head=section(root,lacquer)
   head.rings(helmet,[[-.144,.072,.091,-.036],[-.133,.127,.158,-.037],[-.096,.149,.177,-.027],
     [-.047,.159,.181,-.005],[.027,.165,.184],[.086,.154,.168],[.132,.118,.131],[.164,.063,.073],[.174,.001,.001]])
@@ -104,7 +111,10 @@ function buildSuit(root,save){
   visor.position.set(0,.009,-.011)
   const skull=head.make()
   skull.add(visor)
+  return {...clothes,skull,face:onFoot?streetHead(section,root):null}
+}
 
+function racingLimbs(root,main,accent,leather){
   const limbs=[-1,1].map(s=>{
     const thigh=section(root,leather),shin=section(root,leather),foot=section(root,leather)
     const upper=section(root,leather),lower=section(root,leather),glove=section(root,leather)
@@ -144,7 +154,7 @@ function buildSuit(root,save){
     }
     return {s,thigh:thigh.make(),shin:shin.make(),foot:foot.make(),upper:upper.make(),lower:lower.make(),glove:glove.make()}
   })
-  return {torso:body.make(),skull,limbs}
+  return limbs
 }
 
 // Analytic two-bone IK. The pole determines the knee/elbow bending plane,
@@ -170,7 +180,14 @@ function bone(mesh,start,end,rest,yaw){
 }
 
 function profile(id,model){
-  const type=bikes[id].type
+  const shape=model.g?.userData.shape
+  if(shape==='ebike'||shape==='bicycle'||shape==='kick'){
+    const kick=shape==='kick'
+    return {seat:kick?.882:.903,hipZ:kick?.111:.239,forward:kick?.148:.308,
+      heel:[kick?.049:.145,kick?.717:.566,kick?.076:.142],
+      reach:kick?.202:.263,bar:kick?1.164:shape==='ebike'?1.08:1.019,gripZ:kick?-.354:-.426}
+  }
+  const type=bikes[id]?.type
   const low=type==='كروزر',sport=type==='رياضية',trails=type==='ترابية'||type==='مغامرات',scoot=type==='سكوتر'
   const base={
     seat:low?.684:trails?.912:scoot?.758:.815,
@@ -236,30 +253,45 @@ function pose(actor,spec,swing,goal,t,reverse,stride){
   center.y=T.MathUtils.lerp(center.y,.973,rise)-.025*ease(1.53,2,t)
   center.lerp(step.center,rotate)
   const yaw=step.yaw*rotate
-  const bendAngle=Math.asin(spec.forward/.529)*(1-ease(.28,2,t))+.077*walk+.24*sin(slide*PI)
-  const sway=step.arms*.108
+  const running=step.running||0,roll=step.roll||0
+  const bendAngle=Math.asin(spec.forward/.529)*(1-ease(.28,2,t))+(.042+.165*running)*walk+.24*sin(slide*PI)
+  const sway=step.arms*(actor.face?-.09-.03*running:.108)
   torso.position.copy(center)
-  torso.rotation.set(-bendAngle,yaw+sway,-.126*sin(slide*PI),'YXZ')
+  torso.rotation.set(-bendAngle,yaw+sway,roll-.126*sin(slide*PI),'YXZ')
   const anchor=(x,y,z)=>vec(x,y,z).applyQuaternion(torso.quaternion).add(center)
   skull.position.copy(anchor(0,.522,-.02)).add(rotated(0,.175,-.062-.075*(1-rise),yaw))
   skull.rotation.set(-.036-.131*sin(slide*PI)-.23*lift,yaw+.43*sin(PI*ease(1.15,2.4,t))-.32*lift,-.05*sin(slide*PI),'YXZ')
+  if(actor.face){
+    skull.visible=t<firstStep*.84
+    actor.face.visible=!skull.visible
+    actor.face.position.copy(skull.position)
+    actor.face.rotation.copy(skull.rotation)
+    actor.face.rotation.y+=sway*.16
+    actor.face.rotation.z=roll*.35
+  }
   for(const {s,thigh,shin,foot,upper,lower,glove} of limbs){
-    const hip=center.clone().add(rotated(s*.132,.017,0,yaw))
+    const hip=center.clone().add(rotated(s*(actor.face?.104:.132),.017,0,yaw-sway*.69))
     const [x,d,z]=spec.heel
-    const ankle=s===1?swing.getPoint(ease(.44,1.925,t)):
-      vec(-x,spec.seat+.086-d,z).lerp(vec(-.444,.09,-.399),ease(0,.49,t))
-    ankle.lerp(step.boot(s),rotate)
+    const ankle=step.boot(s)
+    if(rotate<1){
+      const contact=s===1?swing.getPoint(ease(.44,1.925,t)):
+        vec(-x,spec.seat+.086-d,z).lerp(vec(-.444,.09,-.399),ease(0,.49,t))
+      ankle.lerp(contact,1-rotate)
+    }
     const swingOut=s===1?sin(PI*ease(.44,1.925,t)):0
     const kneePole=rotated(s*.36*(1-rise)+.87*swingOut,-.07, -1+.86*swingOut,yaw)
     const knee=bend(hip,ankle,kneePole,.447,.452)
     bone(thigh,hip,knee,.438,yaw)
     bone(shin,knee,ankle,.445,yaw)
     foot.position.copy(ankle)
-    foot.rotation.set(-.24*(1-rise)-.34*swingOut-2*(ankle.y-.09)*walk,yaw-s*.055,0,'YXZ')
+    const pitch=step.pitch?.(s)??-2*(ankle.y-.09)
+    foot.rotation.set(-.24*(1-rise)-.34*swingOut+pitch*walk,yaw-s*.055,0,'YXZ')
     const shoulder=anchor(s*.218,.477,.012)
     const hand=vec(s*spec.reach,spec.bar,spec.gripZ)
     const reach=s>0?ease(.28,1.6,t):ease(.93,1.98,t)
-    const relaxed=shoulder.clone().add(rotated(s*.094,-.533+.033*abs(step.arms),-.086+s*.194*step.arms,yaw))
+    const relaxed=shoulder.clone().add(rotated(s*(.071-.037*running),
+      -.539+.052*abs(step.arms)+.195*running,
+      -.093-.114*running+s*(.213+.105*running)*step.arms,yaw))
     hand.lerp(relaxed,reach)
     hand.x+=s*.072*sin(reach*PI)
     if(s>0){
@@ -380,16 +412,17 @@ export function walkingRider(scene,ground){
  const root=new T.Group(),suit=new T.Group()
  root.visible=false;root.add(suit);scene.add(root)
  const shadow=contactShadows(root)
- let skin,actor,spec,path,phase=0,amount=0
+ let skin,actor,spec,path,phase=0,amount=0,clock=0,pack
  function release(group){
    group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
    group.clear()
  }
  function update(model,save,p,parked,riseTime,dt){
-   const signature=[save.id,save.helmet,save.suit,save.colors[save.id]].join()
+   const signature=[save.id,save.helmet,save.suit,save.colors[save.id],model.g?.userData.shape].join()
    if(signature!==skin){
      release(suit)
-     actor=buildSuit(suit,save)
+     actor=buildSuit(suit,save,true)
+     pack=null
      spec=profile(save.id,model);path=swingPath(spec)
      skin=signature
    }
@@ -402,17 +435,52 @@ export function walkingRider(scene,ground){
    center.x*=mirror
    root.position.set(at.x,ground(at.x,at.z)+.026,at.z)
    root.rotation.y=at.a;root.scale.x=mirror
-   const weight=1-Math.exp(-dt*12)
-   amount+=((off?0:clamp(p.walkSpeed/1.4))-amount)*weight
-   const stride=.67+.16*clamp((p.walkSpeed-1.6)/2)
-   phase=(phase+p.walkVelocity*dt*PI/stride)%(2*PI)
-   center.x+=.031*amount*sin(phase)
-   center.y=.944+amount*.028*cos(2*phase)
-   function boot(side){
-     const a=phase+(side>0?PI:0)
-     return vec(center.x+side*.118,.09+.137*Math.max(0,sin(a))*amount,center.z+.47*stride*cos(a)*amount)
+   clock+=dt
+   const speed=off?0:Math.min(runPace,p.walkSpeed||0)
+   amount+=(clamp(speed/1.18)-amount)*(1-Math.exp(-dt*17))
+   const running=ease(walkPace,runPace,speed)
+   // Drive phase by distance actually travelled, including wall slides.
+   // One full cycle covers two steps. The shorter running stance leaves a
+   // flight interval, while walking has a brief period of double support.
+   const stride=.602+.257*clamp(speed/walkPace)+.575*running
+   const stance=.536-.223*running
+   phase=(phase+1+Math.sign(p.walkVelocity||0)*speed*dt/(2*stride))%1
+   const a=phase*2*PI,sway=sin(a)*amount
+   const steps={},baseX=center.x
+   const step={center,boot:side=>steps[side].point,pitch:side=>steps[side].pitch,
+     yaw:0,running,roll:-.033*sway,arms:-cos(a)*amount,phone:off?0:clamp(p.phone||0)}
+   center.x-=sway*(.027-.015*running)
+   center.y=.944+(1-amount)*.0035*sin(clock*2.7)-amount*(.028+.026*cos(a*2)+.039*running*sin(a*2))
+   for(const side of [-1,1]){
+     const u=(phase+(side>0?.5:0))%1
+     const v=clamp((u-stance)/(1-stance))
+     const reach=stride*stance
+     const forward=u<stance?stride*(2*u-stance):reach*(1-2*ease(0,1,v))
+     const lift=sin(PI*v)
+     const pitch=amount*(.125*(1-ease(0,.24,u/stance)+ease(.81,1,v))-
+       (.43+.43*running)*ease(.79,1,u/stance)*(1-ease(.23,.82,v)))
+     const point=vec(baseX+side*(.108-.042*amount),.09,center.z+forward*amount)
+     if(!off&&amount>.01){
+       const groundPoint=rotated(point.x,0,point.z,at.a)
+       point.y+=ground(at.x+groundPoint.x,at.z+groundPoint.z)-root.position.y+.026
+     }
+     point.y+=Math.max(0,-sin(pitch)*.188)+amount*lift*(.082+.163*running)*(1.42-.85*v)
+     // Lower the pelvis on downhill contacts instead of stretching the shin.
+     const dx=point.x-center.x-side*.104,dz=point.z-center.z
+     const support=point.y+sqrt(Math.max(0,.89**2-dx*dx-dz*dz))-.017
+     center.y=Math.max(.78,Math.min(center.y,support))
+     steps[side]={point,pitch}
    }
-   const step={center,boot,yaw:0,arms:-cos(phase)*amount,phone:off?0:clamp(p.phone||0)}
+   if(p.carryingOrder&&!pack){
+     pack=courierBackpack()
+     pack.position.set(0,.298,save.suit===4?.278:.356)
+     actor.torso.add(pack)
+     const straps=section(pack,new T.MeshStandardMaterial({vertexColors:true,roughness:.75}))
+     for(const s of [-1,1])straps.seam(0x191f29,.022,
+       [s*.17,.163,-.155],[s*.189,.239,-.413],[s*.194,.124,-.533],[s*.21,-.037,-.464],[s*.185,-.16,-.161])
+     straps.make()
+   }
+   if(pack)pack.visible=!!p.carryingOrder
    const hips=pose(actor,spec,path,center,t,false,step)
    if(off)root.position.y+=(ground(p.x,p.z)-ground(at.x,at.z))*ease(.7,firstStep,t)
    shadow(actor,hips)

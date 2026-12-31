@@ -2,6 +2,7 @@ import * as T from 'three'
 import {handoffRadius,handoffSpeed} from './dispatch.js'
 import {gap,onLine} from './wayfinding.js'
 import {guidance} from './villageRoads.js'
+import {createCustomer} from './deliveryCustomer.js'
 
 const mint=0x63e8dc,amber=0xffb054,ink=0x071728
 const spacing=7.2,range=91
@@ -159,6 +160,7 @@ function turnBoard(ctx,color,dir){
 }
 
 export function createDeliveryGuides(scene,net,height,t){
+ const customer=createCustomer(scene,height)
  const root=new T.Group()
  root.name='Courier navigation';root.visible=false;scene.add(root)
  const arrows=new T.InstancedMesh(chevrons(),paint(.93),Math.ceil(range/spacing))
@@ -172,6 +174,8 @@ export function createDeliveryGuides(scene,net,height,t){
  let previous,leg,cue
  function update(state,elapsed,camera){
    const job=state?.job,current=job?.offer.legs[job.index]
+   const story=state?.missionJob
+   customer.update(state,elapsed,current||story?.offer.legs[story.index])
    root.visible=!!(current&&state.goal&&!job.finished)
    if(!root.visible){previous=null;cue=null;arrows.count=0;return}
    const {route,p,goal}=state
@@ -203,7 +207,7 @@ export function createDeliveryGuides(scene,net,height,t){
    turn.sprite.visible=pin.sprite.visible=false
    const near=distance<handoffRadius+18
    const slow=near&&Math.abs(p.v)>handoffSpeed
-   const warn=near&&(slow||state.parked)
+   const warn=near&&slow
    bay.visible=distance<110
    bay.material.color.setHex(warn?0xff734e:hex)
    bay.material.opacity=reduced?.97:.87+.12*sin(elapsed*4.5)
@@ -216,20 +220,21 @@ export function createDeliveryGuides(scene,net,height,t){
    if(distance>150||bend&&!near)return
    const rtl=t(true,false)
    const name=t(leg.site.ar,leg.site.en||leg.site.ar)
-   const lead=state.parked?t('عُد إلى الدراجة','Remount'):slow?t('خفّف إلى 25 كم/س','Slow to 25 km/h'):
-      leg.pickup?t('استلام','Pickup'):t('تسليم','Drop-off')
+   const lead=slow?t('خفّف إلى 5 كم/س','Slow to 5 km/h'):leg.pickup?t('استلام','Pickup'):t('تسليم','Drop-off')
    const metres=Math.round(route?.meters??distance)
    const label=warn?lead:lead+' · '+metres+t(' م',' m')
    const tint=warn?'#ff8960':color
    pin.draw([tint,label,name,rtl].join('|'),c=>destination(c,tint,label,name,rtl))
-   pin.place(goal.x,height(goal.x,goal.z)+2.02,goal.z,
+   const anchor=leg.site.receiver||goal
+   pin.place(anchor.x,height(anchor.x,anchor.z)+2.16,anchor.z,
      Math.min(178,Math.max(117,innerHeight*.296))*(distance>90?.86:1),camera)
  }
  function dispose(){
+   customer.dispose()
    root.removeFromParent()
    pin.dispose();turn.dispose()
    arrows.dispose();arrows.geometry.dispose();arrows.material.dispose()
    bay.geometry.dispose();bay.material.dispose()
  }
- return {update,dispose}
+ return {update,dispose,handoff:customer.handoff,shot:customer.shot,get curb(){return customer.curb},get receiving(){return customer.receiving}}
 }

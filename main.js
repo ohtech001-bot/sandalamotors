@@ -17,7 +17,7 @@ import {CircleHelp,Compass,Pause,Users,UserRoundPlus} from 'lucide'
 import {Trophy,RotateCcw,Package} from 'lucide'
 import {ridePads,walkPads,bindPads,applyPadScale} from './ridePads.js'
 import {openPaddock} from './paddock.js'
-import {readSave,writeSave} from './storage.js'
+import {readLife,startingCash,writeSave} from './storage.js'
 import {detectPreset,presets} from './graphics.js'
 import {bikeDamage,repairRequired,repairBike,shiftPay} from './damage.js'
 import {serviceNotice,workshopShift} from './roadService.js'
@@ -68,7 +68,7 @@ const models=prepareBikes().catch(err=>{
 })
 const graphics=detectPreset()
 const session=profileSession()
-const save=readSave({cash:500,id:0,owned:[],items:[0,4],helmet:0,suit:4,meters:0,
+const save=readLife({cash:startingCash,id:0,owned:[],items:[0,4],helmet:0,suit:4,meters:0,
  quality:presets[graphics],graphics,fov:63,best:0,volume:.64,camera:0,adaptive:true,lang:'ar',
  assist:true,autoGas:false,simulation:false,tilt:false,haptics:false,shake:.45,sensitivity:1,motionBlur:true,
  reduceMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,engineVolume:.88,effectsVolume:.9},session.slot)

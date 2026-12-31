@@ -68,7 +68,7 @@ export function phoneViews({save,sound,t,getWorld,radio,pictures}){
    if(job)return switcher+section(line(t('المتبقي','Remaining'),'<span data-timer>'+clockText(job.remaining)+'</span>')+
      job.offer.legs.map((l,i)=>line(name(l.site),i<job.index?icon('Check'):i===job.index?icon('Navigation'):i+1)).join('')+
      line(t('الأجر مع المكافأة','With bonus'),money(job.offer.base+tipNow(job)))+btn('app:maps',icon('MapPinned')+title('maps'),'os-action')+btn('cancel',t('إلغاء الطلب','Cancel order'),'danger'))
-   return switcher+(view.offers.map((o,i)=>section(`<div class="os-pay">${money(o.base)} ${sub(t('مكافأة محتملة','Possible bonus')+' +'+money(o.tip))}</div>`+
+   return switcher+(view.offers.map((o,i)=>section(`<div class="os-pay">${money(o.base)} ${o.tip?sub(t('مكافأة محتملة','Possible bonus')+' +'+money(o.tip)):sub(t('أجر ثابت','Fixed fare'))}</div>`+
      (!o.legs[0]?.pickup?line(t('استلام هنا','Collect here'),name(o.shop)):'')+
      o.legs.map(l=>line(l.pickup?t('استلام','Pickup'):t('تسليم','Drop-off'),name(l.site))).join('')+
      line(meters(o.meters),t('مهلة ','Limit ')+clockText(o.limit))+

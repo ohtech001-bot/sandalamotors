@@ -57,7 +57,7 @@ const labels={
   'سوق المركبات':'Vehicle market','شراء نقدًا':'Pay in ₪','عدّ النقود':'Counting ₪','استلمت المفتاح':'Key received',
   'تسليم المبلغ':'Paying the dealer','استلام المفتاح':'Collecting your key',
   'مجسّم خاص':'Dedicated model','خوذة الكربون':'Carbon helmet','خوذة الثلج':'Ice helmet',
-  'خوذة السباق':'Race helmet','خوذة ذهبية':'Gold helmet','بدلة الليل':'Midnight suit',
+  'خوذة السباق':'Race helmet','خوذة ذهبية':'Gold helmet','تي شيرت وجينز':'T-shirt and jeans',
   'بدلة الصحراء':'Desert suit','بدلة الحلبة':'Track suit','بدلة المحترفين':'Pro suit',
   'بدلة أبطال صندلة':'Sandala champion suit','مجهّز':'Equipped','تجهيز':'Equip',
   'اضغط على الاسم للتجربة واسحب لتدوير السائق':'Tap a name to try it on. Drag to rotate the rider.',

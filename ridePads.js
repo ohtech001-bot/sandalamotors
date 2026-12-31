@@ -1,10 +1,10 @@
 // The race HUD is rebuilt on resume. The village and showroom share a
 // persistent set of controls. Keep the same physical directions in RTL.
 const svg=content=>'<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true" focusable="false">'+content+'</svg>'
-const turn=svg('<path d="m24 8-12 12 12 12" stroke-width="4.5"/>')
+const turn=svg('<path d="M34 8 22 20l12 12" stroke-width="3.5" opacity=".42"/><path d="M22 7 9 20l13 13" stroke-width="5"/>')
 const symbols={
  KeyA:turn,KeyD:turn,
- KeyW:svg('<path stroke-width="4" d="m7 20 13-13 13 13M7 33l13-13 13 13"/>'),
+ KeyW:svg('<path fill="currentColor" stroke="none" d="M4 17 20 3l16 14v7L20 11 4 24zm0 12 16-13 16 13v7L20 24 4 36Z"/>'),
  KeyS:svg('<circle cx="20" cy="20" r="12"/><path d="M6 9a18 18 0 0 0 0 22M34 9a18 18 0 0 1 0 22M20 14v7M20 26v.25"/>'),
  ShiftLeft:svg('<path fill="currentColor" stroke-width="1.5" d="M22 3h9l-9 13h10L14 38l4-16H8z"/>'),
  Sprint:svg('<circle cx="26" cy="6" r="3"/><path d="M10 16l6-5 7 2 4 6 7 1M23 13l-7 10 9 4-1 9M4 29l8 1 4-7M4 21h5"/>'),
@@ -28,7 +28,7 @@ export function ridePads(attribute,t){
      <span class="take-seat">${svg('<circle cx="8" cy="26" r="6"/><circle cx="32" cy="26" r="6"/><path d="M8 26l7-9h11l6 9M4 14l10 3 4 9H9m17-9-3-7h-4"/>')}<span>ركوب</span></span>
    </button>
    <button type="button" class="walk-stick" aria-label="عصا المشي" aria-pressed="false">
-     ${svg('<path d="m17 6 3-3 3 3M6 17l-3 3 3 3M34 17l3 3-3 3M17 34l3 3 3-3" stroke-width="1.2"/>')}<i></i>
+     ${svg('<circle cx="20" cy="20" r="14" opacity=".25" stroke-width=".7" stroke-dasharray=".6 2.15"/><path d="m17 6 3-3 3 3M6 17l-3 3 3 3M34 17l3 3-3 3M17 34l3 3 3-3" stroke-width="1.45"/>')}<i></i>
    </button>
    ${key('Sprint','sprint','ركض','ركض')}`:''
  return '<div class="pad-bank steering">'+left+right+lift+'</div><div class="pad-bank pedals">'+boost+drift+brake+gas+'</div>'+walk

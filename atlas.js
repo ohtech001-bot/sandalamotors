@@ -279,6 +279,7 @@ export function createAtlas(state){
         <div data-local="prayers"></div>
         <label><input type="checkbox" data-local="adhan">${t('صوت الأذان','Adhan audio')}<small data-local="audio"></small></label>
         <small>${t('مواقيت محسوبة بطريقة رابطة العالم الإسلامي، وقد تختلف عن أذان المسجد.','Calculated by the Muslim World League method. Mosque times may vary.')}</small>
+        <a href="https://mawaqit.net/en/masjid-omar-ibn-al-khattab-sandala-19353-palestine" target="_blank" rel="noopener noreferrer">${t('جدول مسجد عمر بن الخطاب في صندلة','Omar Ibn Al Khattab Mosque timetable')} ↗</a>
       </div></details><div class="district-env">`+
     select('season',[t('الفصل','Season'),[['now',t('فصل البلد','Season')],['spring',t('الربيع','Spring')],['summer',t('الصيف','Summer')],['autumn',t('الخريف','Autumn')],['winter',t('الشتاء','Winter')]]],o.season)+
     select('weather',[t('الطقس','Weather'),[['now',t('طقس حي','Live sky')],['clear',t('صحو','Clear')],['cloudy',t('غائم','Clouds')],['fog',t('ضباب','Fog')],['rain',t('مطر','Rain')]]],o.weather)+

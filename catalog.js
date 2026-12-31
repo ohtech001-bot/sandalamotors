@@ -19,7 +19,9 @@ function record(row,key,playable,kind){
  const retail=source.confidence==='verified'&&source.status==='listed'
  const specs={...blank,...source.specs}
  if(sim&&shape){
-   if(specs.topKmh)sim.top=specs.topKmh/3.6
+   // Retain the retail specification in the listing. The in-game e-bike
+   // uses its own 50 km/h governor, shown separately as game top speed.
+   if(specs.topKmh&&!sim.governed)sim.top=specs.topKmh/3.6
    if(specs.kg)sim.mass=specs.kg
    if(specs.wheelbaseMm)sim.wheelbase=specs.wheelbaseMm/1000
  }

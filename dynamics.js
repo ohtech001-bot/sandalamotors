@@ -261,7 +261,7 @@ export function stepRide(p,input,spec,dt,opts={}) {
   const lock=sliding?min(1,(p.v-5)/3):0
   p.rearLock=air?0:smooth(p.rearLock||0,lock,sliding?12:9,dt)
   if(p.rearLock<.001)p.rearLock=0
-  p.boost=!!input.boost&&!p.brake&&!sliding&&p.v>2&&!air&&p.fuel>(p.boost?0:5)
+  p.boost=!!input.boost&&!spec.governed&&!p.brake&&!sliding&&p.v>2&&!air&&p.fuel>(p.boost?0:5)
   // Release to refill. Holding an empty bottle must not create repeated
   // short bursts of power as the charge crosses the activation threshold.
   p.fuel=clamp(p.fuel+dt*(p.boost?-26:input.boost?0:8),0,100)
@@ -324,6 +324,8 @@ export function stepRide(p,input,spec,dt,opts={}) {
       if(p.gas)p.v=max(0,p.v)
     }
   }else p.reverseTime=0
+  // A speed-governed cycle also needs braking on downhill runs.
+  if(spec.governed)p.v=min(p.v,top)
   p.acceleration=clamp((p.v-before)/dt,-35,35)
   const v=(before+p.v)*.5
   const steerGrip=(1-p.slip*(sim?.24:.15))*(1-.33*min(1,abs(p.tilt)*1.65))

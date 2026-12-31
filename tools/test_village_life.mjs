@@ -65,6 +65,7 @@ try{
    assert.ok(await field('adhan').isChecked())
    await advance(noon.at+1000)
    await until('audio','الآن')
+   assert.match(await page.locator('#notices[data-type=prayer] span').textContent(),/الآن يحين موعد صلاة الظهر/)
    assert.equal(await field('time').textContent(),noon.time)
    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage['sandala.adhan.played.v1'])),['2026-12-28:dhuhr'])
    await field('adhan').uncheck()
