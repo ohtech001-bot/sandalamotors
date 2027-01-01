@@ -39,6 +39,7 @@ export function legChain(side,hip,knee,heel){
 // detached palette, also used for the projected shadow in the classic mode.
 const fixed=0,pelvis=1,chest=2,head=3,rightGrip=4,left=5,right=9,boot=13,leftGrip=14
 const upper=0,forearm=1,thigh=2,shin=3
+const still={x:0,y:0,z:0,pitch:0,roll:0,twist:0,yaw:0,nod:0,tilt:0,knee:0}
 function skin(mesh,fit,skeleton){
  const geometry=mesh.geometry,pos=geometry.attributes.position
  const indices=new Uint8Array(pos.count*4),weights=new Uint8Array(pos.count*4)
@@ -163,8 +164,10 @@ export function poseRider(fit,rig,p,yaw,tuck){
  const roll=clamp(p.riderLean??lean*.23,-.32,.32)
  const load=clamp((p.acceleration||0)/14,-1,1)
  const suspension=clamp((p.frontTravel||0)+(p.rearTravel||0),-.08,.13)
- target.setFromEuler(angles.set(tuck,0,roll,'ZXY'))
- delta.set(-roll*.19,Math.max(0,suspension)*.23+Math.abs(roll)*.025,load*.013)
+ // Secondary motion from riderMotion.js. Absent in menus, races and photos.
+ const body=p.body||still
+ target.setFromEuler(angles.set(tuck+body.pitch+(body.breath||0)+(body.shiver||0),body.twist,clamp(roll+body.roll,-.46,.46),'ZXY'))
+ delta.set(-roll*.19+body.x,Math.max(0,suspension)*.23+Math.abs(roll)*.025+body.y+(body.breath||0)*.3,load*.013+body.z)
  // Pedal rigs supply moving ankle targets before each solve.
  if(!rig.pedals)for(const leg of fit.legs)leg.end.copy(leg.heel)
  limitHips(fit.legs,delta,scratch)
@@ -182,11 +185,11 @@ export function poseRider(fit,rig,p,yaw,tuck){
  }
  const shift=bones[pelvis].position.copy(delta).multiplyScalar(blend)
  const torso=bones[chest],helmet=bones[head]
- const gaze=clamp(lean*.37+(p.yawRate||0)*.15+yaw*.57,-.53,.53)
+ const gaze=clamp(lean*.37+(p.yawRate||0)*.15+yaw*.57+body.yaw,-1.12,1.12)
  // Counter-roll the helmet and look through the turn. Keep the neck socket
  // attached to the moving jacket even while braking or lifting the front.
  pivot.copy(fit.head).applyQuaternion(torso.quaternion).add(torso.position)
- helmet.quaternion.setFromEuler(angles.set(.45*tuck*blend-.44*clamp(p.tilt||0,-.46,.86)-.18*lift,gaze-.29*lift,-lean*.39,'YXZ'))
+ helmet.quaternion.setFromEuler(angles.set(.45*tuck*blend-.44*clamp(p.tilt||0,-.46,.86)-.18*lift+body.nod-(body.shiver||0)*.6,gaze-.29*lift,-lean*.39+body.tilt,'YXZ'))
  helmet.position.copy(fit.head).applyQuaternion(helmet.quaternion).negate().add(pivot)
  // Optional gestures: a greeting with the clutch hand, and one boot on the
  // road at a standstill. Both are zero in races and while riding.
@@ -219,7 +222,7 @@ export function poseRider(fit,rig,p,yaw,tuck){
      carry(sole,leg.heel,leg.end)
    }
    leg.pole.copy(leg.restPole)
-   leg.pole.x+=leg.side*.138*clamp(-lean*leg.side,0,1)
+   leg.pole.x+=leg.side*(.138*clamp(-lean*leg.side,0,1)+.2*clamp(-body.knee*leg.side,0,1))
    solve(leg)
    aim(bones[base+thigh],leg.femur,leg.hip,leg.start,leg.joint,scratch)
    aim(bones[base+shin],leg.shin,leg.heel,leg.end,leg.joint,scratch)

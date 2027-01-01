@@ -11,6 +11,7 @@ import concreteN from './assets/masonry/concrete-n.jpg'
 import glassProbe from './assets/masonry/street.jpg'
 import {roomRays} from './roomRays.js'
 import {dressBay,windowBay} from './residential.js'
+import {coursedStone} from './coursedStone.js'
 
 const surfaces={stone:1,travertine:1,ashlar:1,plaster:2,cement:3,soffit:3,basalt:3,
  coping:3,sill:3,timber:4,walnut:4,glass:5,smoke:5,light:6,iron:7,bronze:7,brass:7,graphite:7}
@@ -70,7 +71,10 @@ export function loadHouses(){
  return loading
 }
 
-function stonework(images,night){
+function stonework(scans,night){
+ const sawn=coursedStone(matchMedia('(pointer:coarse)').matches?512:1024)
+ const images=scans.slice()
+ images[0]=sawn.color;images[3]=sawn.normal
  const textures=images.map((image,i)=>{
    const tex=new T.Texture(image)
    if(i<3||i===6)tex.colorSpace=T.SRGBColorSpace
@@ -119,12 +123,12 @@ function stonework(images,night){
        if(category<1.5&&panelOrigin.w>.34){
          rock=texture2D(stoneColor,wallUv).rgb;
          float luminance=dot(rock,vec3(.2126,.7152,.0722));
-         rock=mix(rock,vec3(luminance),.32+panelOrigin.w*.59);
-         rock*=mix(vec3(1.,1.13,1.28),vec3(1.18,1.31,1.49),panelOrigin.w);
+         rock=mix(rock,vec3(luminance),.04+panelOrigin.w*.34);
+         rock*=mix(vec3(1.16,1.15,1.16),vec3(1.3,1.3,1.33),panelOrigin.w);
          detailNormal=texture2D(normalMap,wallUv).rgb*2.-1.;
-         detailNormal.xy*=.49;
+         detailNormal.xy*=.8;
        }else if(category<2.5){
-         rock=texture2D(stuccoColor,wallUv*1.16).rgb*mix(vec3(1.44,1.54,1.64),vec3(1.84,1.85,1.81),panelOrigin.w);
+         rock=texture2D(stuccoColor,wallUv*1.16).rgb*mix(vec3(1.62,1.56,1.43),vec3(1.9,1.86,1.77),panelOrigin.w);
          detailNormal=texture2D(stuccoNormal,wallUv*1.16).rgb*2.-1.;
          detailNormal.xy*=.62;
        }else{
@@ -201,7 +205,7 @@ function stonework(images,night){
      if(abs(category-6.)<.5)totalEmissiveRadiance+=twilight*vec3(3.5,2.18,1.32);
    `)
  }
- material.customProgramCacheKey=()=>'blender-house-sills-v4'
+ material.customProgramCacheKey=()=>'blender-house-sills-v5'
  return {material,dispose(){for(const t of textures)t.dispose();material.dispose()}}
 }
 

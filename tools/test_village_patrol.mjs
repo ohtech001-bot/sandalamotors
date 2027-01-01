@@ -51,50 +51,67 @@ test('slow taps are ignored, duplicate reports debounce, patrol approaches on th
  assert.equal(patrol.active,false)
  patrol.dispose();assert.equal(scene.children.length,0)
 })
-test('pedestrian and patrol impacts escalate, second unit intercepts, fine never exceeds balance',()=>{
+test('only people and cars start a pursuit, never walls, trees, rocks or street furniture',()=>{
+ for(const kind of ['wall','tree','pole','stall','rail','bin','boundary','rock','reckless']){
+   const {run,patrol,save}=trial()
+   patrol.incident(kind,30);run(40)
+   assert.equal(patrol.active,false,kind);assert.equal(save.cash,1000)
+   patrol.dispose()
+ }
+ for(const kind of ['person','car','police']){
+   const {run,patrol}=trial()
+   patrol.incident(kind,9);run(1)
+   assert.equal(patrol.level,1,kind)
+   patrol.dispose()
+ }
+ // Riding fast or sliding without hitting anyone is not an offence.
+ const {run,patrol,p}=trial()
+ Object.assign(p,{v:38,driftAngle:.3});run(200)
+ assert.equal(patrol.active,false);patrol.dispose()
+})
+test('fleeing in sight fills one star at a time up to five, with one more car for each',()=>{
  const {run,patrol,p,save,charges}=trial()
  save.cash=42
- patrol.incident('person',4);run(4)
- assert.match(patrol.hud(),/^★★ /)
- patrol.incident('police',12);run(56)
- assert.match(patrol.hud(),/^★★★ /)
- const [tail,front]=patrol.markers()
- assert.ok(tail.x<p.x&&front.x>p.x)
- run(180)
+ patrol.incident('car',9);p.v=20
+ const reached=[]
+ let last=0
+ for(let i=0;i<3200&&patrol.level<5;i++){
+   run(1)
+   if(patrol.level!==last){assert.equal(patrol.level,last+1);last=patrol.level;reached.push(i*.05)}
+ }
+ assert.equal(patrol.level,5)
+ assert.ok(reached[1]>12&&reached.every((t,i)=>!i||t-reached[i-1]>12),String(reached))
+ run(400)
+ assert.equal(patrol.markers().length,5)
+ const cars=patrol.markers()
+ assert.ok(cars.some(c=>c.x>p.x)&&cars.some(c=>c.x<p.x))
+ for(const [i,c] of cars.entries())for(const d of cars.slice(i+1))assert.ok(gap(c,d)>3.9)
+ p.v=0;run(200)
  assert.deepEqual(charges,[0])
+ assert.equal(patrol.active,false)
  patrol.dispose()
 })
-test('breaking sight behind a building permits escape without a fine or respawn',()=>{
+test('breaking sight hides the rider, cars search the last sighting, then the stars clear without a fine',()=>{
  const {run,patrol,p,charges,messages}=trial(straight,{...open,blocked:(x,z)=>z>=2&&z<3.8})
- patrol.incident('pole',12);run(60)
- p.z=5;run(100)
- assert.match(patrol.hud(),/Slow down and stop/)
- assert.ok(patrol.markers()[0].z===0)
- run(100)
+ patrol.incident('car',12);run(60)
+ p.z=5;run(60)
+ const s=patrol.status()
+ assert.equal(s.hidden,true);assert.match(s.label,/Stay hidden/)
+ assert.ok(s.escape>0&&s.escape<1)
+ p.x=150;run(20)
+ assert.ok(patrol.markers().every(c=>c.x<100),'Cars must not know the new position')
+ run(140)
  assert.equal(patrol.active,false);assert.deepEqual(charges,[])
- assert.match(messages.at(-1),/Pursuit ended/)
- assert.equal(p.siren,0);assert.equal(p.sirenPan,0)
+ assert.match(messages.at(-1),/lost the police/)
+ assert.equal(p.siren,0);assert.equal(patrol.status(),null)
  patrol.dispose()
 })
-test('only sustained dangerous riding in the village triggers pursuit',()=>{
- const {run,patrol,p}=trial()
- p.v=30;run(50)
- assert.equal(patrol.active,false)
- p.v=8;run(30)
- p.v=30;run(50)
- assert.equal(patrol.active,false)
- run(40)
- assert.equal(patrol.active,true)
- patrol.dispose()
-})
-test('prolonged street drifting raises the alert, slow manoeuvres do not',()=>{
- const {p,patrol,run}=trial()
- Object.assign(p,{v:10,driftAngle:.3})
- run(90)
- assert.equal(patrol.active,false)
- p.v=23
- run(75)
- assert.equal(patrol.active,true)
+test('being spotted again cancels the escape countdown',()=>{
+ const {run,patrol,p}=trial(straight,{...open,blocked:(x,z)=>z>=2&&z<3.8})
+ patrol.incident('car',12);run(60)
+ p.z=5;run(90);assert.equal(patrol.status().hidden,true)
+ p.z=0;p.v=12;run(10)
+ assert.equal(patrol.status().hidden,false);assert.equal(patrol.status().escape,0)
  patrol.dispose()
 })
 test('patrol follows continuous road geometry across the Sandala approach and avoids occupied parcels',()=>{
@@ -102,7 +119,7 @@ test('patrol follows continuous road geometry across the Sandala approach and av
  const net=createNetwork(geo),habitat=neighborhood(geo)
  const {run,patrol,p,charges}=trial(geo,habitat,net)
  Object.assign(p,inbound(geo,net))
- patrol.incident('tree',14)
+ patrol.incident('car',14)
  let previous,steps=0
  while(patrol.active&&steps++<360){
    run(1)

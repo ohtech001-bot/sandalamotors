@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {generator,contains,overlaps,bounds} from './habitatIndex.js'
+import {walkerMesh} from './walkerBody.js'
 
-const {sin,cos,min,max,PI,hypot}=Math
+const {min,max,PI,hypot}=Math
 // Fictional adults, confined to the middle of the 1.22 m residential
 // frontage strip in earthRoads. A route ends before any gap or junction.
 export function sidewalkRoutes(geo,net,habitat,blocked){
@@ -39,14 +40,16 @@ export function sidewalkRoutes(geo,net,habitat,blocked){
  return chosen
 }
 
-const coats=[0x416672,0xaa7255,0xd3c6ac,0x405371,0x607257,0x853d42,0x424749]
+const coats=[0x416672,0x8c3f38,0xd3c6ac,0x405371,0x607257,0x853d42,0x424749]
+const scarves=[0x7c4f5c,0x3f6670,0xcdbfa8,0x58506f]
 const jeans=[0x253449,0x494441,0x716054,0x424c58,0x22252a]
-const skin=[0xb57955,0x985c3c,0xd39468,0x774831]
+const skin=[0xc08a66,0xa9714f,0xd6a07a,0x93603f]
 export function createStreetLife(scene,geo,net,habitat,height,blocked){
  const random=generator('village walks')
  const walkers=sidewalkRoutes(geo,net,habitat,blocked).map((r,i)=>({
    ...r,id:i,coat:coats[i%coats.length],pants:jeans[i%jeans.length],tone:skin[i%skin.length],
-   hair:i%3===1?0x50392b:0x251e1d,scale:.94+random()*.11,
+   hair:i%9===5?0x8d8880:i%3===1?0x50392b:0x251e1d,scarf:i%5===1||i%5===4?scarves[i%4]:0,cap:i%7===3,bag:i%4===1,beard:i%3===0,breath:random()*9,
+   scale:.94+random()*.11,
    speed:1.04+random()*.39,t:r.span*(.25+random()*.5),dir:i%2?1:-1,
    phase:random()*2*PI,wait:0,offset:0,reaction:0,yielding:false,px:0,pz:0,range:0
  }))
@@ -69,8 +72,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
  const root=new T.Group()
  root.name='Village sidewalks'
  scene.add(root)
- const mesh=new T.InstancedMesh(new T.SphereGeometry(1,8,6),
-   new T.MeshStandardMaterial({roughness:.86}),20*12)
+ const people=walkerMesh(12),mesh=people.mesh
  const pixels=new Uint8Array(16*16*4)
  for(let i=0;i<256;i++)pixels[i*4+3]=155*max(0,1-((i%16-7.5)**2+((i>>4)-7.5)**2)/56)**2
  const map=new T.DataTexture(pixels,16,16)
@@ -81,12 +83,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
    batch.count=0;batch.frustumCulled=false;batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
    root.add(batch)
  }
- const base=new T.Object3D(),piece=new T.Object3D(),color=new T.Color()
- function part(x,y,z,w,h,d,ink,pitch=0){
-   piece.position.set(x,y,z);piece.rotation.x=pitch;piece.scale.set(w,h,d)
-   piece.updateMatrix();piece.matrix.premultiply(base.matrix)
-   mesh.setColorAt(mesh.count,color.setHex(ink));mesh.setMatrixAt(mesh.count++,piece.matrix)
- }
+ const base=new T.Object3D()
  function draw(w,x,z,amount,recoil){
    const y=height(x,z)+.113,yaw=Math.atan2(w.dx*w.dir,w.dz*w.dir)
    base.position.set(x,y+.012,z);base.rotation.set(0,yaw,0)
@@ -96,30 +93,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
      base.rotation.x=.23*recoil
      base.updateMatrix()
    }
-   const bob=.022*amount*cos(2*w.phase),hip=.89+bob,sway=.032*amount*cos(w.phase)
-   part(0,hip+.036,0,.179,.15,.126,w.pants)
-   part(sway,hip+.32,.014,.208,.346,.143,w.coat,.057)
-   part(sway,hip+.49,.022,.246,.117,.125,w.coat)
-   part(sway,hip+.612,.03,.076,.108,.075,w.tone)
-   part(sway,hip+.754,.044,.102,.141,.115,w.tone)
-   part(sway,hip+.825,.023,.109,.09,.119,w.hair)
-   if(w.id%3===0)part(sway,hip+.787,.146,.096,.016,.084,w.coat)
-   for(const side of [-1,1]){
-     // Hips and shoulders counter-swing. Solve each knee from the ankle
-     // and hip so the rear foot lifts only during the forward stride.
-     const beat=side*sin(w.phase)*amount,swing=max(0,side*cos(w.phase))*amount
-     const foot=.27*beat,ankle=.075+.119*swing
-     const bend=Math.sqrt(max(0,.435**2-((hip-ankle)**2+foot**2)/4))
-     const knee=foot*.5+bend,mid=(hip+ankle)*.5+foot*bend/(hip-ankle)
-     const xx=.097*side
-     part(xx,(hip+mid)*.5,knee*.5,.09,.264,.1,w.pants,-Math.atan2(knee,hip-mid))
-     part(xx,(ankle+mid)*.5,(knee+foot)*.5,.073,.26,.079,w.pants,Math.atan2(knee-foot,mid-ankle))
-     part(xx,ankle-.016,foot+.056,.079,.062,.146,w.id%2?0xcec3ad:0x29292b)
-     const arm=-beat*.14+.184*recoil,ax=side*.218+sway
-     part(ax,hip+.343,.01+arm*.5,.066,.183,.073,w.coat,-Math.atan2(arm,.298))
-     part(ax,hip+.064,.054+arm*1.5,.054,.165,.06,w.coat,-Math.atan2(.088+arm,.26))
-     part(ax,hip-.08,.098+arm*2,.046,.078,.055,w.tone)
-   }
+   people.dress(mesh.count++,w,base.matrix,amount)
  }
  function update(p,dt,options,viewing,customer){
    visible.length=candidates.length=0
@@ -135,6 +109,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
    }
    candidates.sort((a,b)=>a.range-b.range)
    for(const w of candidates){
+     if(!options.reduceMotion)w.breath+=dt
      let amount=options.reduceMotion?0:min(1,max(0,(w.range-3)/2),.27+min(w.t,w.span-w.t))
      if(w.yielding){
        w.reaction=max(0,w.reaction-dt)
@@ -172,7 +147,7 @@ export function createStreetLife(scene,geo,net,habitat,height,blocked){
      if(shadows.count===(low?5:12))break
    }
    if(mesh.count){
-     mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true
+     people.commit()
      shadows.instanceMatrix.needsUpdate=true
    }
  }

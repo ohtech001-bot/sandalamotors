@@ -83,7 +83,7 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
    desk.querySelector('.order-fare').innerHTML=current.tier===2?
        '<span>'+t('أجر ثابت للتسليمين معًا','Fixed total for both drops')+' '+payout(current.base)+'</span>':
        '<span>'+t('الأجر','Fare')+' '+payout(current.base)+'</span><span>'+
-       t('مكافأة قيادة آمنة','Safe delivery bonus')+' '+payout(job?tipNow(job):current.tip)+'</span>'
+       t('إكرامية الزبون','Customer tip')+' '+payout(job?tipNow(job):current.tip)+'</span>'
    const product=({
      pizza:t('بيتسا ساخنة','Hot pizza'),liwan:t('قهوة وحلوى','Coffee and dessert'),
      piano:t('مشروبات باردة','Cold drinks'),nursery:t('شتلات','Plants'),
@@ -132,5 +132,5 @@ export function deliveryMessage(result,t){
  if(result.type==='expired')return t('انتهى الوقت · لم يكتمل الطلب','Time out · order missed')
  if(result.type==='collected')return t('استلمت الطلب · اتبع المسار','Collected · follow the route')
  if(result.type==='next')return t('تم التسليم الأول · تابع إلى الوجهة الثانية','First drop complete · ride to the second')
- return t('تم التوصيل','Delivered')+'  +'+fmt(result.paid)+' ₪'+(result.tip?t(' منها مكافأة سلامة ',' · Safety bonus included ')+fmt(result.tip)+' ₪':'')
+ return t('تم التوصيل','Delivered')+'  +'+fmt(result.paid)+' ₪'+(result.tip?t(' منها إكرامية ',' · Tip included ')+fmt(result.tip)+' ₪':'')
 }

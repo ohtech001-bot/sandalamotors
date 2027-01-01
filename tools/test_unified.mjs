@@ -128,7 +128,8 @@ try{
  await page.locator('#care:visible').waitFor({timeout:45000})
  await a('discharge')
  assert.ok((await read()).damage[0]>=30)
- assert.ok((await read()).incidents.stops===1)
+ // Hitting a building hurts the bike. Only people and cars bring a patrol.
+ assert.equal((await read()).incidents?.stops??0,0)
  const point=await parked()
  assert.ok(Math.hypot(point[0]-care[0],point[1]-care[1])<2)
  assert.deepEqual(errors,[])

@@ -84,11 +84,13 @@ try{
      s.command('jump',{id:'pin',stop:{x:x-.26,z,a:-Math.PI/2}})
      s.p.v=27
      d.ride(.035,{})
-     return [s.p.v,s.patrol.active,s.patrol.markers().length]
+     const wall=s.patrol.active
+     s.patrol.incident('car',12);d.ride(.035,{})
+     return [s.p.v,wall,s.patrol.active]
    }
  })
  console.log('Solid contact',kind)
- assert.equal(kind[1],true)
+ assert.deepEqual(kind.slice(1),[false,true])
  await page.locator('#pursuit:not(:empty)').waitFor()
  await page.locator('#bike-wear:not(:empty)').waitFor()
  const blocked=await page.evaluate(()=>{
@@ -101,7 +103,7 @@ try{
  await shot('contact')
  await page.evaluate(()=>{
    const d=window.readDistrict(),s=d.state
-   for(let i=0;i<200&&s.patrol.active;i++)s.patrol.update(s.p,.05,s.options,false)
+   for(let i=0;i<900&&s.patrol.active;i++)s.patrol.update(s.p,.05,s.options,false)
  })
  await page.waitForFunction(()=>!window.readDistrict().state.patrol.active)
  assert.ok(await page.evaluate(()=>JSON.parse(localStorage.sandala).damage[0]>0))

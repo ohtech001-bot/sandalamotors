@@ -8,6 +8,7 @@ export const people={
  saleh:{ar:'العم صالح',en:'Uncle Saleh',job:['مزارع','Farmer'],skin:'#a96f47',keffiyeh:'#efebe2',shirt:'#a79c84',beard:'#d9d4ca',wear:'robe',vest:'#565444'},
  noor:{ar:'نور',en:'Noor',job:['مصوّرة','Photographer'],skin:'#d9a57c',hair:'#33201a',long:true,shirt:'#7d5c80',wear:'casual',camera:true,trousers:'#3b4a63'},
  yazan:{ar:'يزن',en:'Yazan',job:['ميكانيكي','Mechanic'],skin:'#c4875b',hair:'#120f0e',shirt:'#3a4d66',beard:'#211915',wear:'mechanic',sleeves:'short',trousers:'#333a42'},
+ khaled:{ar:'أم خالد',en:'Umm Khaled',job:['صانعة حلويات','Pastry maker'],skin:'#cf9468',scarf:'#8a5a3c',shirt:'#d9c7b8',wear:'apron',hem:.5,trousers:'#4b4039'},
  jiddo:{ar:'الجد أبو إبراهيم',en:'Grandpa Abu Ibrahim',job:['راوي القرية','Village storyteller'],skin:'#b67d55',keffiyeh:'#f3f0e9',shirt:'#c9c0ae',beard:'#e6e1d8',wear:'robe',vest:'#3d342d'}
 }
 const shop=(trade,n=0)=>({shop:trade,n}),stop=id=>({stop:id}),at=(x,z)=>({at:[x,z]})
@@ -36,6 +37,15 @@ export const missions=[
  {id:'storm',who:'yazan',icon:'🔧',ar:'قطعة تحت المطر',en:'Part in the storm',hour:14,weather:'rain',drops:1,pay:45,tight:.95,start:shop('wash'),
   say:['شاحنة العم صالح تعطّلت والمطر لا ينتظر. خذ له قطعة الغيار.','Uncle Saleh’s truck broke down and the rain will not wait. Take him the spare part.'],
   steps:[[stop('garage'),'الكراج','Garage'],[at(-305,113),'مدخل الغرب','West approach']]},
+ {id:'wheelie',who:'yazan',icon:'🛞',ar:'ملك العجلة الواحدة',en:'One-wheel king',hour:16.2,weather:'clear',pay:320,free:true,wheelie:10,start:shop('wash'),
+  say:['عشر ثوانٍ على عجلة واحدة قبل آخر بوابة. وكل ثانية منها بأربعة شواكل!','Ten seconds on one wheel before the last gate. Each of them pays four shekels!'],
+  steps:[[shop('bakery'),'البوابة ١','Gate 1'],[shop('deli'),'البوابة ٢','Gate 2'],[shop('liwan'),'البوابة ٣','Gate 3'],[shop('market'),'البوابة ٤','Gate 4'],[shop('piano'),'البوابة الأخيرة','Last gate']]},
+ {id:'cake',who:'khaled',icon:'🎂',ar:'كعكة العرس',en:'The wedding cake',hour:18.1,weather:'clear',cargo:true,fragile:1.7,drops:1,pay:50,start:shop('market'),
+  say:['ثلاثة طوابق من الكريمة! تمهّل عند المطبّات، فأي هزّة تبان عليها.','Three tiers of cream! Take the bumps slowly, every jolt will show.'],
+  steps:[[shop('liwan'),'استلام الكعكة','Cake pickup'],[at(33,200),'بيت العرس','Wedding house']]},
+ {id:'midnight',who:'rami',icon:'🌙',ar:'سباق منتصف الليل',en:'Midnight run',hour:23.2,weather:'clear',pay:420,tight:.72,start:shop('pizza'),
+  say:['الشوارع فاضية والأضواء شغّالة. لفّة كاملة قبل أن يبرد الشاي!','Empty streets, lights on. One full lap before the tea goes cold!'],
+  steps:[[shop('market'),'البوابة ١','Gate 1'],[shop('piano'),'البوابة ٢','Gate 2'],[shop('bakery'),'البوابة ٣','Gate 3'],[shop('deli'),'البوابة ٤','Gate 4'],[shop('liwan'),'البوابة ٥','Gate 5'],[shop('pizza'),'خط النهاية','Finish']]},
  ...[
   ['من البيت الأول','From the first house',['هنا كانت بيوت الطين الأولى، وكل حارة تعرف أهلها من صوت الباب.','The first mud houses stood here. Every lane knew its people by the sound of the door.']],
   ['طريق البيادر','The threshing road',['على هذا الدرب كانت الجمال تحمل القمح من المرج إلى البيادر.','Camels carried wheat along this road from the valley to the threshing floors.']],

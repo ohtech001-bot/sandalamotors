@@ -74,7 +74,8 @@ test('All nine shops and the parcel office have three distinct, connected jobs',
      assert.equal(o.shop,shop)
      assert.equal(o.legs.length,o.tier===2?2:1)
      assert.ok(o.limit>=30&&o.base>o.tip)
-     assert.ok(o.tier===2?o.base===90&&!o.tip:o.base>=30&&o.tip>0&&o.base+o.tip<=50)
+     assert.equal(o.tip,20)
+     assert.ok(o.tier===2?o.base===90:o.base>=30&&o.base<=46)
      assert.ok(Math.abs(o.meters-o.legs.reduce((m,l)=>m+lengthOf(l.path.points),0))<1)
      for(const leg of o.legs)assert.equal(leg.pickup,false)
    }
@@ -98,8 +99,9 @@ test('all market classes and cargo multipliers respect single and double deliver
        let paid
        for(const leg of offer.legs)paid=tickOrder(order,1,stopped(leg))
        assert.equal(paid.type,'delivered')
-       if(offer.tier===2)assert.equal(paid.paid,90)
-       else assert.ok(paid.paid>=30&&paid.paid<=50)
+       assert.equal(paid.tip,20)
+       if(offer.tier===2)assert.equal(paid.paid,110)
+       else assert.ok(paid.paid>=50&&paid.paid<=66)
        assert.equal(tickOrder(order,1,stopped(offer.legs.at(-1))),null)
      }
    }
@@ -129,12 +131,12 @@ test('A double order requires pickup and both destinations, and pays just once',
  assert.equal(copy.cash,500+paid.paid)
  assert.ok(!Object.hasOwn(copy,'job'))
 })
-test('An early delivery pays more. A missed deadline pays nothing even at the destination',()=>{
+test('Every completed delivery earns the full tip. A missed deadline pays nothing even at the destination',()=>{
  const offer=get(shops[0].stop,[shops[0]])[1]
  const late=startOrder(offer),expired=startOrder(offer),rider=stopped(offer.legs[0])
  const result=tickOrder(late,offer.limit-3,rider)
  assert.equal(result.paid,offer.base+tipNow(late))
- assert.ok(result.tip<offer.tip)
+ assert.equal(result.tip,20)
  assert.equal(clockText(60.01),'1:01')
  const missed=tickOrder(expired,offer.limit,rider)
  assert.deepEqual(missed,{type:'expired',paid:0,tip:0})

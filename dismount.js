@@ -254,13 +254,13 @@ function pose(actor,spec,swing,goal,t,reverse,stride){
   center.lerp(step.center,rotate)
   const yaw=step.yaw*rotate
   const running=step.running||0,roll=step.roll||0
-  const bendAngle=Math.asin(spec.forward/.529)*(1-ease(.28,2,t))+(.042+.165*running)*walk+.24*sin(slide*PI)
+  const bendAngle=Math.asin(spec.forward/.529)*(1-ease(.28,2,t))+(.042+.165*running+(step.push||0))*walk+.24*sin(slide*PI)
   const sway=step.arms*(actor.face?-.09-.03*running:.108)
   torso.position.copy(center)
   torso.rotation.set(-bendAngle,yaw+sway,roll-.126*sin(slide*PI),'YXZ')
   const anchor=(x,y,z)=>vec(x,y,z).applyQuaternion(torso.quaternion).add(center)
   skull.position.copy(anchor(0,.522,-.02)).add(rotated(0,.175,-.062-.075*(1-rise),yaw))
-  skull.rotation.set(-.036-.131*sin(slide*PI)-.23*lift,yaw+.43*sin(PI*ease(1.15,2.4,t))-.32*lift,-.05*sin(slide*PI),'YXZ')
+  skull.rotation.set(-.036-.131*sin(slide*PI)-.23*lift+(step.nod||0),yaw+(step.look||0)+.43*sin(PI*ease(1.15,2.4,t))-.32*lift,-.05*sin(slide*PI),'YXZ')
   if(actor.face){
     skull.visible=t<firstStep*.84
     actor.face.visible=!skull.visible
@@ -290,8 +290,8 @@ function pose(actor,spec,swing,goal,t,reverse,stride){
     const hand=vec(s*spec.reach,spec.bar,spec.gripZ)
     const reach=s>0?ease(.28,1.6,t):ease(.93,1.98,t)
     const relaxed=shoulder.clone().add(rotated(s*(.071-.037*running),
-      -.539+.052*abs(step.arms)+.195*running,
-      -.093-.114*running+s*(.213+.105*running)*step.arms,yaw))
+      -.539+.052*abs(step.arms)+(.195+.075*Math.max(0,s*step.arms))*running,
+      -.093-.114*running+s*(.213+.135*running)*step.arms,yaw))
     hand.lerp(relaxed,reach)
     hand.x+=s*.072*sin(reach*PI)
     if(s>0){
@@ -413,6 +413,7 @@ export function walkingRider(scene,ground){
  root.visible=false;root.add(suit);scene.add(root)
  const shadow=contactShadows(root)
  let skin,actor,spec,path,phase=0,amount=0,clock=0,pack
+ let pace=0,push=0,bank=0,heading=0,settle=0
  function release(group){
    group.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}})
    group.clear()
@@ -446,10 +447,19 @@ export function walkingRider(scene,ground){
    const stance=.536-.223*running
    phase=(phase+1+Math.sign(p.walkVelocity||0)*speed*dt/(2*stride))%1
    const a=phase*2*PI,sway=sin(a)*amount
+   // The chest leads when setting off, trails when stopping, and the whole
+   // body banks into a turn. Standing still shifts weight between the feet.
+   const ease1=1-Math.exp(-dt*6),turning=Math.atan2(sin(p.a-heading),cos(p.a-heading))/Math.max(dt,.004)
+   heading=p.a
+   push+=(Math.max(-.14,Math.min(.2,(speed-pace)/Math.max(dt,.004)*.03))-push)*ease1;pace=speed
+   bank+=(Math.max(-.17,Math.min(.17,turning*speed*.016))-bank)*ease1
+   settle+=(1-amount-settle)*(1-Math.exp(-dt*1.6))
+   const idle=off?0:settle,shiftWeight=idle*sin(clock*.52)
    const steps={},baseX=center.x
    const step={center,boot:side=>steps[side].point,pitch:side=>steps[side].pitch,
-     yaw:0,running,roll:-.033*sway,arms:-cos(a)*amount,phone:off?0:clamp(p.phone||0)}
-   center.x-=sway*(.027-.015*running)
+     yaw:0,running,push,look:idle*.34*sin(clock*.37)*Math.max(0,sin(clock*.83)),nod:push*-.45+idle*.03*sin(clock*.61),
+     roll:-.033*sway+bank-.022*shiftWeight,arms:-cos(a)*amount,phone:off?0:clamp(p.phone||0)}
+   center.x-=sway*(.027-.015*running)-.024*shiftWeight+bank*.16
    center.y=.944+(1-amount)*.0035*sin(clock*2.7)-amount*(.028+.026*cos(a*2)+.039*running*sin(a*2))
    for(const side of [-1,1]){
      const u=(phase+(side>0?.5:0))%1

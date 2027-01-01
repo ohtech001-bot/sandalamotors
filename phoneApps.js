@@ -67,8 +67,8 @@ export function phoneViews({save,sound,t,getWorld,radio,pictures}){
    if(view.history)return switcher+(device.jobs.map(j=>section(line(esc(j.from),money(j.paid))+esc(j.to)+sub(t({delivered:'اكتمل',cancelled:'أُلغي',expired:'انتهت المهلة'}[j.status],j.status)+' · '+meters(j.meters)+' · '+when(j.at)))).join('')||sub(t('لم تسجّل طلبات بعد','No previous jobs')))
    if(job)return switcher+section(line(t('المتبقي','Remaining'),'<span data-timer>'+clockText(job.remaining)+'</span>')+
      job.offer.legs.map((l,i)=>line(name(l.site),i<job.index?icon('Check'):i===job.index?icon('Navigation'):i+1)).join('')+
-     line(t('الأجر مع المكافأة','With bonus'),money(job.offer.base+tipNow(job)))+btn('app:maps',icon('MapPinned')+title('maps'),'os-action')+btn('cancel',t('إلغاء الطلب','Cancel order'),'danger'))
-   return switcher+(view.offers.map((o,i)=>section(`<div class="os-pay">${money(o.base)} ${o.tip?sub(t('مكافأة محتملة','Possible bonus')+' +'+money(o.tip)):sub(t('أجر ثابت','Fixed fare'))}</div>`+
+     line(t('الأجر مع الإكرامية','With tip'),money(job.offer.base+tipNow(job)))+btn('app:maps',icon('MapPinned')+title('maps'),'os-action')+btn('cancel',t('إلغاء الطلب','Cancel order'),'danger'))
+   return switcher+(view.offers.map((o,i)=>section(`<div class="os-pay">${money(o.base)} ${o.tip?sub(t('إكرامية','Tip')+' +'+money(o.tip)):sub(t('أجر ثابت','Fixed fare'))}</div>`+
      (!o.legs[0]?.pickup?line(t('استلام هنا','Collect here'),name(o.shop)):'')+
      o.legs.map(l=>line(l.pickup?t('استلام','Pickup'):t('تسليم','Drop-off'),name(l.site))).join('')+
      line(meters(o.meters),t('مهلة ','Limit ')+clockText(o.limit))+

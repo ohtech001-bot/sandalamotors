@@ -42,7 +42,7 @@ export function createHabitat(scene,data,height,crop){
  index.clear=(x,z,r=0)=>index.awayFromShops(x,z,r)&&terrainClear(x,z,r)&&!plots.blocked(x,z,r)
  const shapes={
    arch:arch(),
-   box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),
+   box:new T.BoxGeometry(),drum:new T.CylinderGeometry(1,1,1,12),round:new T.CylinderGeometry(1,1,1,30),
    cap:ribbedCap(),planter:cards[4],
    hoop:new T.TorusGeometry(1,.078,5,16),
    crescent:new T.TorusGeometry(1,.162,6,18,Math.PI*1.55).rotateZ(Math.PI*.73),

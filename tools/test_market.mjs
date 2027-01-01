@@ -147,7 +147,9 @@ test('Economy modes affect wages, not sticker prices. Public roads reward safe c
  }
  const early=payout(1,10),later=payout(30,10)
  assert.equal(early.paid,later.paid)
- assert.equal(payout(1,17).tip,0)
+ // Every order carries the tip. Speeding only costs the clean-ride streak.
+ const fast=payout(1,17)
+ assert.equal(fast.tip,20);assert.equal(fast.safe,false)
  completeOrder(s,early)
  assert.equal(s.market.clean,1)
  assert.equal(s.courier.count,1)

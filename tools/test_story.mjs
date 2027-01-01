@@ -12,6 +12,7 @@ import {bumpsFrom,onBump} from '../pro/wake.js'
 import {createStance} from '../pro/rider.js'
 import {missions,people,portrait} from '../pro/story.js'
 import {dayGoals,trackGoals} from '../pro/dayGoals.js'
+import {ranks,standing} from '../pro/ranks.js'
 import {packBits,unpackBits,readProgress,writeProgress} from '../pro/progress.js'
 
 const read=name=>JSON.parse(readFileSync(new URL('../assets/geodata/'+name+'.json',import.meta.url)))
@@ -25,11 +26,19 @@ test('Daily goals credit each milestone once and reset at midnight in Sandala',(
 })
 test('Story deliveries use fixed single or double customer rates',()=>{
  const orders=missions.filter(m=>m.drops)
- assert.equal(orders.length,5)
+ assert.equal(orders.length,6)
  for(const job of orders){
    assert.ok(job.steps.length>=job.drops)
    assert.ok(job.drops===2?job.pay===90:job.drops===1&&job.pay>=30&&job.pay<=50)
  }
+})
+test('Village rank rises with medals, quick orders and explored streets',()=>{
+ assert.equal(standing({}).level,0)
+ assert.deepEqual(standing({done:{a:{medal:2},b:{medal:0}},express:2}).points,6)
+ assert.equal(standing({done:{a:{medal:2},b:{medal:0}},express:2}).level,1)
+ const done=Object.fromEntries(missions.map(m=>[m.id,{medal:2}])),top=standing({done,express:99,paid:5})
+ assert.equal(top.level,ranks.length-1);assert.equal(top.next,undefined);assert.equal(top.share,1)
+ assert.ok(standing({done:{a:{medal:'x'}},express:'y'}).points===1)
 })
 const geo=integrateStreetData(read('world'),read('routes')),survey=read('streetview')
 const net=createNetwork(geo),index=neighborhood(geo)

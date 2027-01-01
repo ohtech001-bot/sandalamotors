@@ -114,18 +114,21 @@ const domeFragment=`
    float veil=1.;
    if(d.y>.012&&cover>.01){
      // March a curved slab so the deck meets the horizon instead of a plane.
-     float r=6360e3,b=r*d.y,near_=sqrt(b*b+2.*r*1350.)-b,far_=sqrt(b*b+2.*r*2150.)-b;
-     float step_=(far_-near_)/float(STEPS),t=near_+step_*(.3+.4*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+     float r=6360e3,b=r*d.y,near_=sqrt(b*b+2.*r*1250.)-b,far_=sqrt(b*b+2.*r*2620.)-b;
+     // Low over the horizon the slab is tens of kilometres deep. A bounded
+     // march keeps the steps short enough not to show as a pattern.
+     far_=min(far_,near_+4200.);
+     float step_=(far_-near_)/float(STEPS),t=near_+step_*(.18+.64*hash(gl_FragCoord.xy*.37));
      vec3 lit=vec3(0.);float through=1.;
      vec3 zenith=skyAt(lut,vec3(0.,1.,0.))*1.15+skyAt(lut,normalize(vec3(-sun.x,.18,-sun.z)))*.42;
-     float forward=.34+.9*pow(max(0.,mu),7.)+2.6*pow(max(0.,mu),64.);
+     float forward=.62+.9*pow(max(0.,mu),7.)+2.6*pow(max(0.,mu),64.);
      for(int i=0;i<STEPS;i++){
-       vec2 p=d.xz*t;float h=(t-near_)/(far_-near_),q=density(p,h);
+       vec2 p=d.xz*t;float h=(sqrt(r*r+2.*t*b+t*t)-r-1250.)/1370.,q=density(p,h);
        if(q>.004){
          float shade=density(p+sun.xz*170.,min(1.,h+.17))+density(p+sun.xz*430.,min(1.,h+.4))*1.4;
-         float beam=exp(-shade*3.4),powder=1.-exp(-q*9.);
+         float beam=exp(-shade*2.1),powder=1.-exp(-q*9.);
          float a=1.-exp(-q*min(step_,140.)*.0105);
-         lit+=through*a*(sunColor*beam*mix(1.,powder,.45)*forward*(1.-overcast*.8)+zenith*(.42+.5*h));
+         lit+=through*a*(sunColor*beam*mix(1.,powder,.3)*forward*(1.-overcast*.8)+zenith*(.46+.5*h));
          through*=1.-a;if(through<.03)break;
        }
        t+=step_;
@@ -226,7 +229,7 @@ export function createSky(renderer,scene){
    const wet=weather==='rain'||weather==='storm',fog=weather==='fog'
    // A live reading carries the measured cloud cover in per cent.
    const measured=observed?min(1,max(0,observed.cover/100)):-1
-   const goal=wet?.93:fog?.86:weather==='cloudy'?(measured<0?.36:.12+.62*smoothstep(measured,.35,1)):0
+   const goal=wet?.93:fog?.86:weather==='cloudy'?(measured<0?.17:.06+.62*smoothstep(measured,.35,1)):0
    const cover=wet?.95:fog?.9:weather==='cloudy'?(measured<0?.66:.5+.42*measured):measured<0?.39:.24+.24*measured
    sun.copy(direction)
    const day=smoothstep(direction.y,-.13,.16)

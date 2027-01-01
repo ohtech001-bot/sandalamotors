@@ -4,7 +4,7 @@ import {contains,generator} from './habitatIndex.js'
 import {greenhouse} from './fieldRoofs.js'
 import {opening,balconyRail,recess} from './frontage.js'
 import {garden} from './courtyards.js'
-import {residence,roofLife} from './residential.js'
+import {residence,roofLife,roundBalconies} from './residential.js'
 import {qudsHouse,qudsFacade,clayHip} from './qudsHomes.js'
 
 // Each streamed cell has one stone-and-glass shell mesh and a few batched
@@ -75,6 +75,7 @@ export function districts(group,buildings,near,ctx){
    }
    const look=home&&!shop&&!b.custom?residence(b.id,b.x,b.z):null
    const reference=look&&qudsHouse(b.id)
+   let rounded=false
    for(const s of sides){
      const {x,z,dx,dz,length,bays,size,edge,mx,mz}=s
      const main=s===front,angle=Math.atan2(-dz,dx)
@@ -105,6 +106,7 @@ export function districts(group,buildings,near,ctx){
      const facade=near&&look?{look,size,length,step,floors,solid,room,px,pz,base,angle,add,quality,wood,
        detailed:main||detailed,hasAir:false}:null
      const built=near&&ctx.houses?.register(group,b,s,sides.indexOf(s),base,step,floors,parapet,display,facade)
+     if(built&&facade&&!display&&!shop&&s.facesStreet&&!rounded)rounded=roundBalconies(b,facade,variant)
      const portal=main?door:Math.floor((bays-1)/2)
      const entry=(portal+.5)*size-length/2
      const free=main&&!display&&length>3.1&&room(entry,1.3)&&room(entry+size*.35,1.3)&&room(entry-size*.35,1.3)

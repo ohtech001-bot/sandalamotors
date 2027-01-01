@@ -96,3 +96,8 @@ body.exploring #hud #jobs svg{width:21px;height:21px}
 @media(max-width:540px){
  body.exploring #hud #jobs{left:calc(var(--side-l) + var(--clock-width) + var(--reset-width) + 50px)}
 }
+.daily-goals .rank{display:grid;grid-template-columns:auto minmax(60px,110px) auto;align-items:center;gap:8px;flex:1 1 100%}
+.daily-goals .rank b{color:#fff;font-size:14px}
+.daily-goals .rank i{height:6px;border-radius:3px;background:#ffffff26;overflow:hidden}
+.daily-goals .rank u{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ff8a2b,#ffd166)}
+.daily-goals .rank small{color:#c7d6e2;font-size:12px}

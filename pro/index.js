@@ -105,7 +105,7 @@ export function createCinema({renderer,scene,geo,height,lights}){
      bloom:lerp(.052,.085,lamps)+.03*dusk,
      exposure:lerp(1.66,1.56,s.day)*lerp(1,1.1,s.overcast*s.day),vignette:.3+.1*night,grain:lerp(.022,.009,s.day)})
    const g=look.grade
-   g.lift=[.004+.012*dusk,.006,.011+.02*night];g.gain=[1.012+.02*dusk,1,.985-.03*dusk+.012*night]
+   g.lift=[.004+.012*dusk,.006,.011+.02*night];g.gain=[1.012+.02*dusk+.014*s.day,1+.003*s.day,.985-.03*dusk+.012*night-.018*s.day]
    g.contrast=1.055-.05*s.overcast;g.saturation=1.09-.1*s.overcast*s.day+.07*night
    pipeline.render(scene,camera,look)
    scene.fog.density=fogDensity

@@ -156,7 +156,7 @@ export function createRaceCamera(){
     camera.lookAt(x-sin(heading)*target,y+vertical*.6+look+(slope+pitch)*target,z-cos(heading)*target)
     camera.rotateZ(bank+buffet*.0026*sin(travel*.78))
     const fov=clamp((save.fov??63)+portrait*15+(replay?-12:helmet?5:0)
-      +(reduced?0:rush*9-4),42,99)
+      +(reduced?0:rush*12+rushSpeed*2.5-4),42,99)
     const next=lens(fov,12,dt,snap)
     if(snap||abs(camera.fov-next)>.005){
       camera.fov=next

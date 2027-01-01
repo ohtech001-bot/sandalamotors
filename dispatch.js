@@ -1,19 +1,21 @@
 import {transfer} from './phoneData.js'
+import {courierTip} from './rideIncome.js'
 // Orders are local game missions. Only completed runs enter the save file.
 // Each leg uses the world's navigator, including one-way streets and bends.
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const handoffRadius=4.5
 export const handoffSpeed=5/3.6
 
-// Prices are per order, including the entire safety bonus. Neither a cargo
+// Prices are per order. The customer adds the same tip to every completed
+// order, on top of the fare. Neither a cargo
 // multiplier nor an unusually long detour can turn a meal into a freight rate.
 export function deliveryFare(tier,meters,account,vehicle){
- if(tier===2)return {base:90,tip:0}
+ if(tier===2)return {base:90,tip:courierTip}
  const mode=account?.market?.difficulty
  const ease=mode==='casual'?2:mode==='balanced'?1:0
  const cargo=vehicle?.shape==='van'?2:vehicle?.kind==='car'?1:0
- const tip=4
- const base=Math.min(50-tip,30+Math.min(9,Math.floor(meters/95))+tier*4+ease+cargo)
+ const tip=courierTip
+ const base=Math.min(46,30+Math.min(9,Math.floor(meters/95))+tier*4+ease+cargo)
  return {base,tip}
 }
 
@@ -77,11 +79,7 @@ export function currentTrip(job,route){
  const meters=legs.reduce((sum,leg)=>sum+leg.path.meters,0)
  return {legs,meters}
 }
-export function tipNow(job){
- if(job.unsafe)return 0
- if(job.offer.jobType)return job.offer.tip
- return Math.round(job.offer.tip*Math.max(0,Math.min(1,job.remaining/(job.offer.limit*.4))))
-}
+export const tipNow=job=>job.offer.tip
 export function tickOrder(job,dt,rider,canHandOver=true){
  if(job.finished)return null
  if(Math.abs(rider.v)>50/3.6)job.unsafe=true

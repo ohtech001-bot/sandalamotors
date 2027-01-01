@@ -46,7 +46,7 @@ function leafAtlas(){
    c.beginPath();c.rect(tall?130:3,4,tall?252:506,508);c.clip()
    const colors=small?['#253d1e','#40632d','#778c43','#a5a54f','#c3bc72']:
     tall?['#142a20','#1f392a','#325331','#56733d','#8fa060']:
-    ['#1e321c','#394d2d','#647849','#899764','#adb17a']
+    ['#232f1e','#3e4b2f','#66744b','#8c9669','#b4b688']
    if(tile===4){
      // Bougainvillea trailing over a pot or garden wall. Use the same wind
      // material as the trees, with fine leaf cut-outs instead of solid blobs.
@@ -105,7 +105,7 @@ function leafAtlas(){
            const angle=a+rng()-.5,u=x+sin(angle)*57,v=z-cos(angle)*(55+rng()*96)
            branch(x,z,u,v,3.2)
            // Leave transparent gutters on all exposed edges of the atlas.
-           groups.push([u,v,Math.min(39+rng()*48,v-15,u-14,498-u)])
+           groups.push([u,v,Math.min(small?39+rng()*48:25+rng()*43,v-15,u-14,498-u)])
            if(small&&j<2)groups.push([x,z+31,50+rng()*47])
          }
        }
@@ -118,7 +118,7 @@ function leafAtlas(){
          const X=x+cos(t)*l*v,Y=y+sin(t)*l
          const shade=Math.max(0,Math.min(4,Math.floor(1.72-(Y-y)*2/r+(x-X)*.67/r+rng()*2.4-.89)))
          c.fillStyle=colors[shade]
-         c.beginPath();c.ellipse(X,Y,(1.2+rng()*4.2)*v,2.7+rng()*6.1,t+rng()-.5,0,2*PI);c.fill()
+         c.beginPath();c.ellipse(X,Y,(1.1+rng()*2.9)*v,2.5+rng()*5.1,t+rng()-.5,0,2*PI);c.fill()
        }
      }
    }
@@ -203,8 +203,8 @@ export function greenery(){
 }
 
 const tints={
- winter:[0xafd58a,0x93dc70,0x6ea255],
- spring:[0xd8e8af,0xe5e88e,0xb2d661],
+ winter:[0xc6cf9b,0xb0cd82,0x9ab06b],
+ spring:[0xd9deb4,0xdbdd98,0xbccb74],
  summer:[0xe4d297,0xffd379,0xf5c177],
  autumn:[0xffc08c,0xefa45d,0xe99b5c]
 }

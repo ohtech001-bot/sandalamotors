@@ -15,6 +15,7 @@ import {createEarth} from './earth.js'
 import {createRideLens} from './rideLens.js'
 import {createCinema} from './pro/index.js'
 import {createStance} from './pro/rider.js'
+import {createRiderMotion} from './riderMotion.js'
 import {createBrakes,bumpsFrom} from './pro/wake.js'
 import {createBirds} from './pro/birds.js'
 import {request as missionRequest} from './pro/progress.js'
@@ -48,6 +49,8 @@ import {recordedSites} from './recordedSites.js'
 import {videoHouses} from './videoHouses.js'
 import {videoLandmarks} from './videoLandmarks.js'
 import {createPatrol} from './villagePatrol.js'
+import {createWantedHud} from './wantedHud.js'
+import {createRideIncome} from './rideIncome.js'
 import {createImpact} from './villageImpact.js'
 import {bikeDamage,damageVisual,wearSpec,repairRequired,holdBike} from './damage.js'
 import {createDeliveryGuides} from './deliveryGuides.js'
@@ -122,7 +125,14 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
  let cinema,missions,birds,stage
  const contactShade=bikeLight(scene,earth.lighting.sun,height)
  const pedestrians=createStreetLife(scene,geo,net,habitat,height,stationary)
- const patrol=createPatrol(scene,geo,net,habitat,rideHeight,{save,toast,t,sync})
+ let chaseHud=intro?null:createWantedHud(t,()=>save.reduceMotion)
+ const income=createRideIncome(save)
+ let banked=0
+ const patrol=createPatrol(scene,geo,net,habitat,rideHeight,{save,toast,t,sync,onChange(what,stars,fine){
+   sound.chase?.(what)
+   if(what==='escaped')chaseHud?.finish('escaped',t('أفلتّ منهم!','Escaped!'),'★'.repeat(stars))
+   if(what==='caught')chaseHud?.finish('caught',t('أوقفتك الشرطة','Busted'),t('الغرامة ','Fine ')+fine+' ₪')
+ }})
  const kindAt=(x,z)=>{
    if(pedestrians.blocked(x,z,.42))return 'person'
    if(patrol.blocked(x,z))return 'police'
@@ -147,14 +157,15 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    patrol,video,rescue,impact:(...args)=>{if(state.trial){sound.event('hit');state.trial.left=0;return}if(impact(...args)){if(state.job)state.job.unsafe=true;lastAlert=elapsed;stamp=0}},
    seen:id=>profile.visits.includes(id),
    life}
+ if(import.meta.env?.DEV)globalThis.__sandala={...globalThis.__sandala,patrol}
  const atlas=createAtlas(state)
  const name=s=>t(s.ar,s.en)
- let model,signature,credit=0,rewind=route.start,stamp=0,elapsed=0,carry=0,pad=0,recheck=0,lastAlert=-1
+ let model,signature,rewind=route.start,stamp=0,elapsed=0,carry=0,pad=0,recheck=0,lastAlert=-1
  let closeBy,arrival=0,drift=0,drag,orbit=0,lift=0,view,tour,wear
  const survey=new T.PerspectiveCamera(49,1,.2,1500)
  const eyes=new T.PerspectiveCamera(68,1,.06,1500)
  let headPitch=0,strikes=0
- const stance=createStance(),brakes=createBrakes()
+ const stance=createStance(),rider=createRiderMotion(),brakes=createBrakes()
  const overlook=el('overlook')
  function overview(site){
    clearKeys()
@@ -569,7 +580,8 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    p.tank=state.trial?100:(save.energy[p.vehicle?.key]??100)
    meters(p)
    const damage=state.trial?0:bikeDamage(save)
-   el('pursuit').textContent=rescue.active?rescue.hud():patrol.hud()
+   chaseHud?.update(rescue.active?null:patrol.status(),rescue.active?rescue.hud():'')
+   chaseHud?.pay(state.trial||state.parked?0:income.rate)
    el('bike-wear').textContent=damage?t('تلف ','Damage ')+damage+'%':''
    el('bike-wear').classList.toggle('critical',repairRequired(save))
    el('model').textContent=p.vehicle?.name||t('مشيًا','On foot')
@@ -699,8 +711,15 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    }
    if(!intro){
      if(!state.trial&&!state.parked&&travelWear(save,p,p.distance-d))toast(t('طاقة احتياطية · اتجه لمحطة الخدمة','Reserve power · Head to the service station'))
-     if(!state.trial){credit+=p.distance-d;save.meters+=p.distance-d}
-     if(credit>=100){credit-=100;transfer(save,1,'ride');sync()}
+     if(!state.trial){
+       save.meters+=p.distance-d
+       const paid=income.update(p,dt,!view&&!state.parked&&!state.phoneOpen&&!rescue.active)
+       // The balance ticks every second. Saving every few is enough.
+       if(paid){
+         el('money').textContent=save.cash.toLocaleString('en-US')
+         if((banked+=paid)>=12){banked=0;sync()}
+       }
+     }
      if(!state.parked&&gap(p,rewind)>32&&elapsed>=drift&&route.safe(p.x,p.z)){
        const point=net.contact(p.x,p.z,p.a)
        if(point&&route.safe(point.x,point.z))rewind={x:point.x,z:point.z,a:p.a}
@@ -726,7 +745,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      g.translateZ(-spec.wheelbase*.5)
      updateMarketModel(g,{speed:bikePose.v,steer:bikePose.steer,brake:p.brake,lights:options.hour>=17||options.hour<7,rider:!state.parked&&save.camera!==3,dt})
    }else{
-     if(!intro&&!state.parked)stance.update(p,dt,save.reduceMotion)
+     if(!intro&&!state.parked){stance.update(p,dt,save.reduceMotion);rider.update(p,dt,{reduced:save.reduceMotion,chased:p.siren>.1})}
      pose(model,bikePose)
      if(!intro&&!state.parked)stance.lean(model.g)
      brakes.update(bikePose,dt,model)
@@ -845,6 +864,16 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    birds?.update(p,dt,options,save.reduceMotion)
    stage?.update(p,dt,{options,wetness:cinema?.puddle(p.x,p.z),flushed:birds?.flushed,paused:!!view})
    p.emergency=rescue.active
+   if(!view&&!intro&&!state.parked&&!p.fall)for(const car of wayside.echo.cars){
+     // One rush of air for each car met at speed, heard on its own side.
+     const d=car.visible?gap(p,car):99
+     if(d>13)car.met=false
+     else if(d<4.6&&!car.met){
+       car.met=true
+       const rush=Math.hypot(p.v*Math.sin(p.a)-car.speed*Math.sin(car.a),p.v*Math.cos(p.a)-car.speed*Math.cos(car.a))
+       if(rush>8)sound.pass?.(((car.x-p.x)*Math.cos(p.a)-(car.z-p.z)*Math.sin(p.a))/4,rush)
+     }
+   }
    if(!view&&!intro)sound.district(p,wayside.echo,options,!state.parked&&save.camera===3)
    // The locked opening shot faces Piano. Avoid compiling the facility
    // interiors and glazing outside its frustum during initial loading.
@@ -895,7 +924,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    delivery.dispose()
    feedback.dispose()
    el('touch').classList.remove('four-wheels')
-   el('bike-wear').textContent=el('pursuit').textContent=''
+   el('bike-wear').textContent='';chaseHud?.dispose()
    walker?.dispose();controller.abort();releaseBike();wake.dispose();habitat.dispose();wayside.dispose();earth.dispose()
    for(const item of [ring,arrow]){item.material.dispose();item.geometry.dispose()}
    scene.clear();renderer.renderLists.dispose()
@@ -906,6 +935,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      intro=false
      survey.clearViewOffset();survey.fov=49
      beginLife()
+     chaseHud??=createWantedHud(t,()=>save.reduceMotion)
      state.life=life;state.options=options
      elapsed=0
    }
@@ -918,7 +948,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
          delivery.handoff({...state,job:{...state.missionJob,index:index+1}},elapsed)
          feedback.handoff(pay)
        },
-       scene,renderer,sound,stage,bumps,getRider:()=>stance,hold:life.hold,held:()=>patrol.active||repairRequired(save),
+       scene,renderer,sound,stage,bumps,payRate:()=>income.rate,getRider:()=>stance,hold:life.hold,held:()=>patrol.active||repairRequired(save),
        ready(){
          if(!hasRide(save))toast(t('اشترِ مركبة من السوق أو ابدأ بالتوصيل مشيًا','Buy a vehicle or start with a walking delivery'))
          else if(rescue.active||state.trial||state.phoneOpen)return false

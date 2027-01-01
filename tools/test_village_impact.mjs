@@ -72,9 +72,10 @@ test('colliding with village street furniture transfers speed and material into 
    assert.equal(writes.length,1)
    const damage=bikeDamage(save)
    assert.ok(damage>0&&wearSpec(save,stock).top<stock.top)
-   assert.equal(patrol.active,true)
+   // Only the parked car is an offence. The rest is just damage.
+   assert.equal(patrol.active,kind==='car')
    patrol.update(p,.05,options,false)
-   assert.ok(patrol.markers().length&&p.siren>0)
+   assert.equal(!!patrol.markers().length&&p.siren>0,kind==='car')
    for(let i=0;i<20;i++)step()
    assert.equal(bikeDamage(save),damage)
    assert.equal(events.length,1)
@@ -97,15 +98,15 @@ test('contact with a rendered walker immediately dispatches police and lets the 
  assert.ok(bikeDamage(save)>0)
  assert.deepEqual(events,['hit'])
  assert.equal(writes.length,1)
- assert.match(patrol.hud(),/^★★ /)
+ assert.match(patrol.hud(),/^★ /)
  assert.equal(pedestrians.blocked(x,z,.42),false)
- for(let i=0;i<200;i++){
+ for(let i=0;i<480;i++){
    pedestrians.update(p,.05,options,false)
    patrol.update(p,.05,options,false)
    if(!patrol.active)break
  }
  assert.equal(patrol.active,false)
- assert.equal(save.cash,360)
+ assert.equal(save.cash,440)
  assert.equal(writes.length,2)
  assert.equal(p.siren,0)
 })

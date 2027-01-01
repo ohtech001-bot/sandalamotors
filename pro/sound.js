@@ -34,7 +34,12 @@ export function createStage({sound,geo,survey,route,bumps=[]}){
  return {
    thunder(){if(started)calls.thunder(voice(random()*1.4-.7,.3),ctx.currentTime+.5+random())},
    sting(name){
-     if(name!=='shutter'){sound.cue('focus');return}
+     if(name!=='shutter'){
+       const mechanical={win:'finish',lose:'reset',step:'gate',spark:'bonus'}[name]
+       if(mechanical)sound.event?.(mechanical)
+       else sound.cue(name==='start'?'play':'focus')
+       return
+     }
      boot()
      if(!started)return
      const t=ctx.currentTime+.03,v=voice(0,0)

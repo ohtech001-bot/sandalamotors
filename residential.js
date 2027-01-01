@@ -4,9 +4,11 @@ import {streetBay} from './streetPorch.js'
 // Paired finishes for the Blender walls and the surrounding balcony returns.
 // Tints multiply the light already in the source stone/stucco textures.
 const finishes=[
- [0xfffdf8,0xf2eee4],[0xf8f8f4,0xe6e5df],[0xe4ebec,0xd1d5d3],
- [0xf4ebdf,0xe4d6bf],[0xfff6ed,0xf3e6d9],[0xd4d1c9,0xbdbab1],
- [0xe5cdb9,0xd8bdac],[0xfffefe,0xf6f5f3],[0xe7ded2,0xd1c6b5]
+ // The film shows mostly cream and honey stone, warm render, some white and
+ // an occasional unfinished grey block.
+ [0xfffaf0,0xf4ecdc],[0xfff5e1,0xefe2c9],[0xfffdf9,0xf3eee4],
+ [0xf3e0bd,0xe2cda6],[0xfff1da,0xf1dfc2],[0xd3cec3,0xbeb9ae],
+ [0xefd3ae,0xdcbf9a],[0xfffefb,0xf7f3ea],[0xecdcc0,0xd8c5a3]
 ]
 export function residence(id,x=0,z=0){
  const random=generator('dwelling-'+id)
@@ -70,6 +72,31 @@ function balcony(facade,name,centre,span,floor,depth){
    solid(0xe1d9c7,centre,top-.276,d+.535,span-.23,.021,.023)
    for(const k of [-1,1])solid(wood,centre+k*(span*.5-.2),top-.24,d,.055,.049,1.07)
  }
+}
+
+// Stacked half-round balconies on a street corner, a familiar outline in the
+// village. Each is a cast drum sunk into the wall, floating clear of the lane.
+export function roundBalconies(b,facade,variant){
+ const {look,length,step,floors,room,px,pz,base,add,quality}=facade
+ if(floors<2||length<7.4||look.age<.38||step<2.75)return false
+ const side=variant%2?1:-1
+ for(const r of [1.72,1.42,1.16])for(const u of [side*(length*.5-r-.1),-side*(length*.5-r-.1)]){
+   if(![-1,-.6,0,.6,1].every(k=>room(u+k*r,Math.sqrt(1.02-k*k)*r+.3)))continue
+   const x=px(u,-.08),z=pz(u,-.08)
+   const ring=(tone,y,R,h)=>add('round',tone,x,base+y,z,R,h,R)
+   for(let f=1;f<=floors;f++){
+     const y=f*step,roof=f===floors
+     ring(look.stone,y-.04,r+.07,.19)
+     if(roof){ring(look.stone,y+.11,r+.13,.12);break}
+     ring(look.paint,y+.45,r,.82)
+     ring(look.stone,y+.9,r+.055,.1)
+     // The floor inside the parapet is only seen from uphill.
+     ring(0x6d665b,y+.955,r-.13,.012)
+     if(quality>0)ring(look.dark,y+1.13,r-.02,.035)
+   }
+   return true
+ }
+ return false
 }
 
 // Exterior condensers occupy solid masonry beneath the sill. A motor hub,

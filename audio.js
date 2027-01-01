@@ -46,7 +46,7 @@ const switchHz={
 // Short crossfaded sections of the generated engine sound. Gain, pitch and load
 // follow the simulation instead of replaying a prerecorded acceleration.
 export function createAudio(){
- let ctx,master,engine,bus,wind,hiss,road,siren,sirenPan,slide,sample,rev,low,high,room,noise
+ let ctx,master,engine,bus,wind,hiss,road,siren,echoSiren,horn,sirenPan,sirenTurn=0,sirenAt=0,gust=0,slide,sample,rev,low,high,room,noise
  let motor,intake,exhaust,grit,rain,engineLevel=1,effectLevel=1,muted=false
  let lastShift=0,lastFall=false,lastBoost=false,beepAt=0,volume=.65,cutUntil=0
  const levels={ambience:1,interface:1,vehicle:1,footsteps:1,collision:1,police:1,
@@ -165,6 +165,36 @@ export function createAudio(){
      case 'bonus':oneShot('sine',1980,2760,.29,.125);break
      case 'reset':oneShot('noise',2100,200,.44,.17);break
    }
+ }
+ // Police radio, a new star, a clean getaway and an arrest.
+ function chase(what){
+   const to=track.police
+   if(!to)return
+   if(what==='start'||what==='star'){
+     oneShot('noise',2100,2600,.075,.13,0,to,.002)
+     oneShot('sine',what==='star'?880:740,what==='star'?880:740,.085,.1,.08,to)
+     oneShot('sine',what==='star'?1170:740,what==='star'?1170:740,.1,.1,.19,to)
+     oneShot('noise',1500,900,.32,.075,.3,to,.01)
+     oneShot('sine',92,38,.42,.3,0,track.collision)
+   }else if(what==='escaped'){
+     oneShot('noise',2400,260,.9,.13,0,to,.05)
+     oneShot('sine',520,780,.34,.11,.12,to,.03)
+   }else if(what==='caught'){
+     oneShot('sine',120,41,.24,.34,0,track.collision)
+     oneShot('noise',640,210,.19,.26,0,track.collision)
+     for(const d of [.34,.41,.47,.62])oneShot('noise',4200,3100,.03,.16,d,to,.001)
+   }
+ }
+ // Air pushed aside by a car going the other way.
+ function pass(side=0,speed=12){
+   if(!ctx||muted||!volume||disposed)return
+   const out=ctx.createStereoPanner?.()??ctx.createGain()
+   if(out.pan)out.pan.value=Math.max(-1,Math.min(1,side))
+   out.connect(track.vehicle)
+   const force=unit(speed/30)
+   oneShot('noise',520+900*force,210,.34+.16*(1-force),.1+.24*force,0,out,.09)
+   oneShot('sine',118,61,.4,.05+.1*force,0,out,.1)
+   setTimeout(()=>out.disconnect(),900)
  }
  function clip(from,to){
    const rate=sample.sampleRate,start=Math.floor(from*rate),n=Math.floor((to-from)*rate),edge=Math.floor(.08*rate)
@@ -398,7 +428,9 @@ export function createAudio(){
    set(motor.source.frequency,assisted?68+v*25+load*14:electric?103+1010*r:38+17.8*v,.033)
    set(motor.level,!running||bicycle?0:rotation*(assisted?.011+.025*load+.011*brake:electric?.017+.042*load+.024*brake:.002+.005*t),.045)
    set(wind.filter.frequency,210+470*t)
-   set(wind.level,.155*t*t+.032*unit(v/15)+(running&&p.weather==='snow'?.045+.014*Math.sin(time*1.3):0))
+   // Gusts against the helmet, slow and irregular, grow with the speed.
+   gust=.5+.28*Math.sin(time*2.3)+.22*Math.sin(time*5.9+1.7*Math.sin(time*.8))
+   set(wind.level,(.155*t*t+.032*unit(v/15))*(1+.42*gust*unit(v/20))+(running&&p.weather==='snow'?.045+.014*Math.sin(time*1.3):0))
    set(rain.level,(running||onFoot)&&water?.049+.022*t:0,.22)
    set(hiss.level,running&&p.boost?.085:0)
    set(road.filter.frequency,(sand?105:loose?172:wet?540:228)+130*t)
@@ -415,13 +447,26 @@ export function createAudio(){
      police=gain(0,track.police);emergency=gain(0,track.emergency)
      sirenPan=ctx.createStereoPanner?.()??ctx.createGain()
      sirenPan.connect(police);sirenPan.connect(emergency)
-     siren=wave('triangle',810,sirenPan)
+     // A horn has a hard edge near by. Distance takes the top end away.
+     horn=ctx.createBiquadFilter()
+     horn.type='lowpass';horn.Q.value=.7;horn.frequency.value=1800
+     horn.connect(sirenPan)
+     siren=wave('sawtooth',810,horn);echoSiren=wave('sawtooth',640,horn)
    }
    if(siren){
      if(sirenPan.pan)set(sirenPan.pan,p.sirenPan||0)
      set(police.gain,ambulance?0:1);set(emergency.gain,ambulance?1:0)
-     set(siren.source.frequency,ambulance?870+256*Math.sin(time*6):770+245*Math.sin(time*9))
-     set(siren.level,fall?Math.min(.115,p.fall*.05):.048*patrol*patrol)
+     // Slow wail at first. From three stars the cars switch to a fast yelp
+     // in turns, and a second car answers a little out of step.
+     const stars=p.wanted||1,step=Math.min(.1,Math.max(0,time-sirenAt))
+     const yelp=stars>=5?Math.floor(time/1.9)%2===1:stars>=3&&Math.floor(time/3.4)%3===2
+     sirenAt=time;sirenTurn+=step*(yelp?3.5:.31)
+     const wail=turn=>650+735*(.5-.5*Math.cos(2*Math.PI*turn))**.8
+     set(siren.source.frequency,ambulance?870+256*Math.sin(time*6):wail(sirenTurn),yelp?.018:.05)
+     set(echoSiren.source.frequency,wail(sirenTurn*.93+.37)*.985,yelp?.018:.05)
+     set(horn.frequency,ambulance?2100:750+2900*patrol)
+     set(siren.level,fall?Math.min(.075,p.fall*.033):.046*patrol*patrol)
+     set(echoSiren.level,!fall&&stars>=3?.024*patrol*patrol:0)
    }
    if(fall&&!lastFall){
      oneShot('noise',0,0,.69,.22,0,track.collision)
@@ -451,10 +496,10 @@ export function createAudio(){
    // node references as well as closing the hardware context.
    for(const key of Object.keys(track))delete track[key]
    ctx=master=engine=bus=environment=duck=low=high=noise=null
-   wind=hiss=road=siren=sirenPan=slide=rev=room=police=emergency=null
+   wind=hiss=road=siren=echoSiren=horn=sirenPan=slide=rev=room=police=emergency=null
    motor=intake=exhaust=grit=rain=null
  }
- return {unlock,update,event,district,menu,channels,priority,phone,dispose,line,endLines,
+ return {unlock,update,event,chase,pass,district,menu,channels,priority,phone,dispose,line,endLines,
    get context(){return ctx},
    get ambienceBus(){return track.ambience},
    get hasNasheed(){return !!vocalURL&&!failed},

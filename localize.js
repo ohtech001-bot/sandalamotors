@@ -89,8 +89,8 @@ const labels={
     'Use the arrows or WASD to ride, brake and reverse. On mobile, use the touch controls.',
   'غيّر الكاميرا بزر C. في الصالة اسحب أفقيًا لتدوير الدراجة وعموديًا لتغيير زاوية النظر. قرّب بإصبعين أو بعجلة الفأرة. اضغط اسم الدراجة لاختيار طراز، وجرّب الألوان قبل الدفع. للتجول تحرك بالأسهم واضغط E لفحص أقرب دراجة.':
     'Press C to change camera. In the showroom, drag sideways to rotate the bike or vertically to adjust the view. Pinch or scroll to zoom. Tap the bike name to switch models and try colors before buying. When walking, use the arrows and press E to inspect the nearest bike.',
-  'كل 100 متر تكسب ₪. اضغط Shift للنايتروس واتركه ليشحن.':
-    'Earn ₪1 every 100 m. Hold Shift for nitro and release to recharge.',
+  'كل ثانية قيادة تكسبك 2 ₪، وعلى عجلة واحدة 4 ₪. اضغط Shift للنايتروس واتركه ليشحن.':
+    'Every second of riding pays ₪2, or ₪4 on one wheel. Hold Shift for nitro and release to recharge.',
   'افتح الخريطة بـ M وانتقل إلى موقع، ثم اضغط E أو زر الموقع. اتبع النقطة الذهبية لإتمام التوصيل أو السباق. اضغط Esc للإيقاف.':
     'Press M for the map, travel to a location and press E or tap the location button. Follow the gold dot to finish a delivery or race. Press Esc to pause.',
   'مصادر صندلة':'Sandala credits','الشوارع من':'Street data by','. مخططات المباني من':'. Building footprints by',
