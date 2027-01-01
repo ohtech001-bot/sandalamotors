@@ -32,13 +32,16 @@
    }`
  document.head.append(style)
  // Prefer a native lock if available. Rendering never waits for permission.
- const lock=async()=>{try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles locked portrait. */}}
+ const lock=async()=>{
+   if(document.hidden||!screen.orientation?.lock)return
+   try{await screen.orientation.lock('landscape')}catch{/* CSS handles locked portrait. */}
+ }
  lock()
  document.addEventListener('DOMContentLoaded',()=>{
    const frame=document.createElement('iframe')
    frame.id='sandalaLandscape'
    frame.title='صندلة | Sandala Life'
-   frame.allow='autoplay; accelerometer; gyroscope'
+   frame.allow='autoplay; accelerometer; gyroscope; fullscreen'
    const url=new URL(location.href)
    url.searchParams.set('view','landscape')
    frame.src=url.href
@@ -55,12 +58,30 @@
      const sides=['top','right','bottom','left']
      for(const [i,side] of sides.entries()){
        const source=sides[(i+Number(rotated))%4]
-       game.style.setProperty('--game-safe-'+side,css.getPropertyValue('--'+source).trim()||'0px')
+       const value=css.getPropertyValue('--'+source).trim()||'0px'
+       // Older iPhones can return zero even with the status bar overlaid.
+       const inset=rotated&&source==='top'&&parseFloat(value)<22? '22px':value
+       game.style.setProperty('--game-safe-'+side,inset)
      }
      if(previous!==rotated)frame.contentWindow.dispatchEvent(new Event('sandala-rotate'))
    }
    frame.addEventListener('sandala-viewport',sync)
-   frame.addEventListener('load',sync)
+   frame.addEventListener('load',()=>{
+     sync()
+     const child=frame.contentWindow
+     // A first user gesture is required by some implementations. Ask from
+     // the top-level context so the OS can orient its own UI when permitted.
+     async function requestNative(){
+       if(!portrait.matches)return
+       if(document.fullscreenEnabled&&!document.fullscreenElement&&root.requestFullscreen){
+         try{await root.requestFullscreen({navigationUI:'hide'})}catch{/* Standalone viewport is still available. */}
+       }
+       await lock()
+       sync()
+     }
+     child.addEventListener('click',requestNative,{capture:true,once:true})
+   })
+   document.addEventListener('fullscreenchange',sync)
    portrait.addEventListener?.('change',sync)
    window.addEventListener('resize',sync)
    window.visualViewport?.addEventListener('resize',sync)

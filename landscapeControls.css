@@ -1,0 +1,72 @@
+/* In-game landscape form controls. Keep the panel inside the rotated safe area. */
+#landscapeTools{
+ --edgeX:max(10px,env(safe-area-inset-left),env(safe-area-inset-right));
+ --edgeY:max(6px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+ --available:calc(100dvh - var(--edgeY)*2);
+ --keyH:min(clamp(33px,11.6dvh,58px),(var(--available) - 100px)/5);
+ position:fixed;inset:0;margin:auto;border-radius:18px;padding:0;
+ border:1px solid #526374;background:#0c1825;color:#f3f8fe;
+ box-shadow:0 16px 62px #01071399;overflow:hidden;box-sizing:border-box;
+ width:min(700px,100vw - var(--edgeX)*2);max-width:none;
+ max-height:calc(100dvh - var(--edgeY)*2);height:fit-content;
+ font:700 14px/1.35 Cairo,system-ui,sans-serif;text-align:start;
+ touch-action:pan-y;overscroll-behavior:contain
+}
+#landscapeTools[open]{display:flex;flex-direction:column}
+#landscapeTools:not([open]){display:none}
+#landscapeTools::backdrop{background:#000b17bf;backdrop-filter:blur(5px)}
+#landscapeTools *{box-sizing:border-box}
+#landscapeTools .pickerHead{
+ display:flex;align-items:center;gap:12px;border-bottom:1px solid #314456;flex-shrink:0;
+ padding:4px 12px;background:linear-gradient(110deg,#132638,#0f1e30)
+}
+#landscapeTools h2,#landscapeTools h3{padding:0;margin:0;line-height:1.45;font:800 clamp(14px,4.3dvh,21px)/1.5 Cairo,system-ui,sans-serif;color:#ffcb70}
+#landscapeTools h2{padding-inline-start:9px;border-inline-start:3px solid #ffbc51}
+#landscapeTools h3{grid-column:1/-1;font-size:13px}
+#landscapeTools button{
+ position:static;display:flex;align-items:center;justify-content:center;gap:6px;
+ width:auto;min-width:0;height:auto;min-height:44px;margin:0;padding:4px 10px;
+ border:1px solid #344959;border-radius:9px;color:#f5faff;background:#1c3043;box-shadow:none;
+ font:inherit;line-height:1.35;letter-spacing:0;cursor:pointer;touch-action:manipulation;
+ transition:background-color .1s;transform:none;white-space:normal;overflow-wrap:anywhere
+}
+#landscapeTools button:active{background:#375675}
+#landscapeTools button:disabled{opacity:.42}
+#landscapeTools button:focus-visible,#landscapeTools input:focus-visible{outline:2px solid #80ead9;outline-offset:-3px}
+#landscapeTools button[aria-pressed=true],#landscapeTools button.pickerApply{background:#ffc467;color:#152232;border-color:#ffda9c}
+#landscapeTools button.pickerClose{margin-inline-start:auto;min-width:44px;background:transparent}
+#landscapeTools button svg{width:20px;height:20px;flex-shrink:0;pointer-events:none}
+#landscapeTools .pickerContent{min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px;scrollbar-color:#6d8ba5 #0c1825}
+#landscapeTools[data-view=choices] .pickerContent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));gap:6px;grid-auto-rows:max-content}
+#landscapeTools[data-view=choices] button[data-option]{min-height:48px}
+#landscapeTools[data-view=keyboard]{width:min(815px,100vw - var(--edgeX)*2)}
+#landscapeTools[data-view=keyboard] .pickerHead{border:0;padding:3px 6px;gap:8px}
+#landscapeTools .pickerQuery{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding-inline-start:10px;background:#060e18;border-radius:10px;border:1px solid #476780;color:#ffca6a}
+#landscapeTools .pickerQuery bdi{min-width:0;flex:1;color:#fff;font-weight:800;overflow:hidden;white-space:nowrap;text-align:start;font-size:16px}
+#landscapeTools .pickerQuery bdi.empty{color:#9fb5c7;font-size:13px}
+#landscapeTools .pickerQuery button{border:none;background:transparent;min-width:44px}
+#landscapeTools .pickerKeys{display:grid;gap:5px}
+#landscapeTools .pickerKeys>div{display:flex;gap:5px;justify-content:center}
+#landscapeTools .pickerKeys button{
+ flex:1;min-height:var(--keyH);padding:0 2px;max-width:18%;border-radius:7px;
+ font-size:clamp(15px,4dvh,20px);font-weight:700;
+ box-shadow:inset 0 -2px 0 #030b1761
+}
+#landscapeTools .pickerKeys button:active{background:#ffcb71;color:#0b1e2e}
+#landscapeTools .pickerKeys .pickerSpace{flex:3;max-width:56%;font-size:14px}
+#landscapeTools .pickerKeys .pickerApply{flex:1.6;max-width:28%}
+#landscapeTools[data-view=paint] .pickerContent{display:flex;gap:18px;align-items:stretch}
+#landscapeTools .paintSample{width:32%;border-radius:10px;display:grid;place-content:center;border:1px solid #fff4}
+#landscapeTools .paintSample bdi{background:#0a121ee8;border-radius:6px;padding:6px 12px;direction:ltr;font:700 15px monospace}
+#landscapeTools .paintChannels{flex:1;display:grid;gap:4px}
+#landscapeTools .paintChannels label{display:grid;align-items:center;grid-template-columns:52px 1fr 32px;gap:9px;min-height:42px;font-size:14px}
+#landscapeTools .paintChannels input{appearance:none;touch-action:none;width:100%;height:21px;min-height:0;padding:0;margin:0;border-radius:12px;box-shadow:0 0 0 1px #fff4}
+#landscapeTools .paintChannels input::-webkit-slider-thumb{appearance:none;height:30px;width:21px;background:#fff;border:3px solid #34465b;border-radius:9px;box-shadow:0 1px 6px #0007}
+@media(max-height:320px){
+ #landscapeTools{--keyH:clamp(27px,(var(--available) - 72px)/5,44px)}
+ #landscapeTools .pickerContent{padding:5px}
+ #landscapeTools .pickerKeys,#landscapeTools .pickerKeys>div{gap:3px}
+ #landscapeTools .pickerHead{padding-block:1px}
+ #landscapeTools .paintChannels label{min-height:35px}
+ #landscapeTools button.pickerClose,#landscapeTools .pickerQuery button{min-height:36px}
+}

@@ -42,7 +42,7 @@ export function rideFeedback(save,sound,t){
    const next=parked?'walk':vehicle?.kind==='car'?'car':vehicle?.key!=null?'ride-'+vehicle.key:''
    if(next!==mode){
      mode=next;moving=false
-     if(mode.startsWith('ride-'))speak('mount','بسم الله','In the name of God',1420)
+     if(mode.startsWith('ride-'))speak('mount','بِسْمِ الله','In the name of God',1420)
    }
    // Starting off, not every stop at a junction or throttle input.
    if(!moving&&mode&&mode!=='car'&&(parked?p.walkSpeed:Math.abs(p.v))>.55){

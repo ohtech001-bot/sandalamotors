@@ -159,7 +159,7 @@ export function fitting(env){
   light(-1.3,2.39,1.26,0xffe9d6,7)
   light(1.02,2.11,-.94,0xff6112,11)
   light(-1.16,2.21,-.89,0xa1cdff,9)
-  let skin,rider
+  let skin,rider,width,height,offset=.3
   return {render(renderer,save,time,angle=0){
     const id=[save.id,save.suit,save.helmet,save.colors?.[save.id]].join()
     if(skin!==id){
@@ -176,7 +176,17 @@ export function fitting(env){
     cam.lookAt(0,1.094,0)
     cam.fov=portrait?56:35
     cam.updateProjectionMatrix()
-    cam.projectionMatrix.elements[8]=portrait?0:.3
+    // Centre the rider in the space beside the actual rack. The old fixed
+    // crop hid the rider's arm on short phones with wide safe areas.
+    if(width!==innerWidth||height!==innerHeight){
+      width=innerWidth;height=innerHeight
+      const panel=document.querySelector('dialog[data-panel=shop][open]')
+      if(panel){
+        const safe=parseFloat(getComputedStyle(panel).getPropertyValue('--game-safe-left'))||0
+        offset=1-(panel.getBoundingClientRect().left+safe)/width
+      }
+    }
+    cam.projectionMatrix.elements[8]=portrait?0:offset
     cam.projectionMatrix.elements[9]=portrait?-.36:.02
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
     renderer.render(scene,cam)

@@ -48,40 +48,42 @@ export function openProfiles({panel,t,session,toast}){
  present(panel,'lives',t('حياة جديدة','New life'),'<p>'+lead+'</p><div class="lifeList">'+newButton+other+'</div>')
 }
 export function openGuide({panel,t}){
+ const touch=matchMedia('(pointer:coarse)').matches
+ const control=(key,ar,en)=>touch?t(ar,en):key
  const guide=[
    ['Motorbike',t('القيادة','Riding'),[
-     ['W S',t('التسارع والفرملة ثم الرجوع','Accelerate, brake, then reverse')],
-     ['A D',t('التوجيه أو استخدم أسهم الحركة','Steer or use the arrow keys')],
-     ['Shift',t('نايتروس، اتركه ليشحن','Nitro, release to recharge')],
-     ['Space',t('انزلق مع التوجيه فوق 18 كم/س','Steer above 18 km/h to drift')],
-     ['Ctrl',t('ارفع العجلة فوق 22 كم/س.','Wheelie above 22 km/h.')]],
-     t('على الهاتف استخدم دواستي التسارع والفرملة مع أسهم التوجيه. جرّب الحركات في الحلبة.','Use the pedals and steering arrows on touchscreens. Practise stunts on the track.')],
+     [control('W S','الدواسات','Pedals'),t('تسارع أو اضغط الفرامل مطوّلًا للرجوع','Accelerate or hold the brake to reverse')],
+     [control('A D','‹  ›','‹  ›'),t('وجّه الدراجة يمينًا ويسارًا','Steer left and right')],
+     [control('Shift','N₂O','N₂O'),t('شغّل النايتروس واتركه ليشحن','Use nitro and release to recharge')],
+     [control('Space','انزلاق','Drift'),t('انزلق مع التوجيه فوق 18 كم/س','Steer above 18 km/h to drift')],
+     [control('Ctrl','رفع','Lift'),t('ارفع العجلة فوق 22 كم/س.','Wheelie above 22 km/h.')]],
+     t('تختلف أزرار الحركات حسب المركبة. جرّب الحركات في الحلبة.','Stunt controls depend on the vehicle. Practise on the track.')],
    ['Footprints',t('المشي والكاميرا','Walking & view'),[
-     ['F',t('توقّف وانزل في صندلة، واضغط مجددًا للعودة','Stop to dismount in Sandala. Press again to remount.')],
-     ['W A S D',t('امشِ أو استخدم عصا المشي','Walk or use the touch joystick')],
-     ['Shift',t('اركض أثناء المشي','Sprint while walking')],
-     ['C',t('بدّل المنظور أثناء القيادة والمشي','Change riding or walking view')],
-     ['Esc',t('توقّف مؤقتًا أو أغلق القائمة','Pause or close the menu')]],
-     t('المس رمز الخطوات للنزول واسحب وسط الشاشة للنظر حولك.','Tap the footsteps to dismount. Drag the centre of the screen to look around.')],
+     [control('F','نزول','Get off'),touch?t('توقّف للنزول. اضغط «ركوب» قرب الدراجة للعودة.','Stop to get off. Tap Ride near your bike to remount.'):t('توقّف واضغط للنزول، ثم اضغط مجددًا للعودة.','Stop to dismount. Press again to remount.')],
+     [control('W A S D','العصا','Joystick'),t('امشِ في الاتجاه المطلوب بسرعة تصل إلى 10 كم/س','Walk in any direction at up to 10 km/h')],
+     [control('Shift','ركض','Sprint'),t('اضغط أثناء المشي للركض حتى 20 كم/س','Hold while walking to sprint at up to 20 km/h')],
+     [control('C','الكاميرا','Camera'),t('بدّل المنظور أثناء القيادة والمشي','Change riding or walking view')],
+     [control('Esc','إيقاف','Pause'),t('أوقف اللعب مؤقتًا','Pause the game')]],
+     t('اسحب وسط الشاشة للنظر حولك.','Drag the centre of the screen to look around.')],
    ['Route',t('استكشاف القرية','Village'),[
-     ['M',t('افتح الخريطة أو اضغط الساعة لاختيار الوقت والطقس.','Open the map or tap the clock for time and weather.')],
+     [control('M','الخريطة','Map'),t('افتح الخريطة أو اضغط الساعة لاختيار الوقت والطقس.','Open the map or tap the clock for time and weather.')],
      ['1×',t('اضبط تكبير الخريطة المصغّرة.','Adjust the mini-map zoom.')],
-     ['R',t('عُد إلى طريق آمن.','Recover to a safe road.')],
-     ['E',t('اركن وامشِ إلى مدخل المرفق القريب.','Park and approach the nearby entrance.')]],
+     [control('R','↺','↺'),t('عُد إلى طريق آمن.','Recover to a safe road.')],
+     [control('E','دخول','Enter'),t('اركن وامشِ إلى مدخل المرفق القريب.','Park and approach the nearby entrance.')]],
      t('اختر جولة طريق 60 من المداخل، أو افتح تبويب الفيديو واتبع المسار الذهبي.','Choose the Route 60 approach or open Video and follow the gold line.')],
    ['Package',t('التوصيل والصيانة','Deliveries & repairs'),[
-     ['P',t('هاتف صندلة. توقّف لاستخدام التطبيقات، أو تحكّم بالصوت والملاحة أثناء القيادة.','Sandala OS. Stop for apps, or use audio and navigation while riding.')],
-     ['Q',t('افتح الطلبات مشيًا أو على الدراجة وقارن الأجر والوقت.','Compare orders on foot or on your bike.')],
+     [control('P','الهاتف','Phone'),t('توقّف لاستخدام التطبيقات، أو تحكّم بالصوت والملاحة أثناء القيادة.','Stop for apps, or use audio and navigation while riding.')],
+     [control('Q','الطرد','Parcel'),t('افتح الطلبات مشيًا أو على الدراجة وقارن الأجر والوقت.','Compare orders on foot or on your bike.')],
      ['↓',t('اتبع الفيروزي للاستلام ثم البرتقالي للتسليم. خفّف إلى 5 كم/س أو أقل عند العلامة.','Follow teal to collect, orange to deliver. Slow to 5 km/h or less inside the marker.')],
-     ['B',t('تتوقف الدراجة عند 30٪ تلف. ادفع 2 ₪ لكل نقطة تلف.','At 30% damage the bike stops. Pay 2 ₪ per point of damage.')]],
+     [control('B','الإصلاح','Repair'),t('تتوقف الدراجة عند 30٪ تلف. ادفع 2 ₪ لكل نقطة تلف.','At 30% damage the bike stops. Pay 2 ₪ per point of damage.')]],
      t('المس الطرد لفتح الطلبات. إذا نقص الرصيد، ركّب العجلات في الورشة ثم ادفع للإصلاح.','Tap the parcel for jobs. Short of funds? Fit wheels in the workshop, then pay for repairs.')],
    ['Warehouse',t('الصالة والكراج','Showroom & garage'),[
      ['↔',t('اسحب لتدوير الدراجة وتغيير زاوية النظر.','Drag to rotate and change the viewing angle.')],
-     ['+ −',t('استخدم زرّي التقريب والإبعاد أو عجلة الفأرة.','Use the zoom buttons or the mouse wheel.')],
-     ['E',t('تجوّل وافحص أقرب دراجة في الصالة.','Walk around and inspect the nearest bike.')]],
+     ['+ −',t('استخدم زرّي التقريب والإبعاد.','Use the zoom buttons.')],
+     [control('E','فحص','Inspect'),t('تجوّل وافحص أقرب دراجة في الصالة.','Walk around and inspect the nearest bike.')]],
      t('اختر الطراز من اسمه وجرّب الألوان قبل الدفع. غيّر تجهيزات الدراجات المملوكة في الكراج.','Choose the model by name and preview paint before paying. Tune owned bikes in the garage.')]
  ]
- const nav=guide.map(([i,title],n)=>'<button data-guide="'+n+'" aria-pressed="'+(n===0)+'">'+icon(i)+title+'</button>').join('')
+ const nav=guide.map(([i,title],n)=>'<button data-guide="'+n+'" aria-label="'+title+'" aria-pressed="'+(n===0)+'">'+icon(i)+'<span>'+title+'</span></button>').join('')
  const pages=guide.map(([,title,rows,note],n)=>'<section '+(n?'hidden':'')+'><h3>'+title+'</h3>'+
    rows.map(([key,label])=>'<div><kbd dir="ltr">'+key+'</kbd><span>'+label+'</span></div>').join('')+
    '<p>'+note+'</p></section>').join('')

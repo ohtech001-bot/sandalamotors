@@ -1,3 +1,4 @@
+import {setupLandscapeControls} from './landscapeControls.js'
 import {createSmartphone} from './phone.js'
 import {Smartphone,Download} from 'lucide'
 import {setupInstall} from './appInstall.js'
@@ -82,6 +83,7 @@ function language(){
  localize(save.lang)
 }
 language()
+setupLandscapeControls()
 const install=setupInstall()
 createHome(save)
 let active=false,page='',keys={},tryOn,rooms
@@ -208,6 +210,8 @@ function roadsideService(){
  toast(t('تمّ الإصلاح، يمكنك متابعة القيادة','Repaired. You can ride again.'))
 }
 function shop(previewId){
+ const listPosition=page==='shop'?body.querySelector('.gearItems')?.scrollTop:0
+ const focused=page==='shop'&&body.contains(document.activeElement)?document.activeElement.dataset.a:null
  const category=previewId<4?'helmet':'suit'
  tryOn=previewId==null?save:{...save,[category]:previewId}
  const list=gear.map(([name,c,cost],i)=>{
@@ -217,7 +221,11 @@ function shop(previewId){
    const equip=btn('gear-'+i,equipped?'مجهّز':save.items.includes(i)?'تجهيز':'شراء '+ils(cost),equipped?'equipped':'')
    return '<div class="row'+(previewId===i?' selected':'')+'">'+tryButton+equip+'</div>'
  }).join('')
- panel('shop','متجر المعدات',balance()+'<small>اضغط على الاسم للتجربة واسحب لتدوير السائق</small>'+list)
+ panel('shop','متجر المعدات',balance()+'<small>'+t('المس القطعة لتجربتها واسحب لتدوير السائق.','Tap to try on. Drag to rotate the rider.')+
+   '</small><div class="gearItems">'+list+'</div>')
+ const rack=body.querySelector('.gearItems')
+ if(listPosition)rack.scrollTop=listPosition
+ if(focused)rack.querySelector('[data-a="'+focused+'"]')?.focus({preventScroll:true})
 }
 function settings(){
  showSettings({save,panel,controls,sync,sound,setVolume,language,toast,active})

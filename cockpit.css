@@ -15,17 +15,39 @@ button:focus-visible{outline:3px solid #f4ca79;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){button,select,#tour button{transition:none}}
 .riding:not(.indoor):not(.crossing) #osm{display:block;position:fixed;right:3%;top:calc(4% + 188px);z-index:2;font:11px Arial;color:white;text-shadow:1px 1px 2px #010818;background:#02132c9e;padding:2px 4px;border-radius:4px}
 dialog a{color:#efb169}
-dialog[data-panel=shop]{position:fixed;inset:0 3% 0 auto;width:clamp(308px,33vw,415px);z-index:4;margin:auto 0;background:#091425e6;padding:15px 18px;box-shadow:0 10px 45px #04112477;backdrop-filter:blur(12px)}
-dialog[data-panel=shop] .top{top:-15px;background:#0c182a}
-dialog[data-panel=shop] small{letter-spacing:0;color:#bfccdf;margin:4px 0 12px}
-dialog[data-panel=shop] .row{padding:5px 7px;gap:3px;background:#18304977;font-size:14px}
-dialog[data-panel=shop] .row button{padding:0 9px;gap:9px}
-dialog[data-panel=shop] .row .sample{flex:1;justify-content:start;border:0;background:none;backdrop-filter:none}
-.sample i{border-radius:50%;border:2px solid #ffffff8a;width:18px;aspect-ratio:1;box-shadow:inset 3px 3px 6px #ffffff45}
-dialog[data-panel=shop] .row.selected{border-color:var(--orange);background:#6238167a}
-.equipped{color:#71e2ef}
+dialog[data-panel=shop][open]{
+ --shop-x:max(2vw,env(safe-area-inset-right));--shop-y:max(2dvh,env(safe-area-inset-top),env(safe-area-inset-bottom));
+ display:grid;grid-template-rows:auto minmax(0,1fr);position:fixed;inset:0 var(--shop-x) 0 auto;
+ width:clamp(284px,38vw,416px);max-height:calc(100dvh - 2 * var(--shop-y));overflow:hidden;z-index:4;
+ margin:auto 0;background:#0d1923f5;border:1px solid #e7f1ef30;border-radius:12px;
+ padding:0 14px 10px;box-shadow:0 12px 44px #04112477;backdrop-filter:blur(12px)
+}
+dialog[data-panel=shop] .top{position:static;background:none;padding:6px 0;border-bottom:1px solid #ffffff24}
+dialog[data-panel=shop] h2{font-size:clamp(18px,2.2vw,23px);padding-inline-start:9px;border-inline-start:4px solid var(--life-gold);line-height:1.35}
+dialog[data-panel=shop] button{border:0;border-radius:6px;min-height:44px;backdrop-filter:none;color:#f7f7f5;background:#e6f6ff10}
+dialog[data-panel=shop] .top button{width:44px;padding:0}
+dialog[data-panel=shop] article{display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;min-width:0}
+dialog[data-panel=shop] article>div:first-child{font-size:14px;line-height:1.55;color:var(--life-gold);margin-top:5px}
+dialog[data-panel=shop] small{letter-spacing:0;color:#bfccdf;margin:2px 0 8px;line-height:1.5;font-size:12px}
+dialog[data-panel=shop] .gearItems{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffc56982 transparent}
+dialog[data-panel=shop] .row{min-height:0;gap:4px;margin:0 0 4px;padding:2px;backdrop-filter:none;border:1px solid transparent;border-radius:8px;background:#d1eff50b;font-size:14px}
+dialog[data-panel=shop] .row:last-child{margin-bottom:0}
+dialog[data-panel=shop] .row button{padding:0 9px;gap:9px;white-space:normal;line-height:1.35}
+dialog[data-panel=shop] .row .sample{flex:1;justify-content:start;text-align:start;background:none}
+dialog[data-panel=shop] .sample i{border-radius:50%;border:2px solid #ffffff8a;width:18px;flex:none;aspect-ratio:1;box-shadow:inset 3px 3px 6px #ffffff45}
+dialog[data-panel=shop] .row.selected{border-color:var(--life-gold);background:#70481047}
+dialog[data-panel=shop] .row button:last-child{min-width:84px;color:var(--life-gold)}
+dialog[data-panel=shop] .row button.equipped{color:#8dedce;background:#59deac14}
+dialog[data-panel=shop] button:focus-visible{outline-offset:-2px}
+@media(orientation:landscape) and (max-height:420px){
+ dialog[data-panel=shop][open]{padding:0 9px 6px}
+ dialog[data-panel=shop] .top{padding:2px 0}
+ dialog[data-panel=shop] small{margin:0 0 4px}
+ dialog[data-panel=shop] .row{font-size:13px;margin-bottom:3px;padding:0}
+ dialog[data-panel=shop] .row button{padding:0 6px;gap:6px}
+}
 @media(max-aspect-ratio:1/1){
- dialog[data-panel=shop]{inset:auto 0 0;width:100%;max-width:100%;height:43dvh;border-radius:18px 18px 0 0}
+ dialog[data-panel=shop][open]{inset:auto 0 0;width:100%;max-width:100%;height:43dvh;border-radius:18px 18px 0 0}
 }
 dialog[data-panel=map]{width:min(720px,96vw)}
 dialog[data-panel=map] canvas{max-height:51dvh;cursor:crosshair}

@@ -1,5 +1,5 @@
 import {transfer} from './phoneData.js'
-import {createElement,ArrowLeftRight,Car,Heart,KeyRound,MapPin,Motorbike,Rotate3d,Search,Volume2} from 'lucide'
+import {createElement,ArrowLeftRight,Car,Heart,KeyRound,MapPin,Motorbike,Rotate3d,Search,Volume2,Wallet} from 'lucide'
 import {catalog,marketIndex,sticker,purchase,equip,sell,resale,maintenance,listingFor,currentVehicle,electricVehicle} from './catalog.js'
 import {ils,garageKey} from './fleet.js'
 import {bikes} from './data.js'
@@ -20,9 +20,9 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
  const m=save.market,physical=atDoor||garageOnly
  const tabs={new:t('جديد','New'),used:t('مستعمل','Used'),garage:t('مركباتي','Garage'),favorites:t('المفضلة','Saved'),archive:t('الأرشيف','Archive'),data:t('دليل السوق','Price guide'),life:t('الاقتصاد','Economy')}
  const kind={bike:t('دراجات نارية','Motorcycles'),car:t('سيارات','Cars'),cycle:t('تنقّل خفيف','Cycles')}
- const categoryNames={bicycle:'هوائية',ebike:'هوائية كهربائية',kick:'سكوتر كهربائي',compact:'مدمجة',sedan:'سيدان',van:'نقل',ev:'كهربائية',
-   hatchback:'هاتشباك',crossover:'كروس أوفر',suv:'دفع رياضي',liftback:'ليفتباك',sports:'رياضية',pickup:'بيك أب',luxury:'فاخرة',supercar:'خارقة',
-   sport:'رياضية',superbike:'سوبر بايك',naked:'شوارع',classic:'كلاسيكية',touring:'سياحية',adventure:'مغامرات',motocross:'موتوكروس',cruiser:'كروزر',electric:'كهربائية',
+ const categoryNames={bicycle:'هوائية',ebike:'هوائية كهربائية',kick:'سكوتر كهربائي',compact:'مدمجة',sedan:'سيدان',van:'نقل',ev:'سيارة كهربائية',
+   hatchback:'هاتشباك',crossover:'كروس أوفر',suv:'دفع رياضي',liftback:'ليفتباك',sports:'سيارة رياضية',pickup:'بيك أب',luxury:'فاخرة',supercar:'خارقة',
+   sport:'دراجة رياضية',superbike:'سوبر بايك',naked:'شوارع',classic:'كلاسيكية',touring:'سياحية',adventure:'مغامرات',motocross:'موتوكروس',cruiser:'كروزر',electric:'دراجة كهربائية',
    scooter:'سكوتر','maxi-scooter':'ماكسي سكوتر',enduro:'إندورو',supermoto:'سوبر موتو'}
  const category=k=>t(categoryNames[k]||k,k)
  const dealers={Yamaha:'#6496ff',Kawasaki:'#8cdf63',Honda:'#ff655c',KTM:'#ff8739',Suzuki:'#5bc4ff'}
@@ -52,8 +52,8 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
  const price=r=>tab==='used'?listingFor(r)?.price:tab==='garage'?resale(save,r.key):sticker(r)
  const title=r=>tag(r.name)
  const money=r=>price(r)?tag(ils(price(r))):bikes[r.key]?.unlock?t('جائزة','Prize'):'—'
- body.innerHTML='<div class="mk"><div class="mk-nav">'+Object.entries(tabs).map(([k,v])=>button('tab-'+k,v)).join('')+
-   '<bdi class="mk-cash" dir="ltr"></bdi></div><div class="mk-main"><aside class="mk-left">'+
+ body.innerHTML='<div class="mk"><div class="mk-toolbar"><div class="mk-nav">'+Object.entries(tabs).map(([k,v])=>button('tab-'+k,v)).join('')+
+   '</div><div class="mk-wallet">'+icon(Wallet)+'<bdi class="mk-cash" dir="ltr"></bdi></div></div><div class="mk-main"><aside class="mk-left">'+
    '<label>'+icon(Search)+'<input type="search" placeholder="'+t('ابحث عن طراز','Find a model')+'" aria-label="'+t('البحث','Search')+'"></label>'+
    '<div class="mk-filter"><select aria-label="'+t('الشركة','Manufacturer')+'" id="mk-make"></select><select id="mk-kind" aria-label="'+t('الفئة','Category')+'">'+
    option('',t('الفئة','Type'))+Object.keys(kind).map(k=>option(k,kind[k])).join('')+'<optgroup label="'+t('النوع','Type')+'">'+Object.keys(categoryNames).map(k=>option(k,category(k))).join('')+'</optgroup></select>'+
@@ -63,18 +63,23 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
    '<section class="mk-info"></section></div><div class="mk-life" hidden></div></div>'
  const list=find('.mk-list'),stage=find('.mk-screen'),info=find('.mk-info'),tools=find('.mk-tools')
  const filter=find('input'),make=find('#mk-make'),type=find('#mk-kind'),amount=find('#mk-price')
+ const revealTab=()=>find('.mk-nav [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+ const tabsResize=new ResizeObserver(revealTab)
+ tabsResize.observe(find('.mk-nav'))
  const clearCompare=()=>{comparison=null;confirm=''}
  function switchTab(next,keep=false){
    tab=next;clearCompare()
+   find('.mk').dataset.market=tab
    const life=tab==='life'
    find('.mk-main').hidden=life;find('.mk-life').hidden=!life
    body.querySelectorAll('.mk-nav button').forEach(b=>b.ariaPressed=String(b.dataset.m==='tab-'+tab))
+   revealTab()
    funds()
    stopSound?.()
-   if(life){economy();return}
+   if(life){economy();find('.mk-life').scrollTop=0;return}
    const makes=[...new Set(items(tab).map(r=>r.make))].sort()
    make.innerHTML=option('',t('الشركة','Brand'))+makes.map(v=>option(v,v)).join('')
-   find('.mk-branches').hidden=!['new','used','data'].includes(tab)
+   find('.mk-branches').hidden=!['new','used'].includes(tab)
    if(!keep){filter.value=type.value=amount.value='';key=null;paint=null}
    refresh()
  }
@@ -87,8 +92,10 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
      (!amount.value||price(r)!=null&&price(r)<=limit)&&[r.name,r.trim,r.year,r.category,category(r.category)].join(' ').toLowerCase().includes(q))
    if(tab==='used')results.sort((a,b)=>price(a)-price(b))
    if(!results.some(r=>r.key===key)){key=results[0]?.key;paint=null}
-   list.innerHTML=results.map(r=>button('pick-'+r.key,'<span>'+title(r)+'<small>'+e(tab==='used'?listingFor(r).year:r.year||kind[r.kind])+' · '+e(r.trim||kind[r.kind])+'</small></span><strong>'+money(r)+'</strong>')).join('')||
-     '<p>'+t('لا توجد نتائج','No matches')+'</p>'
+   list.innerHTML=results.map(r=>{
+     const meta=tab==='data'?[r.year,kind[r.kind],category(r.category)]:[tab==='used'?listingFor(r).year:r.year||kind[r.kind],r.trim]
+     return button('pick-'+r.key,'<span>'+title(r)+'<small>'+e(meta.filter(Boolean).join(' · '))+'</small></span><strong>'+money(r)+'</strong>')
+   }).join('')||'<p>'+t('لا توجد نتائج','No matches')+'</p>'
    confirm='';show()
    list.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
  }
@@ -111,7 +118,9 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
    if(!r){
      stage.hidden=true;find('.mk-file').hidden=true;tools.innerHTML=''
      screen.innerHTML=t('اختر مركبة','Select a vehicle')
-     info.innerHTML='<p>'+t('يمكنك البدء بدراجة هوائية مستعملة.','Try a used bicycle.')+'</p>'+trigger('tab-used',tabs.used)
+     info.innerHTML=filter.value||make.value||amount.value||type.value?
+       '<p>'+t('جرّب فئة أو سعرًا آخر.','Try another type or price.')+'</p>'+trigger('clear',t('مسح الفلاتر','Clear filters')):
+       '<p>'+t('يمكنك البدء بدراجة هوائية مستعملة.','Try a used bicycle.')+'</p>'+trigger('tab-used',tabs.used)
      return
    }
    const own=m.units[key],lot=tab==='used'?listingFor(r):null,active=String(garageKey(save))===key&&currentVehicle(save)
@@ -123,13 +132,27 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
      r.price==null&&r.gamePrice&&r.classification==='reference'?status.legacy:status[r.classification]||status.reference
    screen.innerHTML='<div><small>'+e(kind[r.kind])+'　/　'+e(category(r.category))+'</small><h3>'+title(r)+'</h3></div>'+
      button('star',icon(Heart)+'<span class="mk-sr">'+tabs.favorites+'</span>',star?'liked':'')
-   stage.hidden=!drive
+   // The guide contains both playable vehicles and reference records. Give
+   // them the same readable specification sheet, including on short phones.
+   stage.hidden=!drive||tab==='data'
    const file=find('.mk-file')
-   file.hidden=drive
-   if(!drive){
+   file.hidden=drive||tab==='data'
+   if(!file.hidden){
      const facts=Object.entries(r.specs).filter(([k,v])=>v!=null&&fields[k]).slice(0,4)
      file.innerHTML='<small>SANDALA　/　'+e(r.make.toUpperCase())+'</small><h3>'+e(r.model)+'</h3><p>'+e(r.trim)+'</p>'+
        '<div>'+facts.map(([k,v])=>detail(labels[k]||k,v+' '+fields[k])).join('')+'</div>'
+   }
+   if(tab==='data'){
+     tools.innerHTML=''
+     const cost=price(r)?money(r):t('السعر غير متاح','Price unavailable')
+     const context=[r.year,r.trim].filter(Boolean).join(' · ')
+     info.innerHTML='<div class="mk-quote"><div><small>'+e(hint)+'</small><strong>'+cost+'</strong>'+
+       (context?'<bdi dir="ltr">'+e(context)+'</bdi>':'')+'</div><div>'+
+       (drive?trigger('preview',icon(Rotate3d)+t('عرض المركبة','View model')):'<small>'+t('للمقارنة فقط','Reference only')+'</small>')+
+       button('compare',icon(ArrowLeftRight)+t('قارن','Compare'))+'</div></div>'+
+       '<div class="mk-specs">'+specs(r)+'</div>'
+     info.scrollTop=0
+     return
    }
    if(drive){
      view??=studio(stage,bike,save,t('اسحب للتدوير','Drag to orbit'),signal)
@@ -144,11 +167,11 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
        '<div>'+button('rotate',icon(Rotate3d)+'360°')+(isCar?button('inside',icon(Car)+t('المقصورة','Cabin')):'')+
        (key==='bicycle'?'':button('listen',icon(Volume2)+t('الصوت','Sound')))+
        button('compare',icon(ArrowLeftRight)+t('قارن','Compare'))+'</div>'
-   }else tools.innerHTML='<p>'+t('للمقارنة فقط. لم يتوفر مجسّم قابل للقيادة.','Reference only. No playable model available.')+'</p>'+button('compare',icon(ArrowLeftRight)+t('قارن','Compare'))
+   }else tools.innerHTML='<p>'+t('للمقارنة فقط','Reference only')+'</p>'+button('compare',icon(ArrowLeftRight)+t('قارن','Compare'))
    const showPrice=tab==='garage'?t('قيمة البيع','Resale value'):hint
    const preview='<small>'+e(showPrice)+'</small><strong class="mk-price">'+money(r)+'</strong>'+
      (!drive?'<small>'+t('للمقارنة فقط','Reference only')+'</small>':'')+
-     '<p>'+tag([lot?.year||own?.year||r.year||'—',r.trim].filter(Boolean).join(' · '))+'</p>'
+     '<p>'+tag([lot?.year||own?.year||r.year,r.trim].filter(Boolean).join(' · '))+'</p>'
    const credit=resale(save,garageKey(save))
    const missing=price(r)-save.cash
    const allowed=drive&&!bikes[key]?.unlock&&price(r)>0
@@ -208,6 +231,7 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
    info.scrollTop=0
  }
  function compare(){
+   info.scrollTop=0
    if(!comparison||comparison===selected){
      comparison=selected
      info.innerHTML='<h3>'+title(selected)+'</h3><p>'+t('اختر طرازًا ثانيًا من القائمة للمقارنة.','Select a second model from the list.')+'</p>'+button('cancel',t('إلغاء','Cancel'))
@@ -229,6 +253,7 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
    if(sold){switchTab('garage');return}
    remember({key,paint,tab:'garage'})
    sound.cue('purchase')
+   info.scrollTop=0
    info.innerHTML='<div class="mk-key">'+icon(KeyRound)+'<strong>'+t('استلمت المفتاح','Key received')+'</strong>'+title(selected)+tag(m.units[key].reg)+trigger('take',t('اخرج بالمركبة','Drive away'))+'</div>'
  }
  function events(event){
@@ -237,6 +262,11 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
    const i=id.indexOf('-'),cmd=i<0?id:id.slice(0,i),arg=id.slice(i+1)
    sound.cue('focus')
    if(cmd==='tab')return switchTab(arg)
+   if(cmd==='clear')return switchTab(tab)
+   if(cmd==='preview'&&selected?.playable){
+     filter.value=type.value=amount.value=''
+     return switchTab(selected.classification==='retail'?'new':'archive',true)
+   }
    if(cmd==='brand'){
      filter.value=type.value=amount.value=''
      make.value=arg===make.value?'':arg
@@ -291,5 +321,5 @@ export function openMarket({body,save,t,sync,toast,sound,atDoor,garageOnly,choic
  for(const input of [filter,make,amount,type])input.addEventListener('input',refresh,{signal})
  tools.addEventListener('change',ev=>{if(ev.target.matches('input')){paint=ev.target.value;show()}},{signal})
  switchTab(tab,true)
- return ()=>{stopSound?.();controller.abort();view?.dispose()}
+ return ()=>{stopSound?.();tabsResize.disconnect();controller.abort();view?.dispose()}
 }
