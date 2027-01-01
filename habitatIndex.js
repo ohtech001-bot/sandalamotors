@@ -134,6 +134,12 @@ export function neighborhood(data){
    }
    landmarks.push({...l,house})
  }
+ // The walled cemetery: nothing is built, planted or staged inside it.
+ const rest=data.village?.cemetery
+ if(rest){
+   const ground={points:rest.points,box:bounds(rest.points)}
+   sacred.push(ground);extras.push(ground)
+ }
  const occupied=(x,z,r=1,except)=>houses.near(x,z).some(b=>b!==except&&overlaps(b,x,z,r))
  const blocked=(x,z,r=.8)=>houses.near(x,z).some(b=>b.collision!==false&&b.custom?.collision!==false&&overlaps(b,x,z,r))||extras.some(b=>overlaps(b,x,z,r))
  const sanctuary=(x,z,r=1)=>sacred.some(b=>overlaps(b,x,z,r))

@@ -7,8 +7,8 @@ import { bikes, gear, showroomPads } from './data.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { createCheckout } from './checkout.js'
 import studioUrl from './assets/studio/studio_small_09_1k.hdr?url'
-import stoneUrl from './assets/studio/concrete.jpg'
-import woodUrl from './assets/studio/walnut.jpg'
+import stoneUrl from './assets/fast/studio-concrete.webp'
+import woodUrl from './assets/fast/studio-walnut.webp'
 
 const { sin,cos,PI } = Math
 const clamp = T.MathUtils.clamp

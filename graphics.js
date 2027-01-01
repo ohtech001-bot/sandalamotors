@@ -103,7 +103,7 @@ function fitLinks(mesh,rig,imported){
    channel[3*i+1]=stroke*t
    channel[3*i+2]=stroke*t*(front?rig.rake:rig.rearSlope)
  }
- if(imported){
+ if(imported&&!mesh.userData.native){
    for(let i=0;i<pos.count;i++){
      const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i)
      if(x>.18){

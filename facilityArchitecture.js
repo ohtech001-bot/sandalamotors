@@ -507,17 +507,17 @@ function materials(){
    return t
  }
  const stone=new T.MeshStandardMaterial({
-   map:texture(new URL('./assets/masonry/stone.jpg',import.meta.url).href),
-   normalMap:texture(new URL('./assets/masonry/stone-n.jpg',import.meta.url).href,true),
+   map:texture(new URL('./assets/fast/stone.webp',import.meta.url).href),
+   normalMap:texture(new URL('./assets/fast/stone-n.webp',import.meta.url).href,true),
    normalScale:new T.Vector2(.56,.56),roughness:.82})
  const concrete=new T.MeshStandardMaterial({
-   map:texture(new URL('./assets/masonry/concrete.jpg',import.meta.url).href),
+   map:texture(new URL('./assets/fast/concrete.webp',import.meta.url).href),
    roughness:.89})
 
  // Smaller bays use the same view-dependent reflection probe as the
  // village shops. The eye vector is local to each pane, so turning past
  // the facade moves both the reflected street and the rooms behind it.
- const probe=texture(new URL('./assets/masonry/street.jpg',import.meta.url).href)
+ const probe=texture(new URL('./assets/fast/street.webp',import.meta.url).href)
  const dusk={value:0}
  function glazing(transparent=false){
    const mat=new T.MeshStandardMaterial({roughness:.19,metalness:.26,envMapIntensity:.64,

@@ -1,0 +1,29 @@
+#players{display:none}
+body.exploring #hud #players:not([hidden]){
+ position:absolute;display:flex;align-items:center;justify-content:center;gap:7px;right:calc(var(--side-r,3%) + 2px);top:calc(max(3.2dvh,env(safe-area-inset-top)) + var(--radar,112px) + 30px);
+ min-width:58px;min-height:40px;padding:0 12px;border-radius:12px;margin:0;
+ background:#0e1c2deb;border:1px solid #52687c;color:#c5d3df;font:800 14px/1 Cairo,Arial;white-space:nowrap
+}
+#players svg{width:19px;height:19px}
+body.exploring #hud #players.live{border-color:#67dccd;color:#c9f5ee}
+dialog[data-panel=players]{width:min(820px,96vw)}
+.world-grid{display:grid;grid-template-columns:minmax(190px,1fr) 2fr;gap:18px;align-items:start}
+.world-me{display:grid;gap:8px}
+.world-me label{display:block;margin:0;font-size:13px;color:#bcd1df}
+.world-me input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;padding:6px 12px;border-radius:10px;
+ border:1px solid #52687c;background:#0b1826;color:#fff;font:700 16px Cairo,Arial}
+.world-me button,.world-list button,.world-say button{width:auto;min-height:44px;margin:0;border-radius:10px;padding:6px 14px}
+.world-list{display:grid;gap:8px;margin:0 0 12px}
+.world-list p{margin:10px 0;color:#c4d3df}
+.world-list>div{display:flex;align-items:center;gap:10px;background:#192a3c;border:1px solid #33485b;border-radius:12px;padding:7px 12px}
+.world-list bdi{flex:1;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-list span{color:#8fe2d6;font-size:14px}
+.world-say{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.world-say[hidden]{display:none}
+@media(max-height:510px){
+ .world-list>div{padding:4px 8px;gap:7px}
+ .world-say button,.world-list button{font-size:13px;padding:4px 8px}
+ dialog[data-panel=players]{padding-top:8px}
+}
+dialog[data-panel=players],dialog[data-panel=players] bdi{font-family:Cairo,Arial,sans-serif}
+dialog[data-panel=players] .world-me button.primary,dialog[data-panel=players] .world-list button.primary{background:linear-gradient(120deg,#ff6a1c,#ff9f3e);color:#1d1005;border-color:#ffb566}

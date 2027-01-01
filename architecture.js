@@ -305,6 +305,11 @@ export function districts(group,buildings,near,ctx){
      clayHip(shell,sides[reference.roof.side],reference.roof.depth,base+h,near,quality)
      continue
    }
+   if(look?.tile&&ring.length===4){
+     const wide=sides.reduce((a,b)=>a.length>=b.length?a:b)
+     clayHip(shell,wide,Math.abs(area)/wide.length,base+h,near,quality)
+     continue
+   }
    if(!landing)continue
    const {x,z}=b,y=base+h
    if(mosque){

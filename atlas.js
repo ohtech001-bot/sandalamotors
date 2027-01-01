@@ -244,6 +244,13 @@ export function createAtlas(state){
      dot(c,a,b,6,'#205ad7','#fff')
      dot(c,a,b,3,'#ef414e','#ef414e')
    }
+   for(const friend of state.peers?.()||[]){
+     const [a,b]=screen(friend.x,friend.z)
+     dot(c,a,b,full?8:6,'#b98cff','#fff')
+     if(!full)continue
+     c.save();c.textAlign='center';c.font='800 12px Cairo,Arial';c.lineWidth=3.5
+     c.strokeStyle='#0c1b29';c.strokeText(friend.n,a,b-16);c.fillStyle='#e6d8ff';c.fillText(friend.n,a,b-16);c.restore()
+   }
    if(state.parked&&!state.onFootOnly){
      const [x,y]=screen(state.parked.x,state.parked.z)
      dot(c,x,y,10,'#152433','#92e2ca')

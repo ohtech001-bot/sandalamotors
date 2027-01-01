@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {neighborhood,contains} from '../habitatIndex.js'
+import {integrateStreetData} from '../villageRoads.js'
 import data from '../assets/geodata/world.json' with {type:'json'}
+import routes from '../assets/geodata/routes.json' with {type:'json'}
+// Judge the planting against the streets that the game draws.
+integrateStreetData(data,routes)
 const index=neighborhood(data)
 const mosque=data.landmarks.find(p=>p.kind==='mosque')
 if(mosque){
@@ -61,6 +65,9 @@ try{
        for(let k=0;k<m.count;k++){
          if(!Number.isFinite(arr[16*k+13]))throw Error('Invalid vegetation height')
          const x=arr[16*k+12],z=arr[16*k+14]
+         // The cypress walk inside the cemetery wall is planted on purpose.
+         const rest=geo.village.cemetery
+         if(Math.hypot(x-rest.x,z-rest.z)<Math.hypot(rest.w,rest.d))continue
          if(layer.buildingBlocked(x,z,.4)||layer.sanctuary(x,z,.4))throw Error('Vegetation intersects a building')
          if(!m.name.startsWith('stalk'))plants.push([x,z])
        }

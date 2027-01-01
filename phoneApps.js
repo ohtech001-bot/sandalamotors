@@ -69,6 +69,7 @@ export function phoneViews({save,sound,t,getWorld,radio,pictures}){
      job.offer.legs.map((l,i)=>line(name(l.site),i<job.index?icon('Check'):i===job.index?icon('Navigation'):i+1)).join('')+
      line(t('الأجر مع الإكرامية','With tip'),money(job.offer.base+tipNow(job)))+btn('app:maps',icon('MapPinned')+title('maps'),'os-action')+btn('cancel',t('إلغاء الطلب','Cancel order'),'danger'))
    return switcher+(view.offers.map((o,i)=>section(`<div class="os-pay">${money(o.base)} ${o.tip?sub(t('إكرامية','Tip')+' +'+money(o.tip)):sub(t('أجر ثابت','Fixed fare'))}</div>`+
+     (o.cargo?sub(o.cargo.icon+' '+t(o.cargo.ar,o.cargo.en)+(o.best?' · '+t('الأنسب لك','Best for you'):'')):'')+
      (!o.legs[0]?.pickup?line(t('استلام هنا','Collect here'),name(o.shop)):'')+
      o.legs.map(l=>line(l.pickup?t('استلام','Pickup'):t('تسليم','Drop-off'),name(l.site))).join('')+
      line(meters(o.meters),t('مهلة ','Limit ')+clockText(o.limit))+

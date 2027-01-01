@@ -79,6 +79,7 @@ body:not(.riding) header .balance em{width:21px;height:21px;font:bold 17px/19px 
 #loader{display:none}
 .loading #loader{display:grid;align-content:center;justify-items:center;gap:12px;position:absolute;inset:0;background:#08121af2;font-size:18px;z-index:6}
 #loader i{width:min(220px,55vw);height:3px;background:#ffffff30;overflow:hidden}
+#loader.measured i::after{width:calc(6% + 94%*var(--share,0));animation:none;transition:width .35s}
 #loader i::after{content:'';display:block;background:var(--life-gold);width:45%;height:100%;animation:prepare 1.35s ease-in-out infinite alternate}
 @keyframes prepare{to{transform:translateX(-124%)}}
 .loading header{visibility:hidden}

@@ -173,7 +173,10 @@ export function createPatrol(scene,geo,net,habitat,height,{save,toast,t,sync,onC
      // A car left far behind leaves the scene and another is sent closer.
      if(dist>190&&!u.visible)u.gone=true
      seen||=u.visible
-     close||=u.visible&&dist<7.5
+     // Parked at the end of its route, the crew walks the last stretch to a
+    // rider who has stopped off the street in plain sight.
+    const arrived=!!u.path&&!u.block&&u.v<.5&&u.path.meters-u.d<3.3
+    close||=u.visible&&(dist<7.5||arrived&&dist<34)
      nearest=Math.min(nearest,dist)
      const gain=clamp(1-dist/140,0,1)*(u.visible?1:.58)
      if(gain>p.siren){

@@ -85,7 +85,7 @@ try{
     const physicsMm=Math.round(spec.wheelbase*1000)
     return {id,name,brand:b.brand,type:b.type,
       kind:!frame?'procedural':name===source?'source':'stand-in',
-      base:file||'coachwork.js',geometryGroup:groups[geometry][0].id,
+      base:file||'boulevard.js',geometryGroup:groups[geometry][0].id,
       triangles,meshMm,physicsMm,deltaMm:meshMm-physicsMm}
   })
   const tally=key=>Object.fromEntries(Object.entries(Object.groupBy(catalog,r=>r[key])).map(([k,v])=>[k,v.length]))

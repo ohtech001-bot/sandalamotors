@@ -333,7 +333,9 @@ export function createSmartphone({save,sound,t,sync,slot,getWorld,action,clearKe
    }
  }
  function orders(d,dt){
-   if(d.state.job||d.touring||d.state.patrol.active||app)return
+   // Good couriers stay busy: the next request follows soon after a drop.
+   if(d.state.job){nextOffer=Math.min(nextOffer,14);return}
+   if(d.touring||d.state.patrol.active||app)return
    nextOffer-=dt
    if(nextOffer>0)return
    nextOffer=140
@@ -342,7 +344,7 @@ export function createSmartphone({save,sound,t,sync,slot,getWorld,action,clearKe
    const key=[offer.shop.id,offer.legs.at(-1).site.id,save.courier.count,offer.walking].join()
    if(lastOffer===key)return
    lastOffer=key
-   if(!message(save,'delivery',t('طلب توصيل متاح','Delivery request'),t(offer.shop.ar,offer.shop.en)+' · '+ils(offer.base),2))return
+   if(!message(save,'delivery',t('طلب توصيل متاح','Delivery request'),(offer.cargo?offer.cargo.icon+' '+t(offer.cargo.ar,offer.cargo.en)+' · ':'')+t(offer.shop.ar,offer.shop.en)+' · '+ils(offer.base+offer.tip),2))return
    quote={id:device.serial,world:d,vehicle:d.p.vehicle?.key,x:d.p.x,z:d.p.z,offer}
    sync()
  }

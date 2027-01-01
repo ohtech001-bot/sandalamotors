@@ -1,4 +1,5 @@
-import {clockText,tipNow,handoffSpeed,handoffRadius,currentTrip} from './dispatch.js'
+import {clockText,tipNow,handoffSpeed,handoffRadius,currentTrip,rating} from './dispatch.js'
+import {traitName,traitAdvice} from './goods.js'
 import './orderDesk.css'
 
 const nameOf=(t,s)=>t(s.ar,s.en||s.ar)
@@ -56,13 +57,13 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
  const offersHtml=cards.map((offer,i)=>{
    const destinations=offer.legs.filter(l=>!l.pickup).map(l=>label(l.site))
    return '<button type="button" data-offer="'+i+'" aria-pressed="'+(i===0)+'">'+
-     '<span class="order-type type-'+offer.tier+'">'+((roles[offer.jobType]||'')+' · '+category(t,offer))+'</span>'+
+     '<span class="order-type type-'+offer.tier+'">'+[offer.best&&!job?'<mark>'+t('الأنسب لك','Best for you')+'</mark>':roles[offer.jobType],category(t,offer),offer.cargo&&offer.cargo.trait!=='dry'?traitName(offer.cargo.trait,t):''].filter(Boolean).join(' · ')+'</span>'+
      '<span class="order-range">'+distance(offer.meters,t)+' · <bdi dir="ltr">'+clockText(job?.remaining??offer.limit)+'</bdi></span>'+
-     '<b>'+label(offer.shop)+'</b>'+payout(job?offer.base+tipNow(job):offer.base+offer.tip)+
+     '<b>'+(offer.cargo?offer.cargo.icon+' ':'')+label(offer.shop)+'</b>'+payout(job?offer.base+tipNow(job):offer.base+offer.tip)+
      '<span class="order-to">'+arrow+destinations.join(' '+arrow+' ')+'</span></button>'
  }).join('')
  menu.panel('dispatch',job?t('الطلب الحالي','Current order'):t('طلبات التوصيل','Delivery orders'),
-   '<div class="order-totals"><span>'+t('طلبات مكتملة','Delivered')+' <b>'+fmt(stats.count)+'</b></span><span>'+t('أرباح التوصيل','Courier earnings')+' '+payout(stats.coins)+'</span></div>'+
+   '<div class="order-totals"><span>'+t('طلبات مكتملة','Delivered')+' <b>'+fmt(stats.count)+'</b></span><span>'+t('أرباح التوصيل','Courier earnings')+' '+payout(stats.coins)+'</span>'+(stats.rated?'<span>★ <b>'+rating(stats).toFixed(1)+'</b></span>':'')+'</div>'+
    '<div class="order-desk"><section class="order-list">'+offersHtml+
    (job?'<p class="order-next"></p><button type="button" data-abandon>'+t('إلغاء الطلب','Cancel order')+'</button>':'')+
    '</section><section class="order-detail"><canvas width="640" height="270" aria-label="'+t('مسار الطلب على الخريطة','Order route preview')+'"></canvas>'+
@@ -84,13 +85,12 @@ export function openOrders({menu,save,offers,roads,job,liveRoute,accept,cancel,s
        '<span>'+t('أجر ثابت للتسليمين معًا','Fixed total for both drops')+' '+payout(current.base)+'</span>':
        '<span>'+t('الأجر','Fare')+' '+payout(current.base)+'</span><span>'+
        t('إكرامية الزبون','Customer tip')+' '+payout(job?tipNow(job):current.tip)+'</span>'
-   const product=({
-     pizza:t('بيتسا ساخنة','Hot pizza'),liwan:t('قهوة وحلوى','Coffee and dessert'),
-     piano:t('مشروبات باردة','Cold drinks'),nursery:t('شتلات','Plants'),
-     deli:t('طلب الملحمة','Butcher’s order'),produce:t('خضار وفاكهة','Fruit and vegetables'),
-     market:t('مشتريات','Groceries'),bakery:t('مشتريات','Groceries'),wash:t('مواد تنظيف','Cleaning supplies')
-   })[current.shop.trade]||t('طرد','Parcel')
-   desk.querySelector('.order-detail p').textContent=product+' · '+t('اقترب من الزبون وخفّف إلى 5 كم/س داخل العلامة.','Meet the customer at the marker and slow to 5 km/h.')
+   const cargo=current.cargo,bag=desk.querySelector('.order-detail p')
+   const product=document.createElement('strong'),note=document.createElement('span')
+   product.textContent=cargo?t(cargo.ar,cargo.en):t('طرد','Parcel')
+   note.textContent=[cargo&&traitAdvice(cargo.trait,t),cargo&&'«'+t(cargo.note.ar,cargo.note.en)+'»'].filter(Boolean).join(' · ')||
+     t('اقترب من الزبون وخفّف إلى 5 كم/س داخل العلامة.','Meet the customer at the marker and slow to 5 km/h.')
+   bag.replaceChildren(product,note)
    confirm.textContent=job?t('تابع التوصيل','Resume delivery'):pickup?t('قبول الطلب','Accept order'):t('استلم وانطلق','Collect and ride')
    draw()
  }
@@ -132,5 +132,5 @@ export function deliveryMessage(result,t){
  if(result.type==='expired')return t('انتهى الوقت · لم يكتمل الطلب','Time out · order missed')
  if(result.type==='collected')return t('استلمت الطلب · اتبع المسار','Collected · follow the route')
  if(result.type==='next')return t('تم التسليم الأول · تابع إلى الوجهة الثانية','First drop complete · ride to the second')
- return t('تم التوصيل','Delivered')+'  +'+fmt(result.paid)+' ₪'+(result.tip?t(' منها إكرامية ',' · Tip included ')+fmt(result.tip)+' ₪':'')
+ return t('تم التوصيل','Delivered')+(result.stars?' '+'★'.repeat(result.stars):'')+'  +'+fmt(result.paid)+' ₪'+(result.tip?t(' منها إكرامية ',' · Tip included ')+fmt(result.tip)+' ₪':'')
 }

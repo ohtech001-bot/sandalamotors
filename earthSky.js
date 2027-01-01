@@ -2,7 +2,7 @@ import * as T from 'three'
 import {visorRain} from './atmosphere.js'
 import {weatherVolume} from './stormSky.js'
 import {airLight} from './daylight.js'
-import environment from './horizon.png'
+import environment from './assets/fast/horizon.webp'
 import {geo,height} from './geo.js'
 import {sampleGrid} from './data.js'
 

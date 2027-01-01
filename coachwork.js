@@ -38,7 +38,7 @@ const radial=(x,a,r)=>[x,sin(a)*r,cos(a)*r]
 
 // Accumulate indexed strips per finish, keeping the draw count independent
 // of the number of spokes, tread blocks, bolts, cables and cooling fins.
-class Parts {
+export class Parts {
   vertices=[]
   colors=[]
   indices=[]
@@ -208,7 +208,7 @@ function lettering(g,spec,tailY,tailZ,curve,scoot){
   g.add(new T.Mesh(geo,material))
 }
 
-function wheel(z,r,w,rim,{tread,retro,low,small,paint,power}){
+export function wheel(z,r,w,rim,{tread,retro,low,small,paint,power}){
   const hub=new T.Group(),rubber=new Parts(),metal=new Parts(),stripe=new Parts()
   const front=z!==0,edge=w*.84
   const spin=(layer,c,profile,n=72)=>layer.grid(c,profile.length,n,(i,j)=>radial(profile[i][0],j*tau/n,profile[i][1]),true,true)

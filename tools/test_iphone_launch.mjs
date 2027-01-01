@@ -1,17 +1,19 @@
-// Run after build. Simulate an iPhone Home Screen launch with rotation locked.
+// Run after build. Simulate an iPhone or iPad Home Screen launch with rotation locked. Pass --ipad for the tablet.
 // Touch physical screen coordinates to test the browser's rotated hit testing.
 import {chromium,webkit,devices} from 'playwright'
 import assert from 'node:assert/strict'
 import {createRoomServer} from '../server.mjs'
 
-const apple=process.argv.includes('--webkit')
+const apple=process.argv.includes('--webkit'),pad=process.argv.includes('--ipad')
+const [W,H]=pad?[820,1180]:[390,844]
 const browser=apple?await webkit.launch():await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const site=createRoomServer()
 await new Promise(done=>site.listen(0,'127.0.0.1',done))
 const base='http://127.0.0.1:'+site.address().port+'/'
 const name=apple?'webkit':'chrome'
 try{
- const phone=await browser.newPage({...devices['iPhone 13'],viewport:{width:390,height:844},deviceScaleFactor:1,serviceWorkers:'block'})
+ const phone=await browser.newPage({...(pad?{hasTouch:true,isMobile:!apple,userAgent:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'}:devices['iPhone 13']),viewport:{width:W,height:H},deviceScaleFactor:1,serviceWorkers:'block'})
+ if(pad)await phone.addInitScript(()=>Object.defineProperties(navigator,{platform:{value:'MacIntel'},maxTouchPoints:{value:5}}))
  phone.setDefaultTimeout(45000)
  const errors=[]
  phone.on('pageerror',e=>{errors.push(e.message);console.error(e.message,e.stack)})
@@ -58,7 +60,7 @@ try{
    return height>width?[width-y,x]:[x,y]
  }
  const tap=async selector=>phone.touchscreen.tap(...await point(selector))
- await check(390,844)
+ await check(W,H)
  await outer.evaluate(el=>{
    el.style.setProperty('--top','47px')
    el.style.setProperty('--bottom','34px')
@@ -76,7 +78,7 @@ try{
  assert.deepEqual(await frame.evaluate(()=>{
    const c=document.querySelector('body>canvas')
    return [c.clientWidth,c.clientHeight]
- }),[844,390])
+ }),[H,W])
  assert.ok(await frame.evaluate(()=>{
    const pad=getComputedStyle(document.querySelector('#touch'))
    return parseFloat(pad.paddingLeft)>=47&&parseFloat(pad.paddingRight)>=34

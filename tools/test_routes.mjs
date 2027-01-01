@@ -69,7 +69,7 @@ test('Street profiles preserve the surveyed centrelines and constrain one-way wi
  assert.equal(g.roads.filter(r=>r.oneway).length,25)
  assert.equal(g.roads.filter(r=>r.roundabout).length,6)
  for(const [i,r] of g.roads.entries()){
-   if(r.estimated){assert.ok(['s1','s2','s3'].includes(r.id));continue}
+   if(r.estimated){assert.ok(['s1','s2','s3','s4'].includes(r.id));continue}
    const source=world.roads[i]
    const idx={w123803812:5,w123803815:14}[r.id]
    if(idx){
@@ -142,7 +142,7 @@ test('Street labels, arrival points and links match the playable roads in both d
  const turn=guidance(path,west,{geo:g,net})
  assert.equal(turn.street?.ar,'شارع جابر بن حيان')
  assert.equal(turn.direction,'right')
- assert.equal(links.length,3)
+ assert.equal(links.length,4)
  for(const r of links){
    const d=lengthOf(r.points)
    const a=onLine(r.points,0),b=onLine(r.points,d)
@@ -155,7 +155,7 @@ test('Street labels, arrival points and links match the playable roads in both d
  }
 })
 
-test('All 872 connected nodes have shortest directed outward and return paths, with no jumps across gaps',()=>{
+test('All 875 connected nodes have shortest directed outward and return paths, with no jumps across gaps',()=>{
  const out=distances(false),back=distances(true)
  let reached=0
  for(const [i,n] of net.nodes.entries()){
@@ -171,7 +171,7 @@ test('All 872 connected nodes have shortest directed outward and return paths, w
    near(from.meters,back[i])
    reached++
  }
- assert.equal(reached,872)
+ assert.equal(reached,875)
  assert.equal(net.nodes.length-reached,5)
 })
 

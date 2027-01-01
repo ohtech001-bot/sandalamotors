@@ -1,5 +1,6 @@
 import {contains,generator} from './habitatIndex.js'
 import {streetBay} from './streetPorch.js'
+import {filmLook} from './filmFacades.js'
 
 // Paired finishes for the Blender walls and the surrounding balcony returns.
 // Tints multiply the light already in the source stone/stucco textures.
@@ -18,7 +19,9 @@ export function residence(id,x=0,z=0){
  const [paint,stone]=finishes[x>112&&z< -85?[0,1,2,7][n%4]:n]
  const dark=[0x343536,0x585952,0x5f5047,0x615348][Math.floor(random()*4)]
  const cantilever=random()<.7?.59+random()*.55:0
- return {paint,stone,dark,cantilever,shades:random(),age:random()}
+ const shades=random(),age=random(),film=filmLook(id)
+ return {paint:film?.paint??paint,stone:film?.stone??stone,dark,cantilever,shades,age:film?.age??age,
+   courses:film?.courses,tile:film?.tile}
 }
 
 // Some houses retain arched entrances and verandas but have square
@@ -277,7 +280,7 @@ export function roofLife(b,front,area,y,look,near,quality,add){
      const tank=age>.86?0xedebe0:0x333434
      add('drum',tank,x,y+.693,z,.573,1.41,.573)
      add('drum',iron,x,y+1.419,z,.398,.105,.398)
-     if(quality)for(const h of [.31,.61,1.01])add('drum',tank,x,y+h,z,.594,.054,.594)
+     if(quality)for(const h of quality>1?[.31,.61,1.01]:[.61])add('drum',tank,x,y+h,z,.594,.054,.594)
    }else if(kind==='dish'){
      add('box',iron,x,y+.534,z,.057,1.106,.067)
      add('drum',0xe2dfd6,x,y+1.044,z+.128,.51,.069,.512,0,.977)

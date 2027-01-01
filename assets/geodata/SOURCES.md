@@ -49,6 +49,12 @@ There are 893 ordinary exterior footprints and one separately modelled mosque. O
 
 OSM outlines take precedence. The compiler drops duplicate and tiny fragments. 129 footprints are trimmed to protect road, public-site or neighbouring building clearance. 176 elongated outlines suggest covered agricultural structures. The chosen greenhouse treatment is unverified. The 11 footprints inside the school grounds are represented as school buildings. Every height in this snapshot is estimated. No accepted OSM height or storey values and no positive Microsoft heights were found. Wall materials, exterior details, window placement, trees, vehicles and people are artistic.
 
+### Estimated village layout
+
+The open footprints leave gaps where Sandala is built up. `infill.json` adds 122 houses there. Each one reuses the outline of a surveyed Sandala house, turned to its street, and is marked `estimated`. Their exact positions are not surveyed and nothing was traced. `world.json` is unchanged. `node tools/complete_village.mjs` rebuilds the file.
+
+`villagePlan.js` divides the farmland into long narrow strips. Strip bearings, olive rows and ploughed soil follow general visual observation of the village. The wall, gates, fence, canopy and trees of the cemetery by the east road follow the owner's film. Its depth and its graves are estimated. Crops follow the local Sentinel greenness where it is conclusive. Individual field boundaries are invented. Four short street links, `s1` to `s4`, close gaps in the OpenStreetMap network and are marked `estimated`.
+
 ## Terrain and planting
 
 [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), SRTM and GMTED2010 data courtesy of the U.S. Geological Survey. See [source attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) and the [Skadi N32E035 elevation tile](https://s3.amazonaws.com/elevation-tiles-prod/skadi/N32/N32E035.hgt.gz). The cached tile carries no precise local acquisition date. One arcsecond of sampling corresponds to about 26 × 31 m here. Bilinear resampling to 25 m spacing and a 36 m Gaussian filter limit noise, roof returns and abrupt grade changes. Actual vertical accuracy varies. Kerbs, cuttings, drainage and individual road elevations need field verification.

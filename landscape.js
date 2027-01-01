@@ -23,6 +23,11 @@ export function landscapeMode(onChange){
  const touch=matchMedia('(any-pointer: coarse), (hover: none)')
  const portrait=matchMedia('(orientation: portrait)')
  const iphoneGame=document.documentElement.hasAttribute('data-iphone-game')
+ // Inside the rotated Safari page, fullscreen belongs to the outer document.
+ const tab=document.documentElement.dataset.iphoneGame==='tab'
+ const installedGame=iphoneGame&&!tab
+ const host=tab?window.parent.document:document
+ const page=document.documentElement
  const handheld=()=>touch.matches||navigator.maxTouchPoints>0||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
  function mustTurn(){
    if(iphoneGame)return false
@@ -38,17 +43,17 @@ export function landscapeMode(onChange){
  const button=document.getElementById('turnFull')
  const heading=document.getElementById('turnTitle')
  const detail=document.getElementById('turnDetail')
- const root=/** @type {HTMLElement & {webkitRequestFullscreen?:()=>void,webkitRequestFullScreen?:()=>void}} */(document.documentElement)
+ const root=/** @type {HTMLElement & {webkitRequestFullscreen?:()=>void,webkitRequestFullScreen?:()=>void}} */(host.documentElement)
  const doc=/** @type {Document & {webkitFullscreenElement?:Element,webkitCurrentFullScreenElement?:Element,
-   webkitIsFullScreen?:boolean,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void,webkitCancelFullScreen?:()=>void}} */(document)
+   webkitIsFullScreen?:boolean,webkitFullscreenEnabled?:boolean,webkitExitFullscreen?:()=>void,webkitCancelFullScreen?:()=>void}} */(host)
  const installedFull=matchMedia('(display-mode: fullscreen)')
  const nativeFull=()=>!!(doc.fullscreenElement||doc.webkitFullscreenElement||doc.webkitCurrentFullScreenElement||doc.webkitIsFullScreen)
- const isFull=()=>iphoneGame||nativeFull()||installedFull.matches
+ const isFull=()=>installedGame||nativeFull()||installedFull.matches
  // Some WebKit versions expose a method without the corresponding enabled flag.
  const standard=()=>typeof root.requestFullscreen==='function'&&doc.fullscreenEnabled!==false
  const webkit=()=>(doc.webkitFullscreenEnabled??doc.fullscreenEnabled)===false?null:
    root.webkitRequestFullscreen||root.webkitRequestFullScreen
- const supported=()=>!iphoneGame&&(standard()||typeof webkit()==='function')
+ const supported=()=>!installedGame&&(standard()||typeof webkit()==='function')
  let attempted=false,pending
  let blocked=false
  const t=(ar,en)=>document.documentElement.lang==='en'?en:ar
@@ -89,7 +94,7 @@ export function landscapeMode(onChange){
      if(!exit)throw new Error('Fullscreen exit unavailable')
      return changeDisplay(()=>exit.call(doc))
    }
-   if(iphoneGame||installedFull.matches)return
+   if(installedGame||installedFull.matches)return
    if(standard()){
      try{return await changeDisplay(()=>root.requestFullscreen({navigationUI:'hide'}))}
      catch(error){
@@ -139,8 +144,9 @@ export function landscapeMode(onChange){
    // Rotating while reading the install steps must not cover the open dialog.
    if(panel.hasAttribute('open')||install?.hasAttribute('open'))return
    heading.textContent=t('أدر هاتفك أفقيًا','Turn your phone sideways')
-   detail.textContent=t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.')
-   button.textContent=t('فتح بملء الشاشة','Open fullscreen')
+   detail.textContent=button.hidden?t('فعّل التدوير التلقائي ثم أمسك الهاتف بالعرض.','Enable auto-rotate, then hold your phone horizontally.'):
+     t('اضغط أي مكان وسنقلب شاشة هاتفك إلى الوضع الأفقي.','Tap anywhere and your phone screen will switch to landscape.')
+   button.textContent=t('العب بالعرض','Play in landscape')
    if(panel.showModal)panel.showModal()
    else {panel.setAttribute('open','');heading.focus()}
    lock()
@@ -148,9 +154,14 @@ export function landscapeMode(onChange){
  panel.oncancel=e=>e.preventDefault()
  panel.onclose=()=>{if(blocked)update()}
  install?.addEventListener('close',()=>{if(blocked)update()})
+ // One tap anywhere turns an Android screen: fullscreen first, then the lock.
+ panel.addEventListener('click',event=>{
+   if(button.hidden||event.target instanceof Element&&event.target.closest('button,a'))return
+   button.click()
+ })
  button.onclick=async()=>{
    try{await fullscreen()}catch{
-     if(root.hasAttribute('data-installable'))detail.textContent=t('اضغط «تثبيت اللعبة» وافتحها من أيقونتها، أو أدر الهاتف للعب هنا.','Tap “Install game” and open it from its icon, or rotate your phone to play here.')
+     if(page.hasAttribute('data-installable'))detail.textContent=t('اضغط «تثبيت اللعبة» وافتحها من أيقونتها، أو أدر الهاتف للعب هنا.','Tap “Install game” and open it from its icon, or rotate your phone to play here.')
    }
    update()
    if(blocked)heading.focus()
@@ -168,8 +179,8 @@ export function landscapeMode(onChange){
    lock()
  }
  function displayChanged(){
-   root.toggleAttribute('data-fullscreen',isFull())
-   root.toggleAttribute('data-can-fullscreen',supported()&&(!installedFull.matches||nativeFull()))
+   page.toggleAttribute('data-fullscreen',isFull())
+   page.toggleAttribute('data-can-fullscreen',supported()&&(!installedFull.matches||nativeFull()))
    document.querySelector('header [data-a=full]')?.setAttribute('aria-pressed',String(isFull()))
    update()
    if(isFull())lock()
@@ -183,8 +194,8 @@ export function landscapeMode(onChange){
  window.addEventListener('focus',update)
  window.visualViewport?.addEventListener('resize',update)
  window.addEventListener('pageshow',()=>{displayChanged();if(!blocked&&!isFull())lock()})
- document.addEventListener('fullscreenchange',displayChanged)
- document.addEventListener('webkitfullscreenchange',displayChanged)
+ doc.addEventListener('fullscreenchange',displayChanged)
+ doc.addEventListener('webkitfullscreenchange',displayChanged)
  installedFull.addEventListener?.('change',displayChanged)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){update();lock()}})
  orientation?.addEventListener?.('change',update)

@@ -189,9 +189,9 @@ function roomService(now){
 }
 
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript',
- '.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg',
+ '.webmanifest':'application/manifest+json','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp',
  '.woff2':'font/woff2','.woff':'font/woff','.json':'application/json','.geojson':'application/geo+json',
- '.glb':'model/gltf-binary','.wav':'audio/wav','.mp3':'audio/mpeg','.webm':'video/webm','.hdr':'application/octet-stream',
+ '.glb':'model/gltf-binary','.wav':'audio/wav','.mp3':'audio/mpeg','.webm':'video/webm','.hdr':'application/octet-stream','.pack':'application/octet-stream',
  '.txt':'text/plain; charset=utf-8','.md':'text/plain; charset=utf-8'}
 function publicFiles(){
   const root=fileURLToPath(new URL('./dist/',import.meta.url))

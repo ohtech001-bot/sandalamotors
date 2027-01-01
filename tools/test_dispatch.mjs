@@ -64,9 +64,11 @@ test('a delivery detour updates the active map without changing the quote or pas
 })
 const stopped=leg=>({...leg.site.stop,v:0})
 
-test('All nine shops and the parcel office have three distinct, connected jobs',()=>{
+test('Every shop that sells something has three distinct, connected jobs. The car wash has none',()=>{
  assert.equal(shops.length,9)
- for(const shop of [...shops,route.stops.find(s=>s.id==='parcel')]){
+ const wash=shops.find(s=>s.trade==='wash')
+ assert.deepEqual(get(wash.stop,[wash]),[])
+ for(const shop of [...shops.filter(s=>s!==wash),route.stops.find(s=>s.id==='parcel')]){
    const local=get(shop.stop,[shop])
    assert.deepEqual(local.map(o=>o.tier),[0,1,2],shop.ar)
    assert.equal(new Set(local.map(o=>o.legs[0].site.id)).size,3,shop.ar)
@@ -127,7 +129,7 @@ test('A double order requires pickup and both destinations, and pays just once',
  completeOrder(save,paid)
  assert.ok(writeSave(save))
  const copy=readSave(defaults)
- assert.deepEqual(copy.courier,{count:1,coins:paid.paid,tips:paid.tip})
+ assert.deepEqual(copy.courier,{count:1,coins:paid.paid,tips:paid.tip,stars:paid.stars,rated:1})
  assert.equal(copy.cash,500+paid.paid)
  assert.ok(!Object.hasOwn(copy,'job'))
 })

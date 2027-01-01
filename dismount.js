@@ -2,7 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {bikes,gear,height} from './data.js'
 import {carryPhone,checkScreen,reachPocket} from './handsetProp.js'
-import {streetClothes,streetHead} from './streetAvatar.js'
+import {streetClothes,streetHead} from './riderBody.js'
 import {courierBackpack} from './courierCase.js'
 import {walkPace,runPace} from './footTravel.js'
 
@@ -90,7 +90,6 @@ function racingSuit(root,main,accent){
 function buildSuit(root,save,onFoot=false){
   const main=gear[save.suit][1],helmet=gear[save.helmet]?.[1]??gear[0][1]
   const accent=save.colors?.[save.id]||bikes[save.id]?.color||0x765337
-  const clothes=save.suit===4?streetClothes(section,root,main):racingSuit(root,main,accent)
   const lacquer=new T.MeshStandardMaterial({vertexColors:true,roughness:.185,metalness:.31})
   const head=section(root,lacquer)
   head.rings(helmet,[[-.144,.072,.091,-.036],[-.133,.127,.158,-.037],[-.096,.149,.177,-.027],
@@ -111,7 +110,8 @@ function buildSuit(root,save,onFoot=false){
   visor.position.set(0,.009,-.011)
   const skull=head.make()
   skull.add(visor)
-  return {...clothes,skull,face:onFoot?streetHead(section,root):null}
+  const street=save.suit===4,clothes=street?streetClothes(root,main,skull):racingSuit(root,main,accent)
+  return {fit:null,...clothes,skull,face:onFoot?streetHead(root):null}
 }
 
 function racingLimbs(root,main,accent,leather){
@@ -259,7 +259,8 @@ function pose(actor,spec,swing,goal,t,reverse,stride){
   torso.position.copy(center)
   torso.rotation.set(-bendAngle,yaw+sway,roll-.126*sin(slide*PI),'YXZ')
   const anchor=(x,y,z)=>vec(x,y,z).applyQuaternion(torso.quaternion).add(center)
-  skull.position.copy(anchor(0,.522,-.02)).add(rotated(0,.175,-.062-.075*(1-rise),yaw))
+  const fit=actor.fit
+  skull.position.copy(anchor(0,.522,fit?fit.head+.034:-.02)).add(rotated(0,.175,(fit?-.034:-.062)-.075*(1-rise),yaw))
   skull.rotation.set(-.036-.131*sin(slide*PI)-.23*lift+(step.nod||0),yaw+(step.look||0)+.43*sin(PI*ease(1.15,2.4,t))-.32*lift,-.05*sin(slide*PI),'YXZ')
   if(actor.face){
     skull.visible=t<firstStep*.84
@@ -286,10 +287,10 @@ function pose(actor,spec,swing,goal,t,reverse,stride){
     foot.position.copy(ankle)
     const pitch=step.pitch?.(s)??-2*(ankle.y-.09)
     foot.rotation.set(-.24*(1-rise)-.34*swingOut+pitch*walk,yaw-s*.055,0,'YXZ')
-    const shoulder=anchor(s*.218,.477,.012)
+    const shoulder=fit?anchor(s*fit.shoulder[0],fit.shoulder[1],fit.shoulder[2]):anchor(s*.218,.477,.012)
     const hand=vec(s*spec.reach,spec.bar,spec.gripZ)
     const reach=s>0?ease(.28,1.6,t):ease(.93,1.98,t)
-    const relaxed=shoulder.clone().add(rotated(s*(.071-.037*running),
+    const relaxed=shoulder.clone().add(rotated(s*((fit?.05:.071)-.037*running),
       -.539+.052*abs(step.arms)+(.195+.075*Math.max(0,s*step.arms))*running,
       -.093-.114*running+s*(.213+.135*running)*step.arms,yaw))
     hand.lerp(relaxed,reach)
@@ -460,7 +461,7 @@ export function walkingRider(scene,ground){
      yaw:0,running,push,look:idle*.34*sin(clock*.37)*Math.max(0,sin(clock*.83)),nod:push*-.45+idle*.03*sin(clock*.61),
      roll:-.033*sway+bank-.022*shiftWeight,arms:-cos(a)*amount,phone:off?0:clamp(p.phone||0)}
    center.x-=sway*(.027-.015*running)-.024*shiftWeight+bank*.16
-   center.y=.944+(1-amount)*.0035*sin(clock*2.7)-amount*(.028+.026*cos(a*2)+.039*running*sin(a*2))
+   center.y=(actor.fit?.962:.944)+(1-amount)*.0035*sin(clock*2.7)-amount*(.028+.026*cos(a*2)+.039*running*sin(a*2))
    for(const side of [-1,1]){
      const u=(phase+(side>0?.5:0))%1
      const v=clamp((u-stance)/(1-stance))

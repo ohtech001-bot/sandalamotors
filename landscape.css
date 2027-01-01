@@ -3,7 +3,7 @@
  height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;overflow:auto;overscroll-behavior:contain;
  border:0;border-radius:0;margin:0;padding:18px 26px 6vh;
  padding:max(18px,env(safe-area-inset-top)) 26px max(6dvh,calc(env(safe-area-inset-bottom) + 12px));
- text-align:center;background:linear-gradient(#0310200d,#07111f44 31%,#07111ff5 69%,#07111f),#07111f url('./assets/sandala-sunset.png') 23% center/cover;color:white
+ text-align:center;background:linear-gradient(#0310200d,#07111f44 31%,#07111ff5 69%,#07111f),#07111f url('./assets/fast/sandala-sunset.webp') 23% center/cover;color:white
 }
 /* Keep the game laid out for the next landscape frame, even in older
    WebViews that lack a native modal dialog. */

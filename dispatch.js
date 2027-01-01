@@ -1,5 +1,6 @@
 import {transfer} from './phoneData.js'
 import {courierTip} from './rideIncome.js'
+import {delivers,demand,packOrder,service} from './goods.js'
 // Orders are local game missions. Only completed runs enter the save file.
 // Each leg uses the world's navigator, including one-way streets and bends.
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -19,7 +20,8 @@ export function deliveryFare(tier,meters,account,vehicle){
  return {base,tip}
 }
 
-export function makeOffers({start,shops,destinations,route,round=0,walking=false,vehicle=null,account=null}){
+export function makeOffers({start,shops,destinations,route,round=0,walking=false,vehicle=null,account=null,hour=null,last=null}){
+ /** @type {any[]} */
  const options=[]
  const paths=new Map()
  function trace(from,to){
@@ -27,8 +29,12 @@ export function makeOffers({start,shops,destinations,route,round=0,walking=false
    if(!paths.has(key))paths.set(key,route(from.stop||from,to.stop))
    return paths.get(key)
  }
- const stores=shops.map(shop=>({shop,path:trace(start,shop)}))
-   .filter(s=>s.path).sort((a,b)=>a.path.meters-b.path.meters)
+ // Only places that sell something deliver. Near shops come first, pulled
+ // forward when their food is in demand and back right after an order there.
+ const reachable=shops.filter(delivers).map(shop=>({shop,path:trace(start,shop),wish:demand(shop,hour)})).filter(s=>s.path)
+ const open=reachable.filter(s=>s.wish>0)
+ const rank=s=>(s.path.meters+120)/(s.wish||.5)*(s.shop.id===last?1.8:1)
+ const stores=(open.length>=Math.min(3,reachable.length)?open:reachable).sort((a,b)=>rank(a)-rank(b))
  if(!stores.length)return options
  const taken=new Set()
  for(let tier=0;tier<3;tier++){
@@ -63,8 +69,13 @@ export function makeOffers({start,shops,destinations,route,round=0,walking=false
    const limit=Math.ceil((24+legs.length*14+meters/cruise)/5)*5
    const {base,tip}=deliveryFare(tier,meters,account,vehicle)
    const jobType=contract?'contract':farm?'farm':van?'freight':car?'car':walking?'walk':bicycle?'cycle':scooter?'scooter':'moto'
-   options.push({shop,walking,tier,legs,meters,limit,base,tip,jobType:account?jobType:undefined})
+   const cargo=packOrder(shop,{hour,vehicle,walking,seed:round*3+tier})
+   options.push({shop,walking,tier,legs,meters,limit,base,tip,cargo,jobType:account?jobType:undefined})
  }
+ // Point out the best earner for the time it takes.
+ let best
+ for(const o of options)if(!best||(o.base+o.tip)/o.limit>(best.base+best.tip)/best.limit)best=o
+ if(best&&options.length>1)best.best=true
  return options
 }
 export function startOrder(offer){
@@ -94,7 +105,7 @@ export function tickOrder(job,dt,rider,canHandOver=true){
  if(job.index<job.offer.legs.length)return {type:leg.pickup?'collected':'next',paid:0,tip:0}
  job.finished=true
  const tip=tipNow(job)
- return {type:'delivered',paid:job.offer.base+tip,tip,safe:!job.unsafe}
+ return {type:'delivered',paid:job.offer.base+tip,tip,safe:!job.unsafe,stars:service(job)}
 }
 export function completeOrder(save,result){
  if(save.market&&result?.type==='expired')save.market.clean=0
@@ -104,7 +115,12 @@ export function completeOrder(save,result){
  save.courier.count++
  save.courier.coins+=result.paid
  save.courier.tips+=result.tip
+ if(result.stars){
+   save.courier.stars=(save.courier.stars||0)+result.stars
+   save.courier.rated=(save.courier.rated||0)+1
+ }
 }
+export const rating=courier=>courier.rated?courier.stars/courier.rated:0
 export function clockText(seconds){
  const n=Math.ceil(Math.max(0,seconds))
  return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')

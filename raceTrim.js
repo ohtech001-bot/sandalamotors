@@ -102,21 +102,29 @@ function paintFilm(parent,geometry,uv,draw,sideOnly=true){
   parent.add(new T.Mesh(geo,mat))
 }
 
+// Relative brightness of a paint, for legible letters on it.
+function luma(paint){
+  const c=new T.Color(paint)
+  return .3*c.r**.45+.59*c.g**.45+.11*c.b**.45
+}
+
 function lettering(ctx,word,x,y,size,width,color,italic=true){
   ctx.save()
   ctx.translate(x,y)
   if(italic)ctx.transform(1,0,-.27,1,0,0)
   ctx.font='900 '+size+'px Arial'
   ctx.textAlign='center'
-  ctx.lineWidth=size*.052
-  ctx.strokeStyle='#101522'
-  ctx.strokeText(word,0,0,width)
+  if(color!=='#10131c'&&color!=='#14171d'){
+    ctx.lineWidth=size*.03
+    ctx.strokeStyle='#10152299'
+    ctx.strokeText(word,0,0,width)
+  }
   ctx.fillStyle=color
   ctx.fillText(word,0,0,width)
   ctx.restore()
 }
 
-export function graphics(mesh,bike,big,dirt,key,id){
+export function graphics(mesh,bike,big,dirt,key,id,naked=false){
   const model=modelName(bike).replace(/^YZF-/,'')
   const white='#f0f4fc',ink='#10131c',silver='#b6c0cb'
   if(dirt&&key==='color_16448250'){
@@ -150,6 +158,15 @@ export function graphics(mesh,bike,big,dirt,key,id){
       ctx.restore()
       slashBadge(ctx,bike.brand.toUpperCase(),bike.accent||'#d8e5f4')
     })
+  }
+  if(naked){
+    // Without a fairing the name sits on the tank, as it does on the road.
+    if(big)paintFilm(mesh,mesh.geometry,(x,y,z)=>[.5-Math.sign(x)*(z+.86)/.4,.5+(y-.89+(z+.86)*.1)/.2],ctx=>{
+      const light=luma(bike.color)>.55?'#14171d':'#f4f6f9'
+      lettering(ctx,bike.brand.toUpperCase(),512,250,96,560,light)
+      lettering(ctx,model.toUpperCase(),512,330,54,420,bike.accent||silver)
+    })
+    return
   }
   // Each model has an enamel side transfer, separate from its paint tint.
   paintFilm(mesh,mesh.geometry,(x,y,z)=>{
@@ -195,16 +212,18 @@ export function graphics(mesh,bike,big,dirt,key,id){
       lettering(ctx,bike.brand.toUpperCase(),mid+5,199,28,202,white,false)
       return
     }
-    const primary=style===1?silver:white
-    slash(mid-201,218,394,81,47,ink)
-    slash(mid-166,302,302,6,3,primary)
-    for(let n=0;n<3;n++)slash(mid+203+n*19,218,10,79-13*n,46-7*n,primary)
-    if(style!==1){
-      slash(mid-215,218,7,81,47,silver)
-      slash(mid-218,268,-68,31,18,white)
+    // Factory livery: a large maker's name straight on the lacquer, the model
+    // below it and one slim pinstripe. No backing plate behind the letters.
+    const light=luma(bike.color)>.55?ink:white
+    if(dirt){
+      slash(mid-215,214,430,86,50,ink)
+      lettering(ctx,model.toUpperCase(),mid-17,288,height,width,white)
+      lettering(ctx,bike.brand.toUpperCase(),mid-85,208,28,173,white,false)
+      return
     }
-    lettering(ctx,model.toUpperCase(),mid-17,288,height,width,white)
-    lettering(ctx,bike.brand.toUpperCase(),mid-85,208,28,173,white,false)
+    lettering(ctx,bike.brand.toUpperCase(),mid-4,262,big?78:88,width*(big?1.25:1.9),light)
+    lettering(ctx,model.toUpperCase(),mid+34,330,big?56:62,width,light)
+    slash(mid-190,286,big?150:210,7,4,style===1?silver:light)
   })
 }
 

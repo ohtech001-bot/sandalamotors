@@ -67,6 +67,24 @@ The geographic entry point is “استكشف صندلة”. Free ride from the 
 
 The versioned pipeline in tools/geodata produces local metre layers. The optional Sentinel extractor uses a separate cache. Vite resolves layer URLs for the hosted package and embeds the same files into the portable edition. geo.js defers parsing until requested. The world retains raw features for indexing. earth.js and habitat.js build, pool and release scene objects in 200 m cells around the camera path. The same roads feed the terrain mask, routing, driving and map. Tests cover terrain joins, rendered streets and buildings, developer changes, mapped stops, rural gates, mobile layouts, daytime transitions and offline switching to classic play. See [validation and measurements](SANDALA-WORLD.md) and [rebuild instructions](tools/geodata/README.md).
 
+## Village from the film, shared world and loading
+
+Houses along the owner's drive take their wall finish, floor count and red tiled roofs from notes made while watching the film. The notes live in `tools/match_film.mjs`, which ties each one to a surveyed footprint and writes `assets/geodata/filmFacades.json`. Positions along a street are approximate, footprints are never moved, and houses the film does not show keep their earlier look. `node --test tools/test_film_facades.mjs` fails when the list is stale.
+
+`villagePlan.js` and `tools/complete_village.mjs` set the layout beyond the streets: estimated houses in built-up gaps, farm strips and the cemetery. Run the tool again after changing roads or footprints, then `tools/match_film.mjs`.
+
+`graveyard.js` draws the cemetery from what the drive shows at 272 to 289 and 777 to 782 seconds: the stained concrete wall on both streets, two gates, the rusted fence, the mourning canopy, the palm, pines and floodlight masts. The graves behind the wall are invented, lie across the qibla and carry no names. `node --test tools/test_graveyard.mjs` checks that the wall closes and stays off the streets.
+
+`facilityLots.js` lists the fictional service buildings. A lot which fails the checks in `facilities.js` is dropped without an error, so `tools/test_facility_lots.mjs` checks that all seven survive in the completed village. Garden walls, hedges and roadside models keep clear of each forecourt. The police station stands on the street north of the cemetery, not on its ground.
+
+Motorcycles other than sport and dirt models get their own bodies. `frameKit.js` takes the fairing, tank or plastics off the three licensed meshes, `roadster.js` builds naked, retro, touring and adventure bodywork on the remaining engine, frame and wheels, and `boulevard.js` models V-twin cruisers and scooters from scratch. `coachwork.js` stays as the fallback while meshes load.
+
+`riderBody.js` is the rider on foot: one skinned body, a sculpted head and the clothes. The bone joints are moved by `dismount.js`. The rider on the saddle is part of `bike.js` and shares its colours.
+
+`worldConfig.js` holds the address of a Supabase Realtime project for the open world. While it is empty the feature stays hidden and nothing is contacted. `tools/world_relay.mjs` is a local stand-in for tests, reached with `?world=test` on localhost only.
+
+`node tools/pack_assets.mjs` rebuilds the smaller copies in `assets/fast` from the untouched originals.
+
 ## Limits and follow-up
 
 The courses use stylized geometry, including distant low-detail crowds. The twenty fictional models use shared class assemblies with their own tuning and finishes. Wet surfaces use material and environment reflections. Weather is selected before starting. Ghost storage is capped at one best-run tape per venue for the most recently improved conditions. Times persist across settings. Slow replays show up to the last eight seconds of the race using a rolling nine-second, 50 Hz buffer in memory. The separate 10 Hz best-time ghost keeps the original seven-value format and 200-second limit. The boost and skid audio are original effects, with no music.

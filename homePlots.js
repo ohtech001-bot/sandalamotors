@@ -1,5 +1,6 @@
 import {generator} from './habitatIndex.js'
 import {stoneStrip} from './courtyards.js'
+import {onForecourt} from './facilityLots.js'
 
 // The map has home outlines, not property lines. These small raised garden
 // beds fit only the gaps within residential parcels. All distances in metres.
@@ -13,7 +14,7 @@ export function planHomePlots(data,index){
    return u<=r&&v<=r&&(u<=0||v<=0||u*u+v*v<=r*r)
  })||false
  function fits(x,z,dx,dz,w,d,r){
-   if(index.parcel(x,z)?.kind!=='residential'||index.occupied(x,z,4.35))return false
+   if(index.parcel(x,z)?.kind!=='residential'||index.occupied(x,z,4.35)||onForecourt(x,z))return false
    if(near(x,z)?.some(b=>Math.hypot(x-b.x,z-b.z)<r+b.r+1.9))return false
    // Test the rectangle and leave the pavement, driveways, mosque and steps
    // clear. Checking only the centre misses short roads at T-junctions.
@@ -48,17 +49,99 @@ export function planHomePlots(data,index){
      }
    }
  }
+ // Low front walls, seen along nearly every street of the filmed ride.
+ // They stand behind the pavement and stay open at the door and the drive.
+ if(data.village)for(const house of index.buildings){
+   if(house.kind!=='yes'||house.fieldRoof||house.custom||house.landmark)continue
+   const rand=generator('wall-'+house.id),p=house.points
+   if(rand()<.13)continue
+   let front
+   for(let i=0;i<p.length;i++){
+     const [a,b]=p[i],[c,f]=p[(i+1)%p.length],len=Math.hypot(c-a,f-b)
+     if(len<4.5)continue
+     const mx=(a+c)/2,mz=(b+f)/2
+     let nx=(f-b)/len,nz=(a-c)/len
+     if((mx-house.x)*nx+(mz-house.z)*nz<0){nx=-nx;nz=-nz}
+     const clear=index.clearance(mx,mz)
+     if(clear>9.8||clear<4.3||index.clearance(mx+nx,mz+nz)>clear-.72)continue
+     if(!front||clear<front.clear)front={mx,mz,nx,nz,len,clear}
+   }
+   if(!front)continue
+   const {mx,mz,nx,nz,len,clear}=front,out=clear-3.02,dx=-nz,dz=nx
+   const tall=[.72,.95,1.25,1.5][Math.floor(rand()*4)],skin=Math.floor(rand()*4)
+   const from=-len/2-1.7,to=len/2+1.7,drive=rand()<.5?-1:1
+   const gaps=[[-1.15,1.15],drive<0?[from,from+3.3]:[to-3.3,to]]
+   let run=null
+   const close=()=>{
+     if(run&&run.b-run.a>1.4){
+       const u=(run.a+run.b)/2,w=(run.b-run.a)/2
+       const room=(a,b,r)=>!index.occupied(a,b,r)&&!index.sanctuary(a,b,r+1)
+       const plant=rand()<.62?(rand()-.5)*w:null,bx=mx+nx*(out-.75)+dx*u,bz=mz+nz*(out-.75)+dz*u
+       const fits=plant!=null&&room(bx+dx*plant,bz+dz*plant,.9)&&room(bx+dx*(plant+1.5),bz+dz*(plant+1.5),.8)
+       const bed={x:mx+nx*out+dx*u,z:mz+nz*out+dz*u,dx,dz,w,d:.15,r:w,wall:true,tall,skin,active:true,
+         tree:fits?plant:null,nx,nz}
+       beds.push(bed)
+       const k=key(bed.x,bed.z)
+       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+         const id=k+i*4096+j
+         if(!bins.has(id))bins.set(id,[])
+         bins.get(id).push(bed)
+       }
+     }
+     run=null
+   }
+   for(let u=from+.25;u<to;u+=.5){
+     const x=mx+nx*out+dx*u,z=mz+nz*out+dz*u
+     const good=!gaps.some(([a,b])=>u>a&&u<b)&&!onForecourt(x,z)&&index.legal([x,z])&&index.parcel(x,z)?.kind==='residential'&&
+       index.clearance(x,z,4)>2.85&&!index.occupied(x,z,1.15)&&!index.sanctuary(x,z,9.4)&&!blocked(x,z,.9)
+     if(!good)close()
+     else if(run)run.b=u+.25
+     else run={a:u-.25,b:u+.25}
+   }
+   close()
+ }
  function reserveShops(clear){
-   for(const b of beds)b.active=clear(b.x,b.z,b.r+.66)
+   for(const b of beds)b.active=clear(b.x,b.z,b.wall?.9:b.r+.66)&&
+     (!b.wall||clear(b.x+b.dx*b.w,b.z+b.dz*b.w,.9)&&clear(b.x-b.dx*b.w,b.z-b.dz*b.w,.9))
  }
  return {beds,blocked,reserveShops}
+}
+
+function frontWall({x,z,dx,dz,w,nx,nz,tall,skin,tree},near,{height,batch,quality,shadows,shell}){
+ const yaw=Math.atan2(-dz,dx),parts=Math.max(1,Math.round(w/(near?quality>1?1.6:2.4:6)))
+ const tone=[0xd9c7a6,0xeee9dd,0xc9bba3,0xe2d6bf][skin],step=2*w/parts
+ for(let i=0;i<parts;i++){
+   const u=(i+.5)*step-w,a=x+dx*u,b=z+dz*u
+   const g=[-.5,0,.5].map(k=>height(a+dx*step*k,b+dz*step*k)),low=Math.min(...g)-.1,top=Math.max(...g)+tall
+   batch.put('box',tone,a,(low+top)/2,b,step+.01,top-low,.24,yaw)
+   if(near)batch.put('box',0xf1e9d9,a,top+.035,b,step+.05,.09,.34,yaw)
+   if(near&&quality>0&&skin%2===0&&shell){
+     // Fieldstone facing on the street side, like the terraces in the film.
+     const X=(s,t)=>a+dx*s+nx*t,Z=(s,t)=>b+dz*s+nz*t
+     const flip=dx*nz-dz*nx>0
+     stoneStrip(shell,(s,t)=>X(flip?s:-s,-t),(s,t)=>Z(flip?s:-s,-t),0,-.128,0,step,low,top,6)
+   }
+   // Railing above the lowest walls.
+   if(near&&quality>0&&tall<.9){
+     batch.put('box',0x3d4442,a,top+.52,b,step,.045,.045,yaw)
+     const n=quality>1?Math.round(step/.42):2
+     for(let k=0;k<n;k++)batch.put('box',0x3d4442,a+dx*((k+.5)/n-.5)*step,top+.28,b+dz*((k+.5)/n-.5)*step,.032,.48,.032,yaw)
+   }
+ }
+ if(near)shadows.strip((u,v)=>x+dx*u+nx*v,(u,v)=>z+dz*u+nz*v,-w,w,.12,.7,.46)
+ if(tree==null)return
+ const a=x+dx*tree-nx*.75,b=z+dz*tree-nz*.75,y=height(a,b),h=2.5+tall*.9
+ batch.put('olive',skin%2?0xa9c98a:0xbfc79c,a,y-.05,b,h*.78,h,h*.78,tree*2)
+ if(near)batch.put('bush',0x7f9a5c,a+dx*1.5,y-.05,b+dz*1.5,1.5,tall+.55,1.1,yaw)
 }
 
 // No extra textures or draw batches. The footprint and low wall persist at
 // both distances. Small capstones, flowering ground cover and shadows stream.
 export function renderHomePlots(beds,near,{height,batch,quality,shadows,shell}){
- for(const {x,z,dx,dz,w,d,style,active} of beds){
+ for(const bed of beds){
+   const {x,z,dx,dz,w,d,style,active}=bed
    if(!active)continue
+   if(bed.wall){frontWall(bed,near,{height,batch,quality,shadows,shell});continue}
    const yaw=Math.atan2(-dz,dx),base=height(x,z)
    const X=(u,v)=>x+dx*u-dz*v,Z=(u,v)=>z+dz*u+dx*v
    const stone=[0xc0b49e,0xd8d3c5,0xc6beae][style%3],top=[1.21,.51,1.44,.78,.68,.47][style]

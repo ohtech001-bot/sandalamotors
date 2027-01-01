@@ -45,6 +45,8 @@ dialog[data-panel=dispatch] article{position:relative}
 .order-fare .order-pay{margin-inline-start:3px}
 .order-fare span+span .order-pay{color:var(--sea)}
 .order-desk p{font-size:13px;margin:0;color:#bdcfdf}
+.order-type mark{background:#ffcd6e;color:#171c26;border-radius:5px;padding:1px 6px;font-weight:900}
+.order-detail p strong{display:block;color:#fff;font-size:1.12em}
 .order-desk .primary{font-size:16px;min-height:48px}
 .order-desk [data-abandon]{color:#ffab9e}
 #hud #task:has(.courier-run){padding:0;overflow:hidden}

@@ -41,6 +41,8 @@ export function connectVillage(geo){
  link('s1',4.55,[north,[-165.6,108],[-167.1,121],[-170.3,141],[-170.6,159],[-170.9,181],south])
  link('s2',4.2,[points(123803816).at(-1),[-87,7.7],[-74,6.5],[-65,4.3],[-61.1,1.2],[-59.5,-3.6],[-56.9,-8.2],[-53,-9.3],[-48.2,-7.9],points(123803810)[4]])
  link('s3',4.6,[points(785800621).at(-1),[-161.1,-222],[-159.8,-213],points(123803815)[0]])
+ // The upper ring of the north-east quarter is one continuous street.
+ link('s4',6.4,[points(1078517353)[0],[299,-370.5],[317,-364],[333,-356],points(1078517361).at(-1)])
 }
 
 // Public street names read on Apple Maps, placed along the corresponding

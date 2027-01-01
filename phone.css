@@ -14,8 +14,8 @@ body.riding [data-a=phone].tuned{color:#6aedc2}
 #os-scene:is(.fallback,.expanded) #os-display{border-radius:26px;box-shadow:0 0 0 5px #0b0c11,0 0 0 7px #a1a7ab,0 15px 50px #07141f80}
 #os-scene.expanded #os-display{font-size:14px}
 #os-display:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(120deg,#fff1,transparent 27%,transparent 68%,#c9f4ff08);box-shadow:inset 0 0 2px #fff5;border-radius:inherit}
-#os-display.wall{background:linear-gradient(180deg,#051627c7 0%,#11374b33 48%,#061e32a6 77%,#081328 100%),url('./assets/sandala-sunset.png') 51% 55%/cover}
-#os-display.day.wall{background-image:linear-gradient(180deg,#143f549e,#0d385412,#1825486e),url('./assets/sandala-sunset.png')}
+#os-display.wall{background:linear-gradient(180deg,#051627c7 0%,#11374b33 48%,#061e32a6 77%,#081328 100%),url('./assets/fast/sandala-sunset.webp') 51% 55%/cover}
+#os-display.day.wall{background-image:linear-gradient(180deg,#143f549e,#0d385412,#1825486e),url('./assets/fast/sandala-sunset.webp')}
 :is(#os,.os-mix) :is(button,select){color:inherit;display:flex;justify-content:center;align-items:center;gap:.47em;font:inherit;line-height:1.45;border:none;width:100%;min-height:2.75em;padding:.51em .7em;border-radius:.87em;background:var(--key);backdrop-filter:none;margin:0;touch-action:manipulation;transition:background .2s,transform .15s}
 :is(#os,.os-mix) select{display:block;text-overflow:ellipsis;min-width:0;cursor:pointer}
 :is(#os,.os-unit,.os-mix) button:is(:hover,:focus-visible){filter:brightness(1.14);box-shadow:inset 0 0 0 1px #85ccf084}

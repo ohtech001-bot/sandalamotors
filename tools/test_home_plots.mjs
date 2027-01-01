@@ -5,20 +5,23 @@ import routes from '../assets/geodata/routes.json' with {type:'json'}
 import {integrateStreetData} from '../villageRoads.js'
 import {neighborhood} from '../habitatIndex.js'
 import {planHomePlots,renderHomePlots} from '../homePlots.js'
+import {completeVillage} from '../villagePlan.js'
 
-integrateStreetData(geo,routes)
+completeVillage(integrateStreetData(geo,routes))
 const index=neighborhood(geo)
 
 test('residential beds are solid, clear of streets, buildings and the mosque',()=>{
  const {beds,blocked}=planHomePlots(geo,index)
- assert.ok(beds.length>30)
+ assert.ok(beds.filter(b=>!b.wall).length>30)
+ assert.ok(beds.filter(b=>b.wall).length>150)
  assert.ok(!blocked(...geo.spawn.slice(0,2)))
- for(const {x,z,dx,dz,w,d} of beds){
+ for(const {x,z,dx,dz,w,d,wall} of beds){
    assert.ok(blocked(x,z))
    for(const u of [-w,0,w])for(const v of [-d,0,d]){
      const a=x+dx*u-dz*v,b=z+dz*u+dx*v
      assert.equal(index.parcel(a,b)?.kind,'residential')
-     assert.ok(!index.blocked(a,b,4.3)&&!index.sanctuary(a,b,9))
+     // A front wall stands close to its own house, a planted bed does not.
+     assert.ok(!index.blocked(a,b,wall?.8:4.3)&&!index.sanctuary(a,b,9))
      assert.ok(index.clearance(a,b)>2.6)
      assert.ok(blocked(a,b,.05))
    }

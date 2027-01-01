@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {subdivideRings} from './bikeSurfaces.js'
+import {accent as accentInk,jacket as jacketInk,rib as ribInk} from './riderBody.js'
 
 // Fit the full-size rider with a single colour map shared between
 // textile and lacquer passes. The compact opponent rig has no such map.
@@ -69,19 +70,28 @@ function livery(paint,shell,coat,casual){
  rect(ink,0,282,512,34)
  type('SM',256,307,26,68,white)
  if(casual){
-   rect(coat,0,0,512,320)
+   // An open jacket over the T-shirt, the same clothes as on foot. The back
+   // is in the middle of the strip and the zip runs down both outer edges.
+   rect(tint(jacketInk),0,0,512,320)
    both(()=>{
-     path('#66595538',[[132,6],[150,67],[163,119],[156,81],[167,64]])
-     path('#846f5532',[[131,94],[159,201],[159,252],[168,188]])
-     path('#ffffff50',[[161,191],[194,137],[164,202],[159,245]])
-     path('#68594926',[[154,254],[222,268],[151,251],[178,215]])
-     path('#76645161',[[131,120],[130,243],[124,302]],1)
-     path('#655f545c',[[208,5],[143,43],[133,79]],1.5)
+     rect(coat,0,0,46,320)
+     path('#00000055',[[46,0],[53,0],[53,290],[46,290]])
+     path('#b4b7ba',[[51,0],[51,292]],3)
+     path('#141812',[[86,196],[112,256]],4)
+     rect(tint(accentInk),92,112,24,11)
+     path('#00000030',[[132,6],[150,67],[168,139],[158,91],[167,64]])
+     path('#0000002b',[[131,94],[159,201],[159,272],[170,188]])
+     path('#ffffff1c',[[161,191],[200,137],[168,206],[159,255]])
+     path('#00000024',[[150,262],[226,278],[256,262],[196,246]])
+     path('#ffffff14',[[176,226],[240,246],[256,232],[206,216]])
+     path('#00000028',[[196,170],[256,188],[256,200],[214,190]])
+     path('#ffffff12',[[146,60],[150,160],[140,190],[136,90]])
+     path('#00000055',[[256,100],[176,97],[134,88]],2)
    })
-   for(let i=0;i<6;i++)rect('#514d421f',0,286+i,512,1)
-   for(let i=0;i<147;i++)rect('#ffffff18',0,i*2,512,.56)
-   type('SANDALA',256,67,18,74,ink)
-   rect('#b27d48',232,74,48,3)
+   rect(tint(accentInk),136,106,240,9)
+   type('SANDALA',256,141,17,92,'#d9d3c2')
+   both(()=>rect(tint(ribInk),50,290,206,30))
+   for(let i=52;i<460;i+=4)rect('#00000040',i,290,1.5,30)
  }
  // The helmet seam is hidden beneath the visor at the front of the shell.
  rect(shell,0,320,512,192)

@@ -1,22 +1,27 @@
-// Included inline in hosted builds so the portrait gate never flashes during
-// a Home Screen launch. A real landscape viewport keeps dialogs, WebGL,
+// Included inline in hosted builds. iPhone and iPad offer no orientation lock
+// to the web, so the game always opens in landscape: from its icon and in a
+// Safari tab, even when the device's own rotation is locked. A real landscape viewport keeps dialogs, WebGL,
 // media queries and touch coordinates in the same coordinate system.
 ;(()=>{
  const root=document.documentElement
  if(window!==window.top){
    if(window.frameElement?.id==='sandalaLandscape'){
-     root.dataset.iphoneGame=''
+     // A browser tab can still be installed and go fullscreen.
+     root.dataset.iphoneGame=window.parent.document.documentElement.hasAttribute('data-installed')?'':'tab'
      window.frameElement.dispatchEvent(new Event('sandala-viewport'))
    }
    return
  }
  const phone=/iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='iPhone'
+ // iPadOS asks for desktop pages and then calls itself a Mac with a touch screen.
+ const pad=/iPad/.test(navigator.userAgent)||navigator.platform==='iPad'||
+   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
  const installed=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||
    (matchMedia('(display-mode: fullscreen)').matches&&new URL(location.href).searchParams.get('source')==='app')
- if(!phone||!installed)return
+ if(!phone&&!pad)return
  root.dataset.iphoneShell=''
  root.dataset.landscapeReady=''
- root.dataset.installed=''
+ if(installed)root.dataset.installed=''
  const style=document.createElement('style')
  style.textContent=`
    html[data-iphone-shell],html[data-iphone-shell] body{margin:0;background:#091221;overflow:hidden;touch-action:none}
@@ -60,7 +65,7 @@
        const source=sides[(i+Number(rotated))%4]
        const value=css.getPropertyValue('--'+source).trim()||'0px'
        // Older iPhones can return zero even with the status bar overlaid.
-       const inset=rotated&&source==='top'&&parseFloat(value)<22? '22px':value
+       const inset=installed&&rotated&&source==='top'&&parseFloat(value)<22? '22px':value
        game.style.setProperty('--game-safe-'+side,inset)
      }
      if(previous!==rotated)frame.contentWindow.dispatchEvent(new Event('sandala-rotate'))
@@ -72,7 +77,8 @@
      // A first user gesture is required by some implementations. Ask from
      // the top-level context so the OS can orient its own UI when permitted.
      async function requestNative(){
-       if(!portrait.matches)return
+       // In a tab the game's own fullscreen control asks for the whole page.
+       if(!installed||!portrait.matches)return
        if(document.fullscreenEnabled&&!document.fullscreenElement&&root.requestFullscreen){
          try{await root.requestFullscreen({navigationUI:'hide'})}catch{/* Standalone viewport is still available. */}
        }

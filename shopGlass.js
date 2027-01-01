@@ -1,5 +1,5 @@
 import * as T from 'three'
-import street from './assets/masonry/street.jpg'
+import street from './assets/fast/street.webp'
 
 // A view-dependent shop bay. Cast into a shallow box in local metres,
 // keeping the atlas on the rear wall and the reflections on the glass.

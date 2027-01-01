@@ -1,15 +1,46 @@
 import * as T from 'three'
 import {geo,crop} from './geo.js'
-import asphaltURL from './assets/streets/asphalt_02_Diffuse.jpg'
-import slopeURL from './assets/streets/asphalt_02_nor_gl.jpg'
-import mudURL from './assets/streets/brown_mud_03_Diffuse.jpg'
-import paverURL from './assets/streets/patterned_paving_02_Diffuse.jpg'
+import {cultivation,fieldTone,regions,strip} from './villagePlan.js'
+import asphaltURL from './assets/fast/asphalt_02_Diffuse.webp'
+import slopeURL from './assets/fast/asphalt_02_nor_gl.webp'
+import mudURL from './assets/fast/brown_mud_03_Diffuse.webp'
+import paverURL from './assets/fast/patterned_paving_02_Diffuse.webp'
 
 // Sentinel measurements control broad seasonal colours. OSM controls where
 // cultivated rows appear. Individual furrows and choices of colour are artistic.
+// Every strip of farmland as one turned rectangle. R is its bearing, G what
+// grows there. Thin baulks of dry earth stay visible between neighbours.
+function fieldStrips(n,x0,z0,w,d){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=n
+ const c=canvas.getContext('2d')
+ const base=()=>c.setTransform(n/w,0,0,n/d,-x0*n/w,-z0*n/d)
+ const fields=new Map()
+ for(let x=x0;x<x0+w;x+=12)for(let z=z0;z<z0+d;z+=12){
+   const f=strip(x,z)
+   if(!fields.has(f.id))fields.set(f.id,f)
+ }
+ // Regions are tested from first to last, so paint them in reverse.
+ const limits=[[-330,215,235,z0+d],[60,-330,330,5],[150,-20,x0+w,z0+d],[x0,z0,x0+w,z0+d]]
+ for(let r=regions.length-1;r>=0;r--){
+   const [a,b,e,f]=limits[r],tone=Math.round(regions[r].bearing/Math.PI*255)
+   base();c.save()
+   c.beginPath();c.rect(a,b,e-a,f-b);c.clip()
+   c.fillStyle='rgb('+tone+',110,255)';c.fillRect(a,b,e-a,f-b)
+   for(const q of fields.values()){
+     if(!q.id.startsWith(r+':'))continue
+     base();c.translate(q.x,q.z);c.rotate(q.angle)
+     c.fillStyle='rgb('+tone+','+fieldTone[cultivation(q,crop)]+',255)'
+     c.fillRect(-q.half+.9,-q.width/2+.9,q.half*2-1.8,q.width-1.8)
+   }
+   c.restore()
+ }
+ return canvas
+}
 function fieldAtlas(){
  const [x0,z0,x1,z1]=geo.bounds
- const w=x1-x0,d=z1-z0,n=1024
+ const w=x1-x0,d=z1-z0,n=matchMedia('(pointer: coarse)').matches?1536:2048
+ const strips=fieldStrips(n,x0,z0,w,d)
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=n
  const c=canvas.getContext('2d')
@@ -34,13 +65,16 @@ function fieldAtlas(){
      }
      c.closePath()
    }
-   // R/G encode the direction normal to the longest boundary, B encodes land use.
-   const rx=Math.round(127.5-127*Math.sin(angle)),rz=Math.round(127.5+127*Math.cos(angle))
+   // R encodes the bearing of the rows, G the crop and B the land use.
+   const turn=Math.round(((angle%Math.PI+Math.PI)%Math.PI)/Math.PI*255)
    const type=farm?255:green?146:70
-   c.fillStyle='rgb('+rx+','+rz+','+type+')'
+   c.fillStyle='rgb('+turn+',170,'+type+')'
    c.fill('evenodd')
+   if(kind==='farmland'){
+     c.save();c.clip('evenodd');c.setTransform(1,0,0,1,0,0);c.drawImage(strips,0,0);c.restore()
+   }
    if(farm){
-     c.strokeStyle='rgb(0,0,35)';c.lineWidth=2.2;c.stroke()
+     c.strokeStyle='rgb('+turn+',0,35)';c.lineWidth=2.2;c.stroke()
    }
  }
  const atlas=new T.CanvasTexture(canvas)
@@ -185,7 +219,8 @@ const layers=`
   float crops=smoothstep(.77,.97,zone.b);
   float plots=smoothstep(.41,.55,zone.b)*(1.-crops);
   float built=smoothstep(.15,.27,zone.b)*(1.-smoothstep(.3,.4,zone.b));
-  float track=dot(xy,zone.rg*2.-1.);
+  float bearing=zone.r*3.14159;
+  float track=dot(xy,vec2(-sin(bearing),cos(bearing)));
   float detail=1.-smoothstep(28.,150.,length(vViewPosition));
   float furrow=sin(track*7.45+coarse.b*.4)*.095+sin(track*15.)*.03;
   float sunBleach=season.z;
@@ -194,7 +229,22 @@ const layers=`
   vec3 meadow=mix(vec3(.049,.135,.028),vec3(.17,.26,.053),season.y);
   vec3 cover=mix(soil,wheat,smoothstep(.03,.53,vigor+season.w+plots*.26));
   cover=mix(cover,meadow,smoothstep(.32,.91,vigor+.52*plots));
+  // Strip farming round the village: ploughed red earth, green rows, dry
+  // stubble and the floor of the olive groves.
+  vec3 ploughed=mix(vec3(.158,.076,.047),vec3(.262,.142,.088),smoothstep(.25,.75,obs.b*.55+coarse.a*.5));
+  vec3 rows=mix(mix(vec3(.036,.112,.024),vec3(.118,.217,.05),coarse.a),wheat*1.05,season.z);
+  vec3 stubble=mix(vec3(.302,.226,.117),vec3(.42,.317,.162),coarse.a);
+  vec3 grove=mix(ploughed*1.28,mix(meadow,stubble,season.z),.42+.3*(coarse.a-.5));
+  vec3 parcel=mix(ploughed,stubble,smoothstep(.3,.36,zone.g));
+  parcel=mix(parcel,rows,smoothstep(.52,.58,zone.g));
+  parcel=mix(parcel,grove,smoothstep(.74,.8,zone.g));
+  float tilled=(1.-smoothstep(.3,.36,zone.g))+.8*smoothstep(.52,.58,zone.g)*(1.-smoothstep(.74,.8,zone.g));
+  furrow*=.5+1.9*tilled;
+  cover=mix(cover,parcel,crops*.94);
   cover=mix(cover,vec3(.373,.292,.204)*(1.-.38*vigor),built*.93);
+  // Behind the paved yards: small gardens, red earth and winter grass.
+  float garden=built*(1.-smoothstep(.06,.5,frontage.g))*smoothstep(.36,.56,coarse.b*.7+.32*flecks.a);
+  cover=mix(cover,mix(ploughed*1.3,mix(meadow,stubble,season.z*.8),smoothstep(.3,.7,coarse.a+.25*vigor)),garden*.8);
   cover*=1.+crops*furrow*detail+(coarse.a-.5)*.22;
   cover*=1.-.31*(1.-smoothstep(.013,.058,abs(zone.b-.137)));
   float asphalt=smoothstep(.06,.56,road.r);

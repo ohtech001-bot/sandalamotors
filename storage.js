@@ -86,7 +86,9 @@ function migrate(source, defaults) {
   // Career knows its current set of tracks, trophy IDs and achievement keys.
   save.career = record(source.career) ? source.career : structuredClone(defaults.career || {})
   save.courier={count:0,coins:0,tips:0}
-  for(const key of Object.keys(save.courier)){
+  // Ratings began later. Older saves stay exactly as they were.
+  const rated=integer(source.courier?.stars,source.courier?.rated*5)
+  for(const key of ['count','coins','tips',...rated?['stars','rated']:[]]){
     const value=source.courier?.[key]
     if(integer(value,Number.MAX_SAFE_INTEGER))save.courier[key]=value
   }

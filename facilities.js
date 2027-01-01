@@ -1,20 +1,7 @@
 import {gap,onMap,yaw} from './wayfinding.js'
 import {contains,bounds,neighborhood} from './habitatIndex.js'
 import {facilityArchitecture} from './facilityArchitecture.js'
-
-// Fictional lots in local metres. These are surveyed gaps in the GAME'S
-// collision/land-use model, not new tags for any building in the village.
-// The anchor is on the road, not the door. Sign chooses the approach heading.
-/** @type {[string,string,string,string[],string,number,number,number,number,number][]} */
-const lots=[
- ['hospital','الطوارئ والمستشفى','Emergency hospital',['hospital'],'w123803812',-264.11,109.60,1,14.8,8.2],
- ['police','مركز الشرطة','Police station',['police'],'w123803819',181.11,-24.57,1,8.6,7],
- ['dealer','معرض المركبات والتجهيزات','Vehicles & riding gear',['dealer','market','shop'],'w678236166',-235.80,-240.11,1,14.4,8.2],
- ['garage','المرآب والصيانة','Garage & repairs',['garage','repair'],'w1078517356',452.26,-112.20,-1,14,8.2],
- ['parcel','مركز التوصيل','Delivery depot',['delivery'],'w123803809',72.51,155.16,1,8.6,6.8],
- ['circuit','مركز السباق والتدريب','Race & training centre',['events','training'],'w1078517356',503.74,-100.70,-1,14.6,8],
- ['service','محطة الوقود والشحن والغسيل','Fuel, charging & wash',['wash','fuel','charge'],'w293549511',564.31,-295.00,1,14.4,8.2]
-]
+import {lots} from './facilityLots.js'
 
 export function lotPoint(site,u,v){
  return {x:site.x+site.nz*u+site.nx*v,z:site.z-site.nx*u+site.nz*v}

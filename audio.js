@@ -1,3 +1,4 @@
+import {quiet} from './worldLoad.js'
 import engineURL from './music-5s-bb1afbd80acd.wav?url'
 import {districtAudio} from './districtAudio.js'
 
@@ -343,9 +344,9 @@ export function createAudio(){
    intake=filtered(660,.89,engine)
    for(const [path,url] of Object.entries(lineAssets)){
      const key=path.split('/').pop().slice(0,-4)
-     lines.set(key,fetch(url,{signal:abort.signal}).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null))
+     lines.set(key,quiet().then(()=>fetch(url,{signal:abort.signal})).then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data)).catch(()=>null))
    }
-   fetch(engineURL,{signal:abort.signal}).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
+   quiet().then(()=>fetch(engineURL,{signal:abort.signal})).then(r=>r.arrayBuffer()).then(bytes=>ctx.decodeAudioData(bytes)).then(buffer=>{
      if(disposed)return
      sample=buffer;low=clip(.08,1.38);high=clip(3.08,4.21)
    }).catch(err=>{if(!disposed)console.warn('Audio decode',err)})

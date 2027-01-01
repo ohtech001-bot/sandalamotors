@@ -2,6 +2,9 @@ import {sampleGrid} from './data.js'
 import {trailRelief} from './roadSurface.js'
 import {loadHouses} from './buildingKit.js'
 import {integrateStreetData} from './villageRoads.js'
+import {track} from './worldLoad.js'
+import {applyFilm} from './filmFacades.js'
+import {completeVillage} from './villagePlan.js'
 import routing from './assets/geodata/routes.json'
 import districtURL from './assets/geodata/world.json?url'
 import cropsURL from './assets/geodata/vegetation.json?url'
@@ -17,9 +20,9 @@ async function get(url){
  return response.json()
 }
 export function loadGeo(){
- return pending??=Promise.all([get(districtURL),get(cropsURL),get(horizonURL),loadHouses()]).then(([g,f,h])=>{
+ return pending??=Promise.all([track('map',3,get(districtURL)),track('crops',5,get(cropsURL)),track('ridges',1,get(horizonURL)),track('houses',14,loadHouses())]).then(([g,f,h])=>{
    if(!g.roads.length||g.grid.values.length!==g.grid.width*g.grid.depth||f.width*f.depth!==f.spring.length)throw Error('Invalid map')
-   geo=integrateStreetData(g,routing)
+   geo=completeVillage(applyFilm(integrateStreetData(g,routing)))
    relief=trailRelief(g)
    geo.horizon=h
    fields=f

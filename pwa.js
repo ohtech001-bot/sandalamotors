@@ -1,3 +1,4 @@
+import {settled} from './worldLoad.js'
 const root=document.documentElement
 const release=root.dataset.release
 const hosted=import.meta.env.PROD&&release&&!root.hasAttribute('data-portable')&&/^https?:$/.test(location.protocol)
@@ -57,6 +58,7 @@ if(hosted&&window.isSecureContext&&'serviceWorker' in navigator){
   }
   async function install(){
     report('pending')
+    if(!navigator.serviceWorker.controller)await settled
     try{
       registration=await navigator.serviceWorker.register('./sw.js',{
         scope:'./',updateViaCache:'none'

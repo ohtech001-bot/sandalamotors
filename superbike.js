@@ -6,13 +6,19 @@ import {rigBike} from './graphics.js'
 import {shadeAssembly,graphics,headlamp,runningGear,offroad,aero,silencer} from './raceTrim.js'
 import {castings,matrixTail,finalDrive,instruments} from './motoFinish.js'
 import {enamel} from './bikeSurfaces.js'
-import R3 from './assets/bikes/r3.glb?url'
-import R1M from './assets/bikes/r1m.glb?url'
-import YZ450 from './assets/bikes/yz450.glb?url'
+import {loadModel} from './modelPack.js'
+import {track} from './worldLoad.js'
+import {chassis,undress} from './frameKit.js'
+import {dressUp} from './roadster.js'
+import {wheel as laced} from './coachwork.js'
+import R3 from './assets/fast/r3.pack?url'
+import R1M from './assets/fast/r1m.pack?url'
+import YZ450 from './assets/fast/yz450.pack?url'
 
 // Real-model meshes, license and provenance in assets/bikes/README.md.
-let catalog
-let loading
+const catalog=[],frames=[]
+const bare=new Map()
+const frameSlot=id=>bikes[id]?.type==='ترابية'?2:chassis(bikes[id])?.slot??(heavyFrame(id)?1:0)
 export function bikeCredits(){
   return `<details><summary>مصادر مجسّمات الدراجات</summary>
     <p>عُدّلت الخامات والمقاسات والعجلات وخُفّفت هندسة بعض المجسّمات بموجب <a style="color:#ffc88a" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
@@ -21,15 +27,22 @@ export function bikeCredits(){
     <p dir="ltr"><a style="color:#ffc88a" href="https://sketchfab.com/3d-models/yamaha-yzf450f-1e41ed7fa5034f878bbbf637728a26e9" target="_blank" rel="noopener">Yamaha YZF450F</a> · J6HDCreations / JJDYT</p>
   </details>`
 }
-function heavyFrame(id){return id>=8&&bikes[id]?.build!=='thunder'}
+function heavyFrame(id){
+  const b=bikes[id]
+  return !!b&&b.build!=='thunder'&&(b.stockKph?b.stockKph>=200:b.power>=7)
+}
 export function frameName(id){
   if(bikes[id]?.type==='ترابية')return 'Yamaha YZ450F'
+  const kit=bikes[id]&&chassis(bikes[id])
+  if(kit)return ['Yamaha R3','Yamaha R1M','Yamaha YZ450F'][kit.slot]
   return bikes[id]?.type==='رياضية'?(heavyFrame(id)?'Yamaha R1M':'Yamaha R3'):''
 }
-export function prepareBikes(){
-  const loader=new GLTFLoader()
-  return loading??=Promise.all([R3,R1M,YZ450].map(url=>loader.loadAsync(url))).then(models=>{
-    catalog=models.map((model,index)=>{
+// Entering the village needs the player's own frame only. The other two
+// follow in the background, or at once when a showroom or race asks.
+export function prepareFrame(id){return frameName(id)?frame(frameSlot(id)):Promise.resolve()}
+export function prepareBikes(){return Promise.all([0,1,2].map(frame))}
+function frame(index){
+  return frames[index]??=track('bike-'+index,[4,11,3][index],loadModel(new GLTFLoader(),[R3,R1M,YZ450][index])).then(model=>{
       const parts=[]
       model.scene.traverse(o=>{
         if(!o.isMesh)return
@@ -51,8 +64,8 @@ export function prepareBikes(){
         parts.push({name,material,geometry})
       })
       shadeAssembly(parts)
-      return parts
-    })
+      catalog[index]=parts
+
   })
 }
 
@@ -112,40 +125,58 @@ function surface(key,paint,wheel,geometry,big,dirt){
   return mat
 }
 
+// Undressed meshes are cut once per chassis and shared by every model on it.
+function partsOf(kit,slot,electric){
+  if(!kit?.style)return catalog[slot]
+  const key=kit.style+slot+electric
+  if(!bare.has(key))bare.set(key,undress(catalog[slot],slot,kit.style,electric))
+  return bare.get(key)
+}
+
 export function realBike(id,paint,helmet=0,suit=4,options={}){
   const b=bikes[id]
-  if(!catalog||!frameName(id)||options.simple)return null
+  if(!frameName(id)||options.simple||!catalog[frameSlot(id)])return null
   // The R3 frame represents light sport models, the R1M frame the heavy
   // class. These are class stand-ins except on the two source models.
-  const dirt=b.type==='ترابية',big=!dirt&&heavyFrame(id)
+  const slot=frameSlot(id),kit=chassis(b),dress=kit?.dress
+  const dirt=slot===2,big=slot===1,own=dress==='retro'||dress==='adventure'
   const g=new T.Group(),wheels=[new T.Group(),new T.Group()]
   wheels[0].position.set(0,dirt?.334:big?.31:.305,0)
   wheels[1].position.set(0,dirt?.343:big?.294:.287,dirt?-1.476:big?-1.412:-1.343)
   for(const wheel of wheels){wheel.userData.radius=wheel.position.y;g.add(wheel)}
   const color=paint||b.color
   const merge=[]
-  for(const part of catalog[dirt?2:big?1:0]){
+  // Laced wheels for the machines that really leave the factory on them.
+  const wire=dress==='retro'&&!big&&(b.build==='cafe'||/SR400|Bonneville|Thruxton/.test(b.name))
+  if(wire)for(const [i,hub] of wheels.entries()){
+    const spare=laced(hub.position.z,hub.position.y,i?.052:.064,.222,{tread:false,retro:true,low:false,small:false,paint:color,power:b.power})
+    hub.add(...spare.children)
+  }
+  for(const part of partsOf(kit,slot,!!b.electric)){
+    if(wire&&!part.name.startsWith('body'))continue
     const wheel=part.name.startsWith('front')?wheels[1]:part.name.startsWith('rear')?wheels[0]:null
     const geometry=part.geometry.clone()
     const material=surface(part.material,color,wheel,geometry,big,dirt)
     const mesh=new T.Mesh(geometry,material)
     if(!wheel&&['Material.004','Material.006','Material.009','Material.010','Material.011',
       'aluminio_blanco','plastico_blanco','ALUMINIO_negro','metal_azul'].includes(part.material))merge.push(mesh)
-    if(material.userData.paint)graphics(mesh,b,big,dirt,part.material,id)
+    if(material.userData.paint&&!own)graphics(mesh,b,big,dirt,part.material,id,kit?.style==='naked')
     if(wheel)mesh.position.copy(wheel.position).negate()
     mesh.castShadow=mesh.receiveShadow=true
     ;(wheel||g).add(mesh)
   }
   castings(g,merge)
-  runningGear(wheels,big,dirt,color,id)
+  if(!wire)runningGear(wheels,big,dirt,color,id)
   if(!dirt){
     finalDrive(g,wheels[0],big?-.115:-.107,big?.106:.098,.586)
-    instruments(g,b,big?[0,.915,-1.268]:[0,.973,-1.195],big?-.42:-.84)
+    if(!kit)instruments(g,b,big?[0,.915,-1.268]:[0,.973,-1.195],big?-.42:-.84)
   }
   if(dirt)offroad(g,wheels)
   if(big&&(b.build==='phantom'||/R1M|V4|H2R|1000|ZX-10|RSV4|Hayabusa/.test(b.name)))aero(g,b)
-  const tail=matrixTail(big,dirt)
-  g.add(tail)
+  const pipes=[],dressed=dress&&dressUp(g,b,dress,slot,color,pipes)
+  const tail=dressed?.tail||matrixTail(big,dirt)
+  if(dress==='adventure'){tail.position.set(0,.9,.2);tail.scale.setScalar(1.25)}
+  if(!dressed?.tail)g.add(tail)
   const plateCanvas=document.createElement('canvas')
   plateCanvas.width=256;plateCanvas.height=128
   const ctx=plateCanvas.getContext('2d')
@@ -167,11 +198,13 @@ export function realBike(id,paint,helmet=0,suit=4,options={}){
   plate.position.set(0,big?.686:.688,big?.329:.354)
   plate.rotation.x=-.165
   plate.material.addEventListener('dispose',()=>map.dispose())
-  plate.visible=!dirt
+  if(dress==='retro'){plate.position.set(0,big?.6:.585,big?.27:.262);plate.rotation.x=-.2}
+  if(kit&&dirt)plate.position.set(0,.755,.262)
+  plate.visible=!dirt||!!kit
   g.add(plate)
   const flame=new T.Mesh(new T.ConeGeometry(.049,1,12),new T.MeshBasicMaterial({color:0xff7900,transparent:true,opacity:.9,blending:T.AdditiveBlending,depthWrite:false}))
-  flame.userData.origin=b.electric?new T.Vector3():silencer(g,big,dirt)
+  flame.userData.origin=b.electric?new T.Vector3():pipes[0]||silencer(g,big,dirt)
   flame.rotation.x=1.27;flame.visible=false;g.add(flame)
-  const rider=options.rider!==false&&attachRider(g,color,helmet,suit,dirt?{seat:.933,bar:1.16,gripZ:-1.03,reach:.366}:big?{seat:.816,bar:.982,gripZ:-1.051,reach:.307}:{seat:.754,bar:.914,gripZ:-.961,reach:.32})
+  const rider=options.rider!==false&&attachRider(g,color,helmet,suit,dressed?dressed.fit:dirt?{seat:.933,bar:1.16,gripZ:-1.03,reach:.366}:big?{seat:.816,bar:.982,gripZ:-1.051,reach:.307}:{seat:.754,bar:.914,gripZ:-.961,reach:.32})
   return rigBike({g,wheels,tail,flames:[flame],rider},dirt?.44:.395,dirt?.61:.57,true)
 }

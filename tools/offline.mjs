@@ -87,10 +87,9 @@ const cacheName=prefix+'${version}'
 // redirect cannot reject the entire install and strand an old offline build.
 const urls=new Set(${JSON.stringify(files)}.map(file=>file==='index.html'?root:new URL(file,root).href))
 self.addEventListener('install',event=>{
-  // addAll is atomic. A failed download leaves the active version untouched.
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(
-    Array.from(urls,url=>new Request(url,{cache:'reload',mode:'same-origin',redirect:'error'}))
-  )).then(()=>self.skipWaiting()))
+  // One missing file rejects the install and leaves the active version
+  // untouched. Files already saved stay for the next attempt.
+  event.waitUntil(store().then(()=>self.skipWaiting()))
 })
 // Chrome occasionally leaves a new version waiting. pwa.js then asks again.
 self.addEventListener('message',event=>{
@@ -101,6 +100,29 @@ self.addEventListener('activate',event=>{
   // cache before this one stays until the game is opened again.
   event.waitUntil(versions().then(keys=>drop(keys.slice(0,-1))))
 })
+// Names in assets/ carry a hash of their content. An unchanged file is taken
+// from the previous version or the page's own download, never fetched twice.
+// Three at a time leave room for the ride that is already running.
+async function store(){
+  const cache=await caches.open(cacheName)
+  const older=await Promise.all((await versions()).map(name=>caches.open(name)))
+  const queue=[...urls]
+  async function work(){
+    for(let url;url=queue.pop();){
+      const fixed=url.startsWith(root+'assets/')
+      if(fixed){
+        if(await cache.match(url))continue
+        let copy
+        for(const old of older)copy??=await old.match(url)
+        if(copy){await cache.put(url,copy);continue}
+      }
+      const response=await fetch(new Request(url,{cache:fixed?'default':'reload',mode:'same-origin',redirect:'error',priority:'low'}))
+      if(!response.ok)throw new Error(response.status+' '+url)
+      await cache.put(url,response)
+    }
+  }
+  await Promise.all([work(),work(),work()])
+}
 const versions=()=>caches.keys().then(keys=>keys.filter(key=>key.startsWith(prefix)&&key!==cacheName))
 const drop=keys=>Promise.all(keys.map(key=>caches.delete(key)))
 const saved=key=>caches.open(cacheName).then(cache=>cache.match(key))

@@ -11,6 +11,8 @@ import {buildOffline} from './offline.mjs'
 const work=fileURLToPath(new URL('../.local-tools/',import.meta.url))
 mkdirSync(work,{recursive:true})
 const pwa=readFileSync(new URL('../pwa.js',import.meta.url),'utf8').replace('import.meta.env.PROD','true')
+// The page says when its own downloads are done, here at once.
+const load="export const settled=Promise.resolve()"
 const site=mkdtempSync(join(work,'update-')),out=join(site,'dist')
 function publish(version,build=buildOffline){
   rmSync(out,{recursive:true,force:true})
@@ -22,6 +24,7 @@ function publish(version,build=buildOffline){
     window.check=checkForUpdate;window.addEventListener('sandala-update',()=>{window.notified=true})
     window.version=${version};window.late=()=>import('./assets/late-${version}.js').then(m=>m.version)</script></html>`)
   writeFileSync(join(out,'assets','pwa.js'),pwa)
+  writeFileSync(join(out,'assets','worldLoad.js'),load)
   build(out)
 }
 const mime={'.html':'text/html','.js':'text/javascript','.png':'image/png','.webmanifest':'application/manifest+json','.txt':'text/plain'}

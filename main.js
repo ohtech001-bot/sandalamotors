@@ -26,6 +26,7 @@ import {createControls,guardRideKey} from './controls.js'
 import {createInstruments} from './instruments.js'
 import {loadCareer} from './career.js'
 import {showSettings} from './settings.js'
+import {createSharedWorld} from './worldPanel.js'
 import {localize} from './localize.js'
 import {createEvents} from './events.js'
 import {Rotate3d,Plus,Minus,Scan,ChevronDown,Pipette,Banknote,VolumeX} from 'lucide'
@@ -33,10 +34,11 @@ import {setupVisits} from './visits'
 import {createAudio} from './audio'
 import {createIcons,ArrowRight,Footprints,Camera,Motorbike,ChevronLeft,ChevronRight,Volume2,MapPin,Warehouse,ShoppingBag,Play,ChevronsLeft,Gamepad2,Maximize,Settings,Map,X,Zap} from 'lucide'
 import {bikes,gear,streets} from './data'
-import {prepareBikes,bikeCredits} from './superbike'
+import {prepareBikes,prepareFrame,bikeCredits} from './superbike'
 import {createRooms,bike} from './world'
 import buildingLicense from './assets/map/CDLA-Permissive-2.0.txt?raw'
 import {loadGeo} from './geo.js'
+import {worldReady} from './worldLoad.js'
 import {createExplorer} from './explorer.js'
 import './lifeHud.css'
 import './ridePads.css'
@@ -63,10 +65,13 @@ function setVolume(value){
  audioButton.setAttribute('aria-label',label)
  audioButton.classList.toggle('silent',!value)
 }
-const models=prepareBikes().catch(err=>{
+let modelsReady=false,allModels
+const missing=err=>{
  console.error(err)
  toast('تعذّر تحميل نماذج الدراجات الخارجية')
-})
+}
+const models=()=>allModels??=prepareBikes().catch(missing).then(()=>{modelsReady=true})
+const ownModel=()=>prepareFrame(save.id).catch(missing)
 const graphics=detectPreset()
 const session=profileSession()
 const save=readLife({cash:startingCash,id:0,owned:[],items:[0,4],helmet:0,suit:4,meters:0,
@@ -235,7 +240,7 @@ function spend(cost){
  transfer(save,-cost,'gear');return true
 }
 function createVillage(intro){
- return createExplorer({save,toast,sync,meters,action,enterService,controls,sound,clearKeys,intro,menu:{
+ return createExplorer({save,toast,sync,meters,action,enterService,controls,sound,clearKeys,intro,link:shared?.link,menu:{
    panel,close,dispose:f=>{dispose=f}
  }})
 }
@@ -263,7 +268,7 @@ async function explore(start='entrance'){
  if(active)return
  document.body.classList.add('loading')
  try{
-   await loadGeo()
+   await Promise.all([loadGeo(),ownModel()])
    geoReady=true
    district=preview||createVillage(true)
    preview=null
@@ -274,6 +279,7 @@ async function explore(start='entrance'){
    close();clearKeys()
    document.body.classList.add('riding','exploring')
    active=true
+   shared?.enter()
    if(destination)district.approach(destination,start)
    else if(start==='services')district.map('facilities')
    else if(start==='walk'&&!district.state.parked)district.walk()
@@ -300,10 +306,17 @@ function changeLife(slot,create){
 const t=(ar,en)=>save.lang==='en'?en:ar
 phone=createSmartphone({save,sound,t,sync,slot:session.slot,getWorld:()=>district,action,clearKeys,toast,setVolume,
  market(choice){marketChoice=choice;action('market')}})
+const shared=createSharedWorld({t,getWorld:()=>district,toast,panel,body,close})
 function action(value){
  if(document.body.classList.contains('loading')||landscape.blocked)return
  const [act,n]=value.split('-'),i=Number(n)
  sound.unlock()
+ // The menu answers at once. Only rooms with motorcycles wait for them.
+ if(!modelsReady&&['events','multiplayer','rooms','market'].includes(act)&&!(shared&&act==='multiplayer')){
+   document.body.classList.add('loading')
+   models().then(()=>{document.body.classList.remove('loading');action(value)})
+   return
+ }
  if(act==='phone'){phone.toggle();return}
  if(phone.busy)return
  if(act==='audio'){setVolume(save.volume?0:save.lastVolume||.64);sync();if(save.volume)sound.cue(act);return}
@@ -342,12 +355,18 @@ function action(value){
    if(act==='orders'){district.orders();return}
    if(act==='recover'){district.reset();return}
    if(act==='home'){
-     phone.close(true);sync();district.dispose();district=null;active=false
+     phone.close(true);shared?.leave();sync();district.dispose();district=null;active=false
      document.body.classList.remove('exploring','riding')
      close()
    }
  }
- if(act==='events'||act==='multiplayer'){if(!district)releasePreview();clearKeys();events.open(act==='multiplayer');return}
+ // The village itself is the meeting place. Private race rooms stay one tap away.
+ if(shared&&(act==='players'||act==='multiplayer')){
+   if(district&&active)dispose=shared.open()
+   else explore().then(()=>{if(active)dispose=shared.open()})
+   return
+ }
+ if(['events','multiplayer','rooms'].includes(act)){if(!district)releasePreview();clearKeys();events.open(act!=='events');return}
  if(act==='camera'&&district?.state.parked){
    toast(district.footCamera()?t('كاميرا خلف الشخصية','Follow camera'):t('منظور الشخص الأول','First-person view'))
    return
@@ -488,7 +507,7 @@ function frame(now){
    }
    sound.update(idle,paused?'':visits.mode)
  }else if(district){
-   if(!paused)district.ride(dt,keys)
+   if(!paused){district.ride(dt,keys);shared?.tick()}
    else clearKeys()
    sound.update(district.p,paused||district.viewing?'':'ride')
  }else{
@@ -497,11 +516,9 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-Promise.race([models,new Promise(resolve=>setTimeout(resolve,15000))]).then(()=>{
- // Hand control to the player while the optional cinematic scene streams.
- loadGeo().then(()=>{geoReady=true}).catch(()=>{previewFailed=true})
- if(!pendingLaunch)document.body.classList.remove('loading')
- requestAnimationFrame(frame)
-})
+// Hand control to the player while the village streams in behind the menu.
+Promise.all([loadGeo(),ownModel()]).then(()=>{geoReady=true}).catch(()=>{previewFailed=true}).finally(()=>{worldReady();models()})
+if(!pendingLaunch)document.body.classList.remove('loading')
+requestAnimationFrame(frame)
 window.addEventListener('pagehide',event=>{if(event.persisted)suspend();sync()})
 window.addEventListener('pageshow',event=>{if(event.persisted)window.onfocus()})

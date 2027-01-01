@@ -6,6 +6,7 @@ import './districtServices.css'
 import {walkingRider} from './dismount.js'
 import {districtRescue} from './districtRescue.js'
 import {createFacilities} from './facilities.js'
+import {onForecourt} from './facilityLots.js'
 import {serviceDesk,travelWear} from './districtServices.js'
 import * as T from 'three'
 import {geo,height,crop} from './geo.js'
@@ -29,6 +30,7 @@ import {createStreetLife} from './streetLife.js'
 import {createShops} from './shopWindows.js'
 import {businessStops,marketOrder} from './shopSites.js'
 import {makeOffers,startOrder,tickOrder,completeOrder} from './dispatch.js'
+import {delivers} from './goods.js'
 import {openOrders,showOrder,deliveryMessage} from './orderDesk.js'
 import {courierCase} from './courierCase.js'
 import {deliveryAddresses} from './deliveryAddresses.js'
@@ -50,6 +52,7 @@ import {videoHouses} from './videoHouses.js'
 import {videoLandmarks} from './videoLandmarks.js'
 import {createPatrol} from './villagePatrol.js'
 import {createWantedHud} from './wantedHud.js'
+import {createPeers} from './worldPeers.js'
 import {createRideIncome} from './rideIncome.js'
 import {createImpact} from './villageImpact.js'
 import {bikeDamage,damageVisual,wearSpec,repairRequired,holdBike} from './damage.js'
@@ -64,7 +67,7 @@ import {bikes} from './data.js'
 import './explorer.css'
 
 const el=id=>document.getElementById(id)
-export function createExplorer({save,toast,sync,meters,action,enterService,controls,sound,menu,clearKeys,intro=false}){
+export function createExplorer({save,toast,sync,meters,action,enterService,controls,sound,menu,clearKeys,link=null,intro=false}){
  const t=(ar,en)=>save.lang==='en'?en:ar
  const touch=matchMedia('(pointer:coarse)')
  const scene=new T.Scene(),renderer=graphics(),cam=createRaceCamera()
@@ -106,7 +109,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
  const film=videoLandmarks(scene,habitat,height,sites,(x,z,r)=>fixed(x,z,r)||!clearShop(x,z)||
    store.blocked(x,z,r)||local.blocked(x,z,r)||scenery.blocked(x,z)||wayside.obstacle(x,z))
  const hardware=(x,z,r=.42)=>fixed(x,z,r)||film.blocked(x,z,r)
- const roadside=roadsideModels(scene,geo,height,habitat,(x,z,r)=>hardware(x,z,r)||!clearShop(x,z)||
+ const roadside=roadsideModels(scene,geo,height,habitat,(x,z,r)=>hardware(x,z,r)||!clearShop(x,z)||onForecourt(x,z,14)||
    store.blocked(x,z,r)||local.blocked(x,z,r)||scenery.blocked(x,z))
  const streetObstacle=(x,z,r=.42)=>hardware(x,z,r)||roadside.blocked(x,z,r)||local.blocked(x,z,r)||store.blocked(x,z,r)||scenery.blocked(x,z)
  const facilities=createFacilities(scene,geo,net,habitat,height,(x,z,r)=>streetObstacle(x,z,r)||!clearShop(x,z)||wayside.obstacle(x,z))
@@ -156,8 +159,8 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      patrol.blocked(x,z)||pedestrians.blocked(x,z,.42),goal:null,route:null,trail:0,command,
    patrol,video,rescue,impact:(...args)=>{if(state.trial){sound.event('hit');state.trial.left=0;return}if(impact(...args)){if(state.job)state.job.unsafe=true;lastAlert=elapsed;stamp=0}},
    seen:id=>profile.visits.includes(id),
-   life}
- if(import.meta.env?.DEV)globalThis.__sandala={...globalThis.__sandala,patrol}
+   life,peers:()=>!intro&&link?link.peers.values():[]}
+ if(import.meta.env?.DEV)globalThis.__sandala={...globalThis.__sandala,patrol,village:state}
  const atlas=createAtlas(state)
  const name=s=>t(s.ar,s.en)
  let model,signature,rewind=route.start,stamp=0,elapsed=0,carry=0,pad=0,recheck=0,lastAlert=-1
@@ -190,8 +193,8 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    if(site.kind==='shop'){
      overlook.querySelector('small').textContent=(site.filmSecond?t('المفرق الثاني · 03:26 · ','Second junction · 03:26 · '):
        site.provisional?t('موقع مؤقت · ','Provisional · '):'')+
-       t('واجهة تقديرية · طلبات داخل اللعبة','Illustrative facade · In-game orders')
-     el('pickup').textContent=t('طلبات التوصيل','Delivery orders')
+       (delivers(site)?t('واجهة تقديرية · طلبات داخل اللعبة','Illustrative facade · In-game orders'):t('واجهة تقديرية · غسل المركبات','Illustrative facade · Vehicle wash'))
+     el('pickup').textContent=delivers(site)?t('طلبات التوصيل','Delivery orders'):t('اغسل مركبتك · 8 ₪','Wash your vehicle · 8 ₪')
    }else if(site.kind==='facility'){
      overlook.querySelector('small').textContent=t('مرفق خيالي للّعب · اقترب من الباب للدخول','Fictional facility · Approach the door to enter')
    }else if(site.kind==='street'){
@@ -394,6 +397,12 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
    reroute()
    recheck=elapsed+.25;stamp=0
  }
+ function chasing(){
+   const friend=link?.peers.get(state.goal.peer),at=friend&&net.contact(friend.x,friend.z)
+   chase=elapsed+2
+   if(at)target({...at,peer:friend.i},friend.n)
+   else{clear();toast(t('خرج صديقك من القرية','Your friend left the village'))}
+ }
  function nextVisit(){
    const site=tour.stops[tour.index++]
    if(tour.video){
@@ -464,18 +473,66 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
  function phoneOffers(shop=null){
    if(state.trial||rescue.active||state.job||tour||missions?.running||state.trail||patrol.active||(!state.parked&&repairRequired(save)))return []
    return makeOffers({start:p,account:save,vehicle:state.parked?null:currentVehicle(save),shops:shop?[shop]:shops,
-     destinations,walking:!!state.parked,route:(a,b)=>net.route(a.x,a.z,b,a===p?p.a:undefined),round:save.courier.count})
+     destinations,walking:!!state.parked,route:(a,b)=>net.route(a.x,a.z,b,a===p?p.a:undefined),round:save.courier.count,
+     hour:options.hour,last:lastShop})
  }
  function acceptOffer(offer){
    if(!offer||state.job||tour||missions?.running||state.trail||patrol.active||state.trial||rescue.active||
      offer.walking!==!!state.parked||(!state.parked&&repairRequired(save)))return false
    if(view)overview()
    approachWalk=null
-   clear();state.job=startOrder(offer);nextLeg()
+   clear();state.job=startOrder(offer);lastShop=offer.shop.id;nextLeg()
    feedback.order(state.job)
    message(save,'delivery',t('تم قبول الطلب','Order accepted'),name(offer.shop)+' · '+name(offer.legs.at(-1).site),2)
    sync()
    return true
+ }
+ let lastShop=null,peers,chase=0
+ // What the shared village may know: the look and place of this rider.
+ function selfPose(){
+   if(intro)return null
+   const foot=!!state.parked,v=foot?null:p.vehicle
+   const k=v?(v.shape||Number(v.key)):null
+   const color=v&&!state.trial?save.colors[v.key]:state.trial?.color
+   return {x:p.x,z:p.z,a:p.a,v:foot?p.walkVelocity||0:p.v,k:Number.isNaN(k)?null:k,f:foot?1:0,
+     c:color==null?null:new T.Color(color).getHex(),h:save.helmet,u:save.suit,l:foot?0:p.lean||0,t:foot?0:p.tilt||0}
+ }
+ function free(){
+   const why=state.trial?t('أنهِ التجربة أولًا','End the test drive first'):patrol.active||rescue.active?t('أنهِ المطاردة أولًا','End the pursuit first'):
+     state.job||missions?.running?t('أنهِ الطلب أو المهمة أولًا','Finish your order or mission first'):''
+   if(why)toast(why)
+   return !why
+ }
+ function follow(id){
+   const friend=link?.peers.get(id),at=friend&&net.contact(friend.x,friend.z)
+   if(!at||!free())return
+   if(view)overview()
+   clear();target({...at,peer:id},friend.n);chase=elapsed+2
+ }
+ function meet(id){
+   const friend=link?.peers.get(id)
+   if(!friend||!free())return
+   if(view)overview()
+   clear()
+   // Arrive a few metres away on open ground, facing the friend.
+   for(const d of [5,7,10,14,20])for(const turn of [2.3,-2.3,1.6,-1.6,Math.PI,0]){
+     const x=friend.x-Math.sin(friend.a+turn)*d,z=friend.z-Math.cos(friend.a+turn)*d
+     if(!route.safe(x,z)||state.obstacle(x,z)||!net.contact(x,z))continue
+     jump({x,z,a:Math.atan2(x-friend.x,z-friend.z),inLane:true})
+     toast(t('أنت الآن مع ','You are now with ')+friend.n)
+     return
+   }
+   follow(id)
+ }
+ // The village car wash cleans vehicles. It has nothing to send to a house.
+ function washRide(){
+   const key=currentVehicle(save)?.key,price=8
+   if(key==null||state.trial)return toast(t('أحضر مركبتك إلى المغسلة','Bring your vehicle to the wash'))
+   if((save.grime[key]||0)<.5)return toast(t('مركبتك نظيفة وتلمع','Your vehicle is already spotless'))
+   if(save.cash<price)return toast(t('رصيدك غير كافٍ','Not enough cash'))
+   transfer(save,-price,'wash',t('مغسلة القرية','Village Car Wash'))
+   save.grime[key]=0
+   sync();sound.cue();toast(t('غُسلت المركبة','Vehicle washed')+' · '+price+' ₪')
  }
  function cancelOrder(){
    if(!state.job)return
@@ -498,7 +555,9 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      accept:acceptOffer,cancel:cancelOrder})
  }
  function pickup(){
-   if(view?.site.kind==='shop')orders(view.site)
+   if(view?.site.kind!=='shop')return
+   if(delivers(view.site))orders(view.site)
+   else washRide()
  }
  function interact(){
    if(state.trial)return endDrive()
@@ -845,6 +904,11 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
      eyes.rotation.set(state.photo.pitch,state.photo.yaw,0,'YXZ')
      camera=eyes
    }else if(eyes.fov!==68){eyes.fov=68;eyes.updateProjectionMatrix()}
+   if(link&&!intro){
+     if(state.goal?.peer&&elapsed>=chase)chasing()
+     peers??=createPeers({scene,link,ground:rideHeight,english:()=>save.lang==='en'})
+     peers.update(p,camera,dt)
+   }
    if(missions&&!view&&!state.parked&&!state.trial){
      missions.update(dt,camera,drive)
      if(!state.photo)camera=missions.view(camera)
@@ -913,7 +977,7 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
  }
  function dispose(){
    if(state.parked)setParked(null)
-   missions?.dispose();stage?.dispose();birds?.dispose();cinema?.dispose()
+   peers?.dispose();missions?.dispose();stage?.dispose();birds?.dispose();cinema?.dispose()
    life?.dispose()
    lens.dispose()
    contactShade.dispose()
@@ -974,6 +1038,6 @@ export function createExplorer({save,toast,sync,meters,action,enterService,contr
  }
  if(intro)jump({x:-104,z:-112,a:.815,inLane:true})
  else start()
- return {p,ride,start,phoneOffers,acceptOffer,cancelOrder,phoneMap:atlas.phoneMap,takeDelivery,testDrive,endDrive,facility,visit,approach,footCamera(){footCam=!footCam;walkingAngle=p.a;return footCam},heal(){p.fall=0},checkpoint,dispose,walk,orders,get missions(){return missions},get touring(){return !!tour||!!state.trail||!!missions?.running},get viewing(){return !!view},back:()=>overview(),map:layer=>atlas.open(menu,layer),zoomRadar:atlas.zoomRadar,interact,pickup,reset:()=>command('reset'),
+ return {p,ride,start,selfPose,follow,meet,phoneOffers,acceptOffer,cancelOrder,phoneMap:atlas.phoneMap,takeDelivery,testDrive,endDrive,facility,visit,approach,footCamera(){footCam=!footCam;walkingAngle=p.a;return footCam},heal(){p.fall=0},checkpoint,dispose,walk,orders,get missions(){return missions},get touring(){return !!tour||!!state.trail||!!missions?.running},get viewing(){return !!view},back:()=>overview(),map:layer=>atlas.open(menu,layer),zoomRadar:atlas.zoomRadar,interact,pickup,reset:()=>command('reset'),
    stats:()=>({district:habitat.stats(),terrain:earth.stats,signs:scenery.markers.length}),state}
 }

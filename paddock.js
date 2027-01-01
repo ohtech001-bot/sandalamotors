@@ -9,7 +9,7 @@ import { bikeSpec, maxLevel, modelName, styleWheels, upgradeRates, worksBrand } 
 import {contactGrip} from './dynamics.js'
 import {roadTest} from './roadTest.js'
 import studioUrl from './assets/studio/studio_small_09_1k.hdr?url'
-import floorUrl from './assets/studio/concrete.jpg'
+import floorUrl from './assets/fast/studio-concrete.webp'
 import './paddock.css'
 
 const icons = {Rotate3d, Plus, Minus, Scan, Gauge, PaintBucket, Shirt, ArrowRightLeft,

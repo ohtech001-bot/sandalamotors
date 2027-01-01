@@ -172,6 +172,7 @@ function car(group,color,low,config,reg){
 }
 
 /** Local origin at ground level between the axles. Forward is -Z. */
+export const marketShape=shape=>Object.hasOwn(vehicles,shape)||['bicycle','ebike','kick'].includes(shape)
 export function createMarketModel(shape,color,low=false,options={}){
  const group=new T.Group()
  group.name='Sandala · '+shape

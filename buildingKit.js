@@ -1,17 +1,17 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
-import modulesURL from './assets/masonry/houses.glb?url'
+import {loadModel} from './modelPack.js'
+import modulesURL from './assets/fast/houses.pack?url'
 import streetsURL from './assets/masonry/layout.json?url'
-import stone from './assets/masonry/stone.jpg'
-import stucco from './assets/masonry/plaster.jpg'
-import concrete from './assets/masonry/concrete.jpg'
-import stoneN from './assets/masonry/stone-n.jpg'
-import stuccoN from './assets/masonry/plaster-n.jpg'
-import concreteN from './assets/masonry/concrete-n.jpg'
-import glassProbe from './assets/masonry/street.jpg'
+import stucco from './assets/fast/plaster.webp'
+import concrete from './assets/fast/concrete.webp'
+import stuccoN from './assets/fast/plaster-n.webp'
+import concreteN from './assets/fast/concrete-n.webp'
+import glassProbe from './assets/fast/street.webp'
 import {roomRays} from './roomRays.js'
 import {dressBay,windowBay} from './residential.js'
 import {coursedStone} from './coursedStone.js'
+import {fitFloors,settle} from './filmFacades.js'
 
 const surfaces={stone:1,travertine:1,ashlar:1,plaster:2,cement:3,soffit:3,basalt:3,
  coping:3,sill:3,timber:4,walnut:4,glass:5,smoke:5,light:6,iron:7,bronze:7,brass:7,graphite:7}
@@ -55,10 +55,12 @@ export function loadHouses(){
  if(loading)return loading
  const loader=new T.ImageLoader()
  loading=Promise.all([
-   new GLTFLoader().loadAsync(modulesURL),
+   loadModel(new GLTFLoader(),modulesURL),
    fetch(streetsURL).then(r=>r.json()),
-   Promise.all([stone,stucco,concrete,stoneN,stuccoN,concreteN,glassProbe].map(u=>loader.loadAsync(u)))
- ]).then(([gltf,layout,images])=>{
+   Promise.all([stucco,concrete,stuccoN,concreteN,glassProbe].map(u=>loader.loadAsync(u)))
+ ]).then(([gltf,layout,[wall,cast,wallN,castN,probe]])=>{
+   // The limestone is drawn by coursedStone.js. Its slots start empty.
+   const images=[null,wall,cast,null,wallN,castN,probe]
    const meshes=new Map(gltf.scene.children.map(o=>[o.name,template(o)]))
    if(layout.names.some(name=>!meshes.get(name)?.index?.count))throw Error('Invalid Blender house library')
    library={layout,meshes,images}
@@ -221,12 +223,13 @@ export function houseRenderer(parent,night){
  for(const [name,geometry] of meshes)units.set(name,{geometry:geometry.clone(),list:[],mesh:null})
  let dirty=true,lastX=Infinity,lastZ=Infinity,lastQ=-1,instances=0,close=0
  function register(owner,building,side,index,base,step,floors,parapet,display,facade){
-   const slots=layout.houses[building.id]?.[index]
    const {bays,size,dx,dz,x,z,mx,mz}=side
+   const slots=fitFloors(layout.houses[building.like||building.id]?.[index],bays,floors)
    if(!slots||slots.length!==bays*floors)return false
    if(!active.has(owner))active.set(owner,[])
    const items=[]
    const paint=facade?new T.Color(facade.look.paint).multiplyScalar(1.19-.15*facade.look.age):new T.Color()
+   if(facade?.look.courses!=null)settle(paint,facade.look.courses)
    const band=(y,height,name)=>{
      dummy.position.set(mx,y,mz)
      dummy.rotation.set(0,Math.atan2(dz,-dx),0)

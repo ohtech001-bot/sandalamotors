@@ -5,7 +5,7 @@ import {fitting} from './fitting'
 import {graphics,resolution} from './graphics.js'
 export function bike(...args){return realBike(...args)||standardBike(...args)}
 import {createInteriors} from './interiors'
-import panorama from './horizon.png'
+import panorama from './assets/fast/horizon.webp'
 export const horizon=new T.TextureLoader().load(panorama)
 horizon.mapping=T.EquirectangularReflectionMapping
 horizon.colorSpace=T.SRGBColorSpace

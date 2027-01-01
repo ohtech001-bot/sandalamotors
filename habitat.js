@@ -8,6 +8,7 @@ import {filmMaterial} from './fieldRoofs.js'
 import {arch,ribbedCap} from './frontage.js'
 import {contactMesh,fieldstone} from './courtyards.js'
 import {planHomePlots,renderHomePlots} from './homePlots.js'
+import {createGraveyard} from './graveyard.js'
 import {houseRenderer} from './buildingKit.js'
 
 // Stream one representation per cell. The staged group replaces the old one
@@ -79,7 +80,7 @@ export function createHabitat(scene,data,height,crop){
    }
  }
  const night={value:0}
- const houses=houseRenderer(world,night)
+ const houses=houseRenderer(world,night),graveyard=createGraveyard()
  let modelChanged=false
  const models=customModels(world,index,height,b=>{
    const cell=find(b.x,b.z)
@@ -107,6 +108,8 @@ export function createHabitat(scene,data,height,crop){
    const lists=new Map()
    return {
      put(type,color,x,y,z,w,h,d,angle=0,tilt=0){
+       // Phones get twelve-sided columns and tanks in place of thirty.
+       if(type==='round'&&quality<2)type='drum'
        // Small metalwork and frames dominate triangle counts. Binning only
        // these boxes lets the camera cull whole streets behind the rider.
        const key=near&&type==='box'?type+((x>cell.x+size/2?1:0)+(z>cell.z+size/2?2:0)):type
@@ -137,7 +140,7 @@ export function createHabitat(scene,data,height,crop){
          m.instanceColor.needsUpdate=m.instanceMatrix.needsUpdate=true
          // The complete stone shell always casts in near cells. Reserve
          // shadow passes for fine railings and shutters for higher presets.
-         const moulding=type==='box'||type==='planter'||type==='arch'
+         const moulding=type==='box'||type==='planter'||type==='arch'||type==='drum'&&quality<2
          m.castShadow=near&&type!=='stalk'&&type!=='bush'&&type!=='rock'&&(!moulding||quality>1)
          m.receiveShadow=near
          m.boundingSphere=null
@@ -171,6 +174,8 @@ export function createHabitat(scene,data,height,crop){
    const shell={xyz:[],uv:[],rgb:[],faces:[]}
    const ctx={height,crop,index,batch,facades:stone(quality),plastic,shopFronts,quality,shadows,houses,shell}
    renderHomePlots(cell.beds,near,ctx)
+   const rest=data.village?.cemetery
+   if(rest&&find(rest.x,rest.z)===cell)graveyard.render(rest,near,ctx,group)
    districts(group,cell.buildings.filter(b=>!models.active.has(b)),near,ctx)
    plantCell(cell,near,ctx,season,quality)
    shadows.finish(group,contact)
@@ -190,7 +195,7 @@ export function createHabitat(scene,data,height,crop){
    if(jump>12||season!==lastSeason||quality!==lastQuality||Math.abs(heading-yaw)>.37||modelChanged){
      modelChanged=false
      queue.length=0
-     const near=[56,78,103,144][quality],far=[312,430,534,685][quality]
+     const near=[44,52,103,144][quality],far=[312,430,534,685][quality]
      const u=x-55*Math.sin(yaw),v=z-55*Math.cos(yaw)
      for(const cell of cells.values()){
        const d=Math.hypot(dist(x,cell.x),dist(z,cell.z))
@@ -247,6 +252,7 @@ export function createHabitat(scene,data,height,crop){
       pending:queue.length,pooled,loaded,unloaded,buildings:index.buildings.length,gardens:plots.beds.filter(b=>b.active).length}),
    dispose(){
      houses?.dispose()
+     graveyard.dispose()
      models.dispose()
      for(const cell of cells.values())drop(cell,false)
      for(const items of pool.values())for(const m of items)m.dispose()

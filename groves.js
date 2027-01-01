@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {generator} from './habitatIndex.js'
+import {cultivation,regionAt,regions,strip} from './villagePlan.js'
 
 const {sin,cos,PI}=Math
 const farm=new Set(['farmland','allotments','vineyard','orchard','plant_nursery','farmyard'])
@@ -306,17 +307,42 @@ export function plantCell(cell,near,ctx,season,quality){
    const value=crop?.(x,z)
    const persistent=value?.spring>31&&value?.late>29
    const probability=rng()
-   if(kind==='orchard'||(planted&&persistent&&probability<.62)){
+   if(kind==='orchard'||(planted&&kind!=='farmland'&&persistent&&probability<.62)){
      tree(x,z,false,.84+rng()*.44)
    }else if(wild.has(kind)&&probability<(['forest','wood'].includes(kind)?.86:.23)){
      tree(x,z,rng()<.34,.83+rng()*.57)
-   }else if(built.has(kind)&&index.clearance(x,z)<8&&probability<.27){
+   }else if(built.has(kind)&&index.clearance(x,z)<25&&probability<(kind==='residential'?.72:.27)){
      tree(x,z,rng()<.51,.86+rng()*.46)
    }else if(near&&(planted||wild.has(kind)||built.has(kind))&&index.clear(x,z,1.5)){
      if(!planted&&probability<.74)put('bush',x,z,1.56+detail(),.84+detail()*.82,bush,detail()*PI)
      if(probability<.18&&kind==='scrub'){
        batch.put('rock',0xb69b74,x,height(x,z),z,.37+detail()*.42,.15+detail()*.36,.39,detail()*PI)
      }
+   }
+ }
+ // Small fruit trees fill the narrow yards between the houses.
+ if(cell.buildings.length){
+   const m=Math.floor(step/7.5)
+   for(let i=0;i<m;i++)for(let j=0;j<m;j++){
+     const x=cell.x+(i+.2+detail()*.6)*step/m,z=cell.z+(j+.2+detail()*.6)*step/m,r=detail()
+     if(r>.74||index.parcel(x,z)?.kind!=='residential'||!index.clear(x,z,1.25)||index.clearance(x,z,6)<3.4)continue
+     const h=2.3+r*2.2
+     if(r>.6)put('pine',x,z,h*.62,h*1.35,leaf,r*9)
+     else put('olive',x,z,h*.92,h,r<.3?0xa8c98a:leaf,r*9)
+   }
+ }
+ // Olive groves stand in rows along their own strip of land.
+ const along=quality?6.6:8.4,across=quality?7.4:9
+ for(const region of regions){
+   const c=cos(region.bearing),s=sin(region.bearing),r=step*.71+4
+   const X=cell.x+step/2,Z=cell.z+step/2,U=X*c+Z*s,V=Z*c-X*s
+   for(let i=Math.ceil((V-r)/across);i*across<V+r;i++)for(let j=Math.ceil((U-r)/along);j*along<U+r;j++){
+     const u=j*along+(i%2)*along*.5,v=i*across,x=u*c-v*s,z=u*s+v*c
+     if(x<cell.x||z<cell.z||x>=cell.x+step||z>=cell.z+step||regionAt(x,z)!==region)continue
+     if(index.parcel(x,z)?.kind!=='farmland'||!index.legal([x,z]))continue
+     const field=strip(x,z)
+     if(field.edge<2.6||cultivation(field,crop)!=='olive')continue
+     tree(x+(rng()-.5)*.7,z+(rng()-.5)*.7,false,.8+rng()*.34)
    }
  }
  if(!near)return
@@ -327,6 +353,7 @@ export function plantCell(cell,near,ctx,season,quality){
    const kind=index.parcel(x,z)?.kind
    if(!farm.has(kind)&&!wild.has(kind))continue
    const wildEdge=wild.has(kind)
+   if(kind==='farmland'&&cultivation(strip(x,z),crop)==='soil'&&rng()>.07)continue
    const indexValue=crop?.(x,z)
    const moisture=(season==='summer'||season==='autumn'?indexValue?.late:indexValue?.spring)??25
    if(!wildEdge&&moisture<18&&rng()>.095)continue
